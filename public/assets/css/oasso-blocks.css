@@ -1,0 +1,19 @@
+/**
+ * Open Access SSO — Front-End Block Styles
+ *
+ * Styles for the restricted-block message container rendered by the
+ * Block Visibility module when a block is hidden with the 'message' option.
+ *
+ * @package OpenAccessSSO
+ * @since   1.2.0
+ */
+
+.oasso-restricted-block {
+	padding: 1em;
+	background: #f0f0f0;
+	border: 1px solid #ddd;
+	border-radius: 4px;
+	color: #666;
+	font-style: italic;
+	text-align: center;
+}

@@ -1,0 +1,27 @@
+{
+    "name": "idgold/open-access-sso",
+    "description": "Open-source SAML 2.0 SSO and access control for WordPress. Multi-IdP, GPL-licensed.",
+    "homepage": "https://codeberg.org/idgold/open-access-sso",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.1",
+        "robrichards/xmlseclibs": "^3.1"
+    },
+    "autoload": {
+        "classmap": [
+            "includes/",
+            "admin/"
+        ],
+        "exclude-from-classmap": [
+            "tests/"
+        ]
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.0"
+    }
+}

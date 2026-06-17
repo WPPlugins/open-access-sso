@@ -1,0 +1,661 @@
+<?php
+/**
+ * Audit Log Module.
+ *
+ * Provides always-on (when enabled) database-backed audit logging for all
+ * SSO login events: successful logins, failures, role changes, denials,
+ * and logouts. Includes query, prune, and CSV export capabilities.
+ *
+ * @package OpenAccessSSO
+ * @since   1.1.0
+ */
+
+namespace OpenAccessSSO; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedNamespaceFound -- OpenAccessSSO is the plugin's unique namespace (a valid prefix per the WP plugin guidelines).
+
+// Prevent direct access.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Class Audit_Log
+ *
+ * Database-backed audit trail for SSO events. Logs are stored in a custom
+ * table and can be queried, pruned by age/row-cap, and exported to CSV.
+ *
+ * @since 1.1.0
+ */
+class Audit_Log implements Module_Interface {
+
+	/**
+	 * Cached user roles captured before Role Mapper applies changes.
+	 *
+	 * Used to detect role changes by comparing pre-login roles with
+	 * post-login roles.
+	 *
+	 * @since 1.1.0
+	 * @var array|null
+	 */
+	private $pre_login_roles = null;
+
+	/*
+	|----------------------------------------------------------------------
+	| Module Interface
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Initialise the module by registering WordPress hooks.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	public function init(): void {
+		// Capture roles BEFORE the role mapper applies changes.
+		add_action( 'oasso_role_resolved', array( $this, 'on_role_resolved' ), 10, 5 );
+
+		// Log successful logins and role changes.
+		add_action( 'oasso_post_login', array( $this, 'on_post_login' ), 10, 5 );
+
+		// Log login failures.
+		add_action( 'oasso_login_failed', array( $this, 'on_login_failed' ), 10, 3 );
+
+		// Observe login denial (filter — returns value unchanged).
+		add_filter( 'oasso_allow_login', array( $this, 'on_allow_login_check' ), 999, 4 );
+
+		// Log SSO user logouts.
+		add_action( 'wp_logout', array( $this, 'on_logout' ), 10 );
+
+		// Cron: prune old audit entries.
+		add_action( 'oasso_audit_cleanup', array( __CLASS__, 'prune' ) );
+
+		// Schedule daily cleanup if not already scheduled.
+		if ( ! wp_next_scheduled( 'oasso_audit_cleanup' ) ) {
+			wp_schedule_event( time(), 'daily', 'oasso_audit_cleanup' );
+		}
+	}
+
+	/**
+	 * Check whether the module can run in the current environment.
+	 *
+	 * The audit log has no external dependencies and is always available
+	 * when enabled.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return bool Always true.
+	 */
+	public function is_available(): bool {
+		return true;
+	}
+
+	/**
+	 * Return the unique slug for this module.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return string Module slug.
+	 */
+	public function get_slug(): string {
+		return 'audit_log';
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Table Management
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Return the full table name including the WordPress prefix.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return string Table name.
+	 */
+	public static function table_name(): string {
+		global $wpdb;
+
+		return $wpdb->prefix . 'oasso_audit_log';
+	}
+
+	/**
+	 * Create the audit log table using dbDelta.
+	 *
+	 * Safe to call multiple times — dbDelta handles schema updates.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	public static function create_table(): void {
+		global $wpdb;
+
+		$table   = self::table_name();
+		$charset = $wpdb->get_charset_collate();
+
+		$sql = "CREATE TABLE {$table} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			event_type VARCHAR(50) NOT NULL,
+			user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			username VARCHAR(100) NOT NULL DEFAULT '',
+			idp_slug VARCHAR(100) NOT NULL DEFAULT '',
+			ip_address VARCHAR(45) NOT NULL DEFAULT '',
+			message TEXT NOT NULL,
+			context LONGTEXT,
+			created_at DATETIME NOT NULL,
+			PRIMARY KEY  (id),
+			KEY event_type (event_type),
+			KEY user_id (user_id),
+			KEY idp_slug (idp_slug),
+			KEY created_at (created_at)
+		) {$charset};";
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		dbDelta( $sql );
+	}
+
+	/**
+	 * Drop the audit log table.
+	 *
+	 * Used during uninstall for full cleanup.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	public static function drop_table(): void {
+		global $wpdb;
+
+		$table = self::table_name();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query( "DROP TABLE IF EXISTS {$table}" );
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Logging
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Insert an audit log entry.
+	 *
+	 * Captures user_id and username from the current WordPress user unless
+	 * overridden via the $context array. IP address is read from the
+	 * server environment.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $event_type Short event identifier (e.g. 'login_success').
+	 * @param string $message    Human-readable description.
+	 * @param array  $context    Optional. Additional data — may include
+	 *                           'user_id', 'username', 'idp_slug' overrides
+	 *                           and any extra data stored as JSON.
+	 *
+	 * @return void
+	 */
+	public static function log( string $event_type, string $message, array $context = array() ): void {
+		global $wpdb;
+
+		$current_user = wp_get_current_user();
+
+		$user_id  = $context['user_id'] ?? ( $current_user->ID ?? 0 );
+		$username = $context['username']
+			?? $context['email']
+			?? $context['name_id']
+			?? ( $current_user->user_login ?? '' );
+		$idp_slug = $context['idp_slug'] ?? '';
+
+		// Remove override keys from context before JSON encoding.
+		$extra = $context;
+		unset( $extra['user_id'], $extra['username'], $extra['email'], $extra['name_id'], $extra['idp_slug'] );
+
+		$ip_address = isset( $_SERVER['REMOTE_ADDR'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
+			: '';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->insert(
+			self::table_name(),
+			array(
+				'event_type' => sanitize_text_field( $event_type ),
+				'user_id'    => absint( $user_id ),
+				'username'   => sanitize_text_field( $username ),
+				'idp_slug'   => sanitize_text_field( $idp_slug ),
+				'ip_address' => sanitize_text_field( $ip_address ),
+				'message'    => sanitize_text_field( $message ),
+				'context'    => wp_json_encode( $extra ),
+				'created_at' => current_time( 'mysql', true ),
+			),
+			array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
+		);
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Querying
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Query audit log entries with filtering, pagination, and ordering.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array $args {
+	 *     Optional. Query arguments.
+	 *
+	 *     @type string $event_type Filter by event type.
+	 *     @type int    $user_id    Filter by user ID.
+	 *     @type string $idp_slug   Filter by IdP slug.
+	 *     @type string $search     Search username and message fields.
+	 *     @type string $date_from  Entries on or after this datetime (UTC).
+	 *     @type string $date_to    Entries on or before this datetime (UTC).
+	 *     @type int    $per_page   Results per page. Default 50.
+	 *     @type int    $page       Page number. Default 1.
+	 *     @type string $orderby    Column to order by. Default 'created_at'.
+	 *     @type string $order      ASC or DESC. Default 'DESC'.
+	 * }
+	 *
+	 * @return array{items: array, total: int} Query results with total count.
+	 */
+	public static function query( array $args = array() ): array {
+		global $wpdb;
+
+		$table = self::table_name();
+
+		$defaults = array(
+			'event_type' => '',
+			'user_id'    => 0,
+			'idp_slug'   => '',
+			'search'     => '',
+			'date_from'  => '',
+			'date_to'    => '',
+			'per_page'   => 50,
+			'page'       => 1,
+			'orderby'    => 'created_at',
+			'order'      => 'DESC',
+		);
+
+		$args = wp_parse_args( $args, $defaults );
+
+		// Build WHERE clauses.
+		$where  = array();
+		$values = array();
+
+		if ( ! empty( $args['event_type'] ) ) {
+			$where[]  = 'event_type = %s';
+			$values[] = $args['event_type'];
+		}
+
+		if ( ! empty( $args['user_id'] ) ) {
+			$where[]  = 'user_id = %d';
+			$values[] = absint( $args['user_id'] );
+		}
+
+		if ( ! empty( $args['idp_slug'] ) ) {
+			$where[]  = 'idp_slug = %s';
+			$values[] = $args['idp_slug'];
+		}
+
+		if ( ! empty( $args['search'] ) ) {
+			$like     = '%' . $wpdb->esc_like( $args['search'] ) . '%';
+			$where[]  = '(username LIKE %s OR message LIKE %s)';
+			$values[] = $like;
+			$values[] = $like;
+		}
+
+		if ( ! empty( $args['date_from'] ) ) {
+			$where[]  = 'created_at >= %s';
+			$values[] = $args['date_from'];
+		}
+
+		if ( ! empty( $args['date_to'] ) ) {
+			$where[]  = 'created_at <= %s';
+			$values[] = $args['date_to'];
+		}
+
+		$where_sql = ! empty( $where ) ? 'WHERE ' . implode( ' AND ', $where ) : '';
+
+		// Whitelist orderby columns.
+		$allowed_orderby = array( 'id', 'event_type', 'user_id', 'username', 'idp_slug', 'created_at' );
+		$orderby         = in_array( $args['orderby'], $allowed_orderby, true ) ? $args['orderby'] : 'created_at';
+		$order           = 'ASC' === strtoupper( $args['order'] ) ? 'ASC' : 'DESC';
+
+		// Count total matching rows.
+		$count_sql = "SELECT COUNT(*) FROM {$table} {$where_sql}";
+
+		if ( ! empty( $values ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $count_sql is composed from internal table name + safe WHERE built locally; user values bind via $wpdb->prepare().
+			$total = (int) $wpdb->get_var( $wpdb->prepare( $count_sql, $values ) );
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $count_sql is composed from internal table name + safe WHERE built locally; no user values when $values is empty.
+			$total = (int) $wpdb->get_var( $count_sql );
+		}
+
+		// Fetch paginated results.
+		$per_page = max( 1, absint( $args['per_page'] ) );
+		$page     = max( 1, absint( $args['page'] ) );
+		$offset   = ( $page - 1 ) * $per_page;
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$select_sql = "SELECT * FROM {$table} {$where_sql} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d";
+
+		$select_values   = array_merge( $values, array( $per_page, $offset ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $select_sql is composed from internal table name + whitelisted orderby/order; user values bind via $wpdb->prepare().
+		$items = $wpdb->get_results( $wpdb->prepare( $select_sql, $select_values ), ARRAY_A );
+
+		return array(
+			'items' => is_array( $items ) ? $items : array(),
+			'total' => $total,
+		);
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Maintenance
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Prune old audit log entries.
+	 *
+	 * Deletes entries older than the configured retention period AND enforces
+	 * the maximum row cap by removing the oldest excess rows.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return int Number of rows deleted.
+	 */
+	public static function prune(): int {
+		global $wpdb;
+
+		$table   = self::table_name();
+		$deleted = 0;
+
+		// 1. Delete entries older than retention period.
+		$retention_days = (int) oasso_get_setting( 'audit_retention_days', 90 );
+
+		if ( $retention_days > 0 ) {
+			$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( $retention_days * DAY_IN_SECONDS ) );
+
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is $wpdb->prefix . 'oasso_audit_log' (internal); $cutoff binds via prepare().
+			$deleted += (int) $wpdb->query(
+				$wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", $cutoff )
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+
+		// 2. Enforce max rows cap by deleting oldest excess rows.
+		$max_rows = (int) oasso_get_setting( 'audit_max_rows', 10000 );
+
+		if ( $max_rows > 0 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is $wpdb->prefix . 'oasso_audit_log' (internal); query is parameterless.
+			$current_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+
+			$excess = $current_count - $max_rows;
+
+			if ( $excess > 0 ) {
+				// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is $wpdb->prefix . 'oasso_audit_log' (internal); $excess binds via prepare().
+				$deleted += (int) $wpdb->query(
+					$wpdb->prepare(
+						"DELETE FROM {$table} ORDER BY created_at ASC LIMIT %d",
+						$excess
+					)
+				);
+				// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			}
+		}
+
+		return $deleted;
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Export
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Export audit log entries as a CSV string.
+	 *
+	 * Uses the same filtering as {@see query()} but removes the pagination
+	 * limit so all matching rows are included.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array $args Optional. Same arguments as {@see query()} except
+	 *                    per_page and page are ignored.
+	 *
+	 * @return string CSV-formatted string.
+	 */
+	public static function export_csv( array $args = array() ): string {
+		// Export in batches to avoid memory exhaustion.
+		$args['per_page'] = 500;
+		$args['page']     = 1;
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Using php://temp as an in-memory/overflow-to-tempfile stream buffer for batched CSV building; WP_Filesystem does not support PHP stream wrappers and would require holding all rows in memory.
+		$output = fopen( 'php://temp', 'r+' );
+
+		// Header row.
+		fputcsv( $output, array( 'ID', 'Event Type', 'User ID', 'Username', 'IdP Slug', 'IP Address', 'Message', 'Context', 'Created At' ) );
+
+		do {
+			$result = self::query( $args );
+			$rows   = $result['items'] ?? array();
+
+			foreach ( $rows as $row ) {
+				fputcsv( $output, array(
+					$row['id'],
+					$row['event_type'],
+					$row['user_id'],
+					$row['username'],
+					$row['idp_slug'],
+					$row['ip_address'],
+					$row['message'],
+					$row['context'],
+					$row['created_at'],
+				) );
+			}
+
+			++$args['page'];
+		} while ( ! empty( $rows ) );
+
+		rewind( $output );
+		$csv = stream_get_contents( $output );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closing the php://temp stream opened above; WP_Filesystem does not manage PHP stream resources.
+		fclose( $output );
+
+		return $csv;
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Event Handlers
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Capture user roles before the Role Mapper applies changes.
+	 *
+	 * Hooked to `oasso_role_resolved` at priority 10 so it runs before role
+	 * assignment. Stores the user's current roles for later comparison in
+	 * {@see on_post_login()}.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param \WP_User $user            The WordPress user object.
+	 * @param array    $saml_attributes Parsed SAML assertion attributes.
+	 * @param array    $resolved_roles  Roles determined by the mapping engine.
+	 * @param string   $idp_slug        Slug of the Identity Provider.
+	 * @param array    $idp_config      Full IdP configuration array.
+	 *
+	 * @return void
+	 */
+	public function on_role_resolved( \WP_User $user, array $saml_attributes, array $resolved_roles, string $idp_slug, array $idp_config ): void {
+		$this->pre_login_roles = $user->roles;
+	}
+
+	/**
+	 * Log a successful SSO login and detect role changes.
+	 *
+	 * Hooked to `oasso_post_login` at priority 10. After logging the
+	 * login_success event, compares the pre-login roles (captured by
+	 * {@see on_role_resolved()}) with the user's current roles to detect
+	 * and log any role_changed events.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param \WP_User $user            The WordPress user object.
+	 * @param array    $saml_attributes Parsed SAML assertion attributes.
+	 * @param bool     $is_new_user     True if the user account was just created.
+	 * @param string   $idp_slug        Slug of the Identity Provider.
+	 * @param array    $idp_config      Full IdP configuration array.
+	 *
+	 * @return void
+	 */
+	public function on_post_login( \WP_User $user, array $saml_attributes, bool $is_new_user, string $idp_slug, array $idp_config ): void {
+		$context = array(
+			'user_id'     => $user->ID,
+			'username'    => $user->user_login,
+			'idp_slug'    => $idp_slug,
+			'is_new_user' => $is_new_user,
+		);
+
+		self::log( 'login_success', sprintf( 'User "%s" logged in via SSO.', $user->user_login ), $context );
+
+		// Detect role changes.
+		if ( null !== $this->pre_login_roles ) {
+			// Refresh user object to get current roles after role mapper.
+			$refreshed_user = get_user_by( 'id', $user->ID );
+
+			if ( $refreshed_user ) {
+				$old_roles = $this->pre_login_roles;
+				$new_roles = $refreshed_user->roles;
+
+				sort( $old_roles );
+				sort( $new_roles );
+
+				if ( $old_roles !== $new_roles ) {
+					$roles_added   = array_values( array_diff( $new_roles, $old_roles ) );
+					$roles_removed = array_values( array_diff( $old_roles, $new_roles ) );
+
+					$change_context = array(
+						'user_id'       => $user->ID,
+						'username'      => $user->user_login,
+						'idp_slug'      => $idp_slug,
+						'old_roles'     => $old_roles,
+						'new_roles'     => $new_roles,
+						'roles_added'   => $roles_added,
+						'roles_removed' => $roles_removed,
+					);
+
+					self::log(
+						'role_changed',
+						sprintf(
+							'Roles changed for "%s": [%s] → [%s].',
+							$user->user_login,
+							implode( ', ', $old_roles ),
+							implode( ', ', $new_roles )
+						),
+						$change_context
+					);
+				}
+			}
+
+			// Reset for next request.
+			$this->pre_login_roles = null;
+		}
+	}
+
+	/**
+	 * Log a failed SSO login attempt.
+	 *
+	 * Hooked to `oasso_login_failed` at priority 10.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $error_message Human-readable error description.
+	 * @param string $idp_slug      Slug of the Identity Provider.
+	 * @param array  $idp_config    Full IdP configuration array.
+	 *
+	 * @return void
+	 */
+	public function on_login_failed( string $error_message, string $idp_slug, array $idp_config ): void {
+		$context = array(
+			'idp_slug'      => $idp_slug,
+			'error_message' => $error_message,
+		);
+
+		self::log( 'login_failed', sprintf( 'SSO login failed: %s', $error_message ), $context );
+	}
+
+	/**
+	 * Observe the allow-login filter and log denials.
+	 *
+	 * Hooked to `oasso_allow_login` at priority 999 so it runs after all
+	 * other filters have made their decision. Logs a login_denied event
+	 * when $allow is false. Always returns $allow unchanged.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param bool          $allow           Whether login is allowed.
+	 * @param \WP_User|null $user            The WordPress user, or null.
+	 * @param array         $saml_attributes Parsed SAML assertion attributes.
+	 * @param string        $idp_slug        Slug of the Identity Provider.
+	 *
+	 * @return bool The unmodified $allow value.
+	 */
+	public function on_allow_login_check( $allow, $user, array $saml_attributes, string $idp_slug ) {
+		if ( ! $allow ) {
+			$context = array(
+				'idp_slug' => $idp_slug,
+			);
+
+			if ( $user instanceof \WP_User ) {
+				$context['user_id']  = $user->ID;
+				$context['username'] = $user->user_login;
+			}
+
+			self::log( 'login_denied', sprintf( 'Login denied for IdP "%s".', $idp_slug ), $context );
+		}
+
+		return $allow;
+	}
+
+	/**
+	 * Log SSO user logouts.
+	 *
+	 * Only logs the event if the user has the `oasso_idp` user meta key,
+	 * indicating they were authenticated via SSO.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	public function on_logout(): void {
+		$user = wp_get_current_user();
+
+		if ( ! $user || 0 === $user->ID ) {
+			return;
+		}
+
+		$idp_slug = get_user_meta( $user->ID, 'oasso_idp', true );
+
+		if ( empty( $idp_slug ) ) {
+			return;
+		}
+
+		$context = array(
+			'user_id'  => $user->ID,
+			'username' => $user->user_login,
+			'idp_slug' => $idp_slug,
+		);
+
+		self::log( 'logout', sprintf( 'User "%s" logged out.', $user->user_login ), $context );
+	}
+}

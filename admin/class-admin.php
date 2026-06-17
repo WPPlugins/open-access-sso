@@ -1,0 +1,2251 @@
+<?php
+/**
+ * Admin module.
+ *
+ * Registers the plugin admin menu, enqueues assets, routes tab-based
+ * page views, and handles form submissions for IdP management and
+ * general settings.
+ *
+ * @package OpenAccessSSO
+ * @since   1.0.0
+ */
+
+namespace OpenAccessSSO; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedNamespaceFound -- OpenAccessSSO is the plugin's unique namespace (a valid prefix per the WP plugin guidelines).
+
+// Prevent direct access.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Class Admin
+ *
+ * WordPress admin integration — menus, assets, form handlers.
+ *
+ * @since 1.0.0
+ */
+class Admin implements Module_Interface {
+
+	/**
+	 * Admin menu slug (also used as the main page slug).
+	 *
+	 * @since 1.0.0
+	 * @var string
+	 */
+	const MENU_SLUG = 'open-access-sso';
+
+	/**
+	 * IdP configuration model instance.
+	 *
+	 * @since 1.0.0
+	 * @var IdP_Config
+	 */
+	private $idp_config;
+
+	/**
+	 * Ordered list of tabs displayed in the admin UI.
+	 *
+	 * Keys are tab slugs, values are translatable labels.
+	 *
+	 * @since 1.0.0
+	 * @var array<string, string>
+	 */
+	private $tabs = array();
+
+	/**
+	 * Constructor.
+	 *
+	 * @since 1.0.0
+	 */
+	public function __construct() {
+		$this->idp_config = new IdP_Config();
+	}
+
+	/**
+	 * Initialise the admin module.
+	 *
+	 * Registers WordPress hooks for menu pages, asset enqueueing,
+	 * and form submission handling.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function init(): void {
+		add_action( 'admin_menu', array( $this, 'register_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'admin_init', array( $this, 'handle_form_submissions' ) );
+		add_action( 'wp_ajax_oasso_check_cert', array( $this, 'ajax_check_cert' ) );
+		// `hide_admin_bar_subscribers` is wired from Login_Handler — the admin
+		// bar renders on the FRONT-END for logged-in users, but this Admin
+		// module is gated on is_admin() and so its init() never runs on a
+		// front-end request. Keeping the hook here was a no-op on every
+		// production install (1.5.5 fix).
+	}
+
+	/**
+	 * Check whether this module can run.
+	 *
+	 * The admin module is only available in the WordPress admin context.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool
+	 */
+	public function is_available(): bool {
+		return is_admin();
+	}
+
+	/**
+	 * Return the module slug.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string
+	 */
+	public function get_slug(): string {
+		return 'admin';
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Menu Registration
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Register the admin menu and submenu pages.
+	 *
+	 * All tabs are rendered on a single page; submenu items provide
+	 * direct links to individual tabs.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function register_menu(): void {
+		$this->build_tabs();
+
+		$capability = 'manage_options';
+
+		// Main menu page.
+		add_menu_page(
+			__( 'Open Access SSO', 'open-access-sso' ),
+			__( 'Open Access SSO', 'open-access-sso' ),
+			$capability,
+			self::MENU_SLUG,
+			array( $this, 'render_page' ),
+			'dashicons-shield',
+			81
+		);
+
+		// Submenu items — one per tab.
+		foreach ( $this->tabs as $tab_slug => $tab_label ) {
+			$menu_slug = ( 'dashboard' === $tab_slug )
+				? self::MENU_SLUG
+				: self::MENU_SLUG . '&tab=' . $tab_slug;
+
+			add_submenu_page(
+				self::MENU_SLUG,
+				$tab_label . ' — ' . __( 'Open Access SSO', 'open-access-sso' ),
+				$tab_label,
+				$capability,
+				$menu_slug,
+				array( $this, 'render_page' )
+			);
+		}
+	}
+
+	/**
+	 * Build the tab list.
+	 *
+	 * WooCommerce tab is only shown when WooCommerce is active.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function build_tabs(): void {
+		$this->tabs = array(
+			'dashboard'        => __( 'Dashboard', 'open-access-sso' ),
+			'idp'              => __( 'Identity Providers', 'open-access-sso' ),
+			'service-provider' => __( 'Service Provider', 'open-access-sso' ),
+			'role-map'         => __( 'Role Mapping', 'open-access-sso' ),
+			'access'           => __( 'Access Control', 'open-access-sso' ),
+		);
+
+		if ( class_exists( 'WooCommerce' ) ) {
+			$this->tabs['woocommerce'] = __( 'WooCommerce', 'open-access-sso' );
+		}
+
+		if ( oasso_is_module_enabled( 'audit_log' ) ) {
+			$this->tabs['audit-log'] = __( 'Audit Log', 'open-access-sso' );
+		}
+
+		$this->tabs['import-export'] = __( 'Import / Export', 'open-access-sso' );
+
+		if ( oasso_get_setting( 'debug_mode', false ) ) {
+			$this->tabs['debug'] = __( 'Debug Log', 'open-access-sso' );
+		}
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Asset Enqueueing
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Enqueue admin CSS and JS on plugin pages only.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $hook_suffix The current admin page hook suffix.
+	 *
+	 * @return void
+	 */
+	public function enqueue_assets( string $hook_suffix ): void {
+		// Only load on our own pages.
+		if ( false === strpos( $hook_suffix, self::MENU_SLUG ) && 'toplevel_page_' . self::MENU_SLUG !== $hook_suffix ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'oasso-admin',
+			oasso_plugin_url( 'admin/assets/css/oasso-admin.css' ),
+			array(),
+			OASSO_VERSION
+		);
+
+		wp_enqueue_script(
+			'oasso-admin',
+			oasso_plugin_url( 'admin/assets/js/oasso-admin.js' ),
+			array(),
+			OASSO_VERSION,
+			true
+		);
+
+		// Enqueue WordPress media library on IdP edit page.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$current_tab    = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$current_action = isset( $_GET['action'] ) ? sanitize_key( $_GET['action'] ) : '';
+
+		if ( 'idp' === $current_tab && in_array( $current_action, array( 'add', 'edit' ), true ) ) {
+			wp_enqueue_media();
+		}
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Page Rendering
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Render the admin page.
+	 *
+	 * Determines the current tab and includes the appropriate view file.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function render_page(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'open-access-sso' ) );
+		}
+
+		if ( empty( $this->tabs ) ) {
+			$this->build_tabs();
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Tab routing only.
+		$current_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'dashboard';
+
+		// Determine which sub-view to load for the IdP tab.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$action = isset( $_GET['action'] ) ? sanitize_key( $_GET['action'] ) : '';
+
+		?>
+		<div class="wrap oasso-wrap">
+			<h1><?php esc_html_e( 'Open Access SSO', 'open-access-sso' ); ?></h1>
+
+			<?php $this->render_notices(); ?>
+
+			<nav class="nav-tab-wrapper oasso-tabs">
+				<?php foreach ( $this->tabs as $tab_slug => $tab_label ) : ?>
+					<a href="<?php echo esc_url( $this->tab_url( $tab_slug ) ); ?>"
+						class="nav-tab <?php echo ( $current_tab === $tab_slug ) ? 'nav-tab-active' : ''; ?>">
+						<?php echo esc_html( $tab_label ); ?>
+					</a>
+				<?php endforeach; ?>
+			</nav>
+
+			<div class="oasso-tab-content">
+				<?php $this->render_tab( $current_tab, $action ); ?>
+			</div>
+
+			<p class="description oasso-donate-footer" style="margin-top:2em;">
+				<?php
+				printf(
+					/* translators: %s: link to the maintainer's Ko-fi page. */
+					esc_html__( 'Open Access SSO is free and open-source. If it helps you, you can %s.', 'open-access-sso' ),
+					'<a href="' . esc_url( 'https://ko-fi.com/idgold' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'support its development on Ko-fi', 'open-access-sso' ) . '</a>'
+				);
+				?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render admin notices for success or error messages.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function render_notices(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['updated'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>';
+			esc_html_e( 'Settings saved successfully.', 'open-access-sso' );
+			echo '</p></div>';
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['deleted'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>';
+			esc_html_e( 'Identity Provider deleted.', 'open-access-sso' );
+			echo '</p></div>';
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['imported'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>';
+			esc_html_e( 'Configuration imported successfully.', 'open-access-sso' );
+			echo '</p></div>';
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['error'] ) ) {
+			echo '<div class="notice notice-error is-dismissible"><p>';
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			echo esc_html( sanitize_text_field( wp_unslash( $_GET['error'] ) ) );
+			echo '</p></div>';
+		}
+
+		// Pending certificate approval notices.
+		$idp_list = $this->idp_config->list_all();
+		foreach ( $idp_list as $slug => $idp ) {
+			if ( ! $idp ) {
+				continue;
+			}
+			if ( ( $idp['cert_rotation_strategy'] ?? '' ) !== 'require_approval' ) {
+				continue;
+			}
+			if ( empty( $idp['pending_certificates'] ) ) {
+				continue;
+			}
+			$edit_url = add_query_arg(
+				array(
+					'page'   => self::MENU_SLUG,
+					'tab'    => 'idp',
+					'action' => 'edit',
+					'idp'    => $slug,
+				),
+				admin_url( 'admin.php' )
+			);
+			$count = count( $idp['pending_certificates'] );
+			echo '<div class="notice notice-warning is-dismissible"><p>';
+			printf(
+				/* translators: 1: number of pending certs, 2: IdP name, 3: edit page URL */
+				esc_html( _n(
+					'%1$d pending certificate awaiting approval for IdP "%2$s".',
+					'%1$d pending certificates awaiting approval for IdP "%2$s".',
+					$count,
+					'open-access-sso'
+				) ) . ' <a href="%3$s">' . esc_html__( 'Review', 'open-access-sso' ) . '</a>',
+				(int) $count,
+				esc_html( $idp['name'] ?? $slug ),
+				esc_url( $edit_url )
+			);
+			echo '</p></div>';
+		}
+	}
+
+	/**
+	 * Include the view file for the given tab.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $tab    The current tab slug.
+	 * @param string $action Optional sub-action (e.g. 'edit' for IdP editing).
+	 *
+	 * @return void
+	 */
+	private function render_tab( string $tab, string $action = '' ): void {
+		$views_dir = oasso_plugin_dir( 'admin/views/' );
+
+		switch ( $tab ) {
+			case 'idp':
+				if ( 'edit' === $action || 'add' === $action ) {
+					// Pass edit data to the view.
+					$idp_slug   = '';
+					$idp_config = null;
+
+					if ( 'edit' === $action ) {
+						// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+						$idp_slug   = isset( $_GET['idp'] ) ? sanitize_key( $_GET['idp'] ) : '';
+						$idp_config = $this->idp_config->get( $idp_slug );
+					}
+
+					include $views_dir . 'page-idp-edit.php';
+				} else {
+					$idp_list     = $this->idp_config->list_all();
+					$test_results = get_user_meta( get_current_user_id(), 'oasso_test_results', true );
+					if ( ! is_array( $test_results ) ) {
+						$test_results = array();
+					}
+					include $views_dir . 'page-idp-list.php';
+				}
+				break;
+
+			case 'service-provider':
+				include $views_dir . 'page-service-provider.php';
+				break;
+
+			case 'import-export':
+				include $views_dir . 'page-import-export.php';
+				break;
+
+			case 'role-map':
+				$idp_config_model = $this->idp_config;
+				include $views_dir . 'page-role-mapping.php';
+				break;
+
+			case 'access':
+				include $views_dir . 'page-access-control.php';
+				break;
+
+			case 'audit-log':
+				include $views_dir . 'page-audit-log.php';
+				break;
+
+			case 'debug':
+				include $views_dir . 'page-debug-log.php';
+				break;
+
+			case 'woocommerce':
+				$idp_config_model = $this->idp_config;
+				include $views_dir . 'page-woocommerce.php';
+				break;
+
+			case 'dashboard':
+			default:
+				$idp_list = $this->idp_config->list_all();
+				include $views_dir . 'page-dashboard.php';
+				break;
+		}
+	}
+
+	/**
+	 * Build the URL for a given tab.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $tab The tab slug.
+	 *
+	 * @return string Admin URL with appropriate query parameters.
+	 */
+	private function tab_url( string $tab ): string {
+		$args = array( 'page' => self::MENU_SLUG );
+
+		if ( 'dashboard' !== $tab ) {
+			$args['tab'] = $tab;
+		}
+
+		return add_query_arg( $args, admin_url( 'admin.php' ) );
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Form Handlers
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Route form submissions to the appropriate handler.
+	 *
+	 * Checks the `oasso_action` POST parameter and delegates accordingly.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function handle_form_submissions(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Each handler verifies its own nonce.
+		$action = isset( $_POST['oasso_action'] ) ? sanitize_key( $_POST['oasso_action'] ) : '';
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$get_action = isset( $_GET['oasso_action'] ) ? sanitize_key( $_GET['oasso_action'] ) : '';
+
+		switch ( $action ) {
+			case 'save_idp':
+				$this->handle_save_idp();
+				break;
+
+			case 'import_metadata':
+				$this->handle_import_metadata();
+				break;
+
+			case 'save_settings':
+				$this->handle_save_settings();
+				break;
+
+			case 'save_attr_map':
+				$this->handle_save_attr_map();
+				break;
+
+			case 'save_role_rules':
+				$this->handle_save_role_rules();
+				break;
+
+			case 'save_access_settings':
+				$this->handle_save_access_settings();
+				break;
+
+			case 'save_woo_map':
+				$this->handle_save_woo_map();
+				break;
+
+			case 'clear_debug_log':
+				$this->handle_clear_debug_log();
+				break;
+
+			case 'dismiss_test_result':
+				$this->handle_dismiss_test_result();
+				break;
+
+			case 'export_config':
+				$this->handle_export_config();
+				break;
+
+			case 'import_config':
+				$this->handle_import_config();
+				break;
+
+			case 'save_audit_settings':
+				$this->handle_save_audit_settings();
+				break;
+
+			case 'prune_audit_log':
+				$this->handle_prune_audit_log();
+				break;
+
+			case 'export_audit_csv':
+				$this->handle_export_audit_csv();
+				break;
+
+			case 'save_redirect_rules':
+				$this->handle_save_redirect_rules();
+				break;
+
+			case 'save_media_settings':
+				$this->handle_save_media_settings();
+				break;
+
+			case 'approve_cert':
+				$this->handle_approve_cert();
+				break;
+
+			case 'reject_cert':
+				$this->handle_reject_cert();
+				break;
+		}
+
+		// Delete uses GET with a nonce link.
+		if ( 'delete_idp' === $get_action ) {
+			$this->handle_delete_idp();
+		}
+	}
+
+	/**
+	 * Handle IdP add/edit form submission.
+	 *
+	 * Validates the nonce, sanitises input, saves via IdP_Config::save(),
+	 * and redirects back with a success or error message.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_save_idp(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-save-idp' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$slug = isset( $_POST['idp_slug'] ) ? sanitize_key( $_POST['idp_slug'] ) : '';
+		$name = isset( $_POST['idp_name'] ) ? sanitize_text_field( wp_unslash( $_POST['idp_name'] ) ) : '';
+
+		// Generate slug for new IdPs.
+		if ( empty( $slug ) ) {
+			if ( empty( $name ) ) {
+				$this->redirect_with_error( 'idp', __( 'IdP name is required.', 'open-access-sso' ) );
+				return;
+			}
+			$slug = $this->idp_config->generate_slug( $name );
+		}
+
+		$data = array(
+			'name'          => $name,
+			'entity_id'     => isset( $_POST['idp_entity_id'] ) ? esc_url_raw( wp_unslash( $_POST['idp_entity_id'] ) ) : '',
+			'metadata_url'  => isset( $_POST['idp_metadata_url'] ) ? esc_url_raw( wp_unslash( $_POST['idp_metadata_url'] ) ) : '',
+			'sso_url'       => isset( $_POST['idp_sso_url'] ) ? esc_url_raw( wp_unslash( $_POST['idp_sso_url'] ) ) : '',
+			'slo_url'       => isset( $_POST['idp_slo_url'] ) ? esc_url_raw( wp_unslash( $_POST['idp_slo_url'] ) ) : '',
+			'certificate'   => isset( $_POST['idp_certificate'] ) ? sanitize_textarea_field( wp_unslash( $_POST['idp_certificate'] ) ) : '',
+			'cert_pinned'   => isset( $_POST['idp_cert_pinned'] ),
+			'sso_binding'   => isset( $_POST['idp_sso_binding'] ) ? sanitize_key( $_POST['idp_sso_binding'] ) : 'redirect',
+			'slo_binding'   => isset( $_POST['idp_slo_binding'] ) ? sanitize_key( $_POST['idp_slo_binding'] ) : 'redirect',
+			'nameid_format' => isset( $_POST['idp_nameid_format'] ) ? sanitize_text_field( wp_unslash( $_POST['idp_nameid_format'] ) ) : '',
+			'enabled'         => isset( $_POST['idp_enabled'] ),
+			'button_text'     => isset( $_POST['idp_button_text'] ) ? sanitize_text_field( wp_unslash( $_POST['idp_button_text'] ) ) : '',
+			'button_bg_color' => isset( $_POST['idp_button_bg_color'] ) ? self::sanitize_hex_color( sanitize_text_field( wp_unslash( $_POST['idp_button_bg_color'] ) ) ) : '',
+			'button_icon_url' => isset( $_POST['idp_button_icon_url'] ) ? esc_url_raw( wp_unslash( $_POST['idp_button_icon_url'] ) ) : '',
+			'cert_rotation_strategy' => isset( $_POST['cert_rotation_strategy'] ) ? sanitize_key( $_POST['cert_rotation_strategy'] ) : 'manual',
+			'cert_rotation_cron'     => isset( $_POST['cert_rotation_cron'] ) ? sanitize_key( $_POST['cert_rotation_cron'] ) : 'disabled',
+			'cert_grace_days'        => isset( $_POST['cert_grace_days'] ) ? absint( $_POST['cert_grace_days'] ) : 7,
+		);
+
+		// Preserve programmatically-managed cert fields.
+		$existing = $this->idp_config->get( $slug );
+		if ( $existing ) {
+			$data['pending_certificates'] = $existing['pending_certificates'] ?? array();
+			$data['last_cert_check']      = $existing['last_cert_check'] ?? '';
+		}
+
+		$result = $this->idp_config->save( $slug, $data );
+
+		if ( $result ) {
+			wp_safe_redirect(
+				add_query_arg(
+					array(
+						'page'    => self::MENU_SLUG,
+						'tab'     => 'idp',
+						'updated' => '1',
+					),
+					admin_url( 'admin.php' )
+				)
+			);
+			exit;
+		}
+
+		$this->redirect_with_error( 'idp', __( 'Failed to save IdP configuration.', 'open-access-sso' ) );
+	}
+
+	/**
+	 * Handle IdP deletion.
+	 *
+	 * Validates the nonce, deletes via IdP_Config::delete(), and redirects.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_delete_idp(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$slug = isset( $_GET['idp'] ) ? sanitize_key( $_GET['idp'] ) : '';
+
+		if ( empty( $slug ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_GET['_wpnonce'] ), 'oasso-delete-idp-' . $slug ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$this->idp_config->delete( $slug );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'idp',
+					'deleted' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Handle metadata import (XML file upload or URL).
+	 *
+	 * Parses the imported metadata and redirects to the IdP edit form
+	 * with the parsed data pre-filled.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_import_metadata(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-import-metadata' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		try {
+			$config = null;
+
+			// Check for file upload first.
+			if ( ! empty( $_FILES['metadata_file']['tmp_name'] ) ) {
+				$tmp_name = sanitize_text_field( $_FILES['metadata_file']['tmp_name'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$xml      = file_get_contents( $tmp_name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+				$config   = $this->idp_config->import_metadata_xml( $xml );
+			} elseif ( ! empty( $_POST['metadata_url'] ) ) {
+				$url    = esc_url_raw( wp_unslash( $_POST['metadata_url'] ) );
+				$config = $this->idp_config->import_metadata_url( $url );
+			} else {
+				$this->redirect_with_error( 'idp', __( 'Please provide a metadata XML file or URL.', 'open-access-sso' ) );
+				return;
+			}
+
+			// Check if an IdP with this entity_id already exists.
+			$slug     = null;
+			$existing = $this->idp_config->list_all();
+			foreach ( $existing as $existing_slug => $existing_config ) {
+				if ( ! empty( $config['entity_id'] ) && ( $existing_config['entity_id'] ?? '' ) === $config['entity_id'] ) {
+					$slug = $existing_slug;
+					break;
+				}
+			}
+
+			if ( null === $slug ) {
+				$slug = $this->idp_config->generate_slug( $config['name'] );
+			} else {
+				// Only update fields that metadata actually provides.
+				// Preserve admin-configured fields (name, bindings, nameid_format, etc.).
+				$metadata_fields = array( 'entity_id', 'metadata_url', 'sso_url', 'slo_url', 'certificate' );
+				foreach ( $metadata_fields as $field ) {
+					if ( ! empty( $config[ $field ] ) ) {
+						$existing_config[ $field ] = $config[ $field ];
+					}
+				}
+				$config = $existing_config;
+			}
+
+			$this->idp_config->save( $slug, $config );
+
+			wp_safe_redirect(
+				add_query_arg(
+					array(
+						'page'    => self::MENU_SLUG,
+						'tab'     => 'idp',
+						'action'  => 'edit',
+						'idp'     => $slug,
+						'updated' => '1',
+					),
+					admin_url( 'admin.php' )
+				)
+			);
+			exit;
+
+		} catch ( \RuntimeException $e ) {
+			$this->redirect_with_error( 'idp', $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Handle general settings save.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_save_settings(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-save-settings' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		// Determine which form was submitted to avoid overwriting unrelated settings.
+		$form = isset( $_POST['oasso_form'] ) ? sanitize_key( $_POST['oasso_form'] ) : '';
+
+		// General settings (Dashboard > General Settings form).
+		if ( 'general' === $form || '' === $form ) {
+			oasso_update_setting( 'force_sso', isset( $_POST['force_sso'] ) );
+			oasso_update_setting( 'clock_skew', isset( $_POST['clock_skew'] ) ? absint( $_POST['clock_skew'] ) : 120 );
+			oasso_update_setting( 'auto_create_users', isset( $_POST['auto_create_users'] ) );
+			oasso_update_setting( 'link_existing_by_email', isset( $_POST['link_existing_by_email'] ) );
+			oasso_update_setting( 'allow_email_overwrite', isset( $_POST['allow_email_overwrite'] ) );
+			// Gate administrator-level role assignment via SSO (default off).
+			oasso_update_setting( 'allow_privileged_roles', isset( $_POST['allow_privileged_roles'] ) );
+			oasso_update_setting( 'hide_admin_bar_subscribers', isset( $_POST['hide_admin_bar_subscribers'] ) );
+			oasso_update_setting( 'sso_remember_me', isset( $_POST['sso_remember_me'] ) );
+			oasso_update_setting( 'debug_mode', isset( $_POST['debug_mode'] ) );
+			$bypass_key_raw = isset( $_POST['bypass_secret_key'] ) ? sanitize_text_field( wp_unslash( $_POST['bypass_secret_key'] ) ) : '';
+			// Reject weak bypass keys. The key short-circuits all SSO, so
+			// must resist online brute-forcing even against the per-IP rate
+			// limiter in oasso_is_bypass_active().
+			if ( '' !== $bypass_key_raw && strlen( $bypass_key_raw ) < 24 ) {
+				$this->redirect_with_error( 'general', __( 'The emergency bypass key must be at least 24 characters. Use a long, random value.', 'open-access-sso' ) );
+			}
+			oasso_update_setting( 'bypass_secret_key', $bypass_key_raw );
+		}
+
+		// SP settings (Service Provider form).
+		if ( 'sp' === $form || '' === $form ) {
+			$sp_certificate      = isset( $_POST['sp_certificate'] ) ? sanitize_textarea_field( wp_unslash( $_POST['sp_certificate'] ) ) : '';
+			$sp_private_key      = isset( $_POST['sp_private_key'] ) ? sanitize_textarea_field( wp_unslash( $_POST['sp_private_key'] ) ) : '';
+			$sign_authn_requests = isset( $_POST['sign_authn_requests'] );
+
+			// Validate signing certificate and private key match.
+			if ( ! empty( $sp_certificate ) && ! empty( $sp_private_key ) ) {
+				$mismatch = $this->validate_cert_key_pair( $sp_certificate, $sp_private_key );
+				if ( $mismatch ) {
+					$this->redirect_with_error( 'service-provider', $mismatch );
+				}
+			}
+
+			oasso_update_setting( 'sp_certificate', $sp_certificate );
+			oasso_update_setting( 'sp_private_key', $sp_private_key );
+			oasso_update_setting( 'sign_authn_requests', $sign_authn_requests );
+
+			// Optional separate encryption certificate and key.
+			$sp_encryption_certificate = isset( $_POST['sp_encryption_certificate'] ) ? sanitize_textarea_field( wp_unslash( $_POST['sp_encryption_certificate'] ) ) : '';
+			$sp_encryption_private_key = isset( $_POST['sp_encryption_private_key'] ) ? sanitize_textarea_field( wp_unslash( $_POST['sp_encryption_private_key'] ) ) : '';
+
+			// Validate encryption certificate and private key match.
+			if ( ! empty( $sp_encryption_certificate ) && ! empty( $sp_encryption_private_key ) ) {
+				$mismatch = $this->validate_cert_key_pair( $sp_encryption_certificate, $sp_encryption_private_key );
+				if ( $mismatch ) {
+					$this->redirect_with_error( 'service-provider', __( 'Encryption: ', 'open-access-sso' ) . $mismatch );
+				}
+			}
+
+			oasso_update_setting( 'sp_encryption_certificate', $sp_encryption_certificate );
+			oasso_update_setting( 'sp_encryption_private_key', $sp_encryption_private_key );
+
+			// Security: require an AudienceRestriction in incoming assertions
+			// (on by default — see SAML_SP::validate_audience()).
+			oasso_update_setting( 'require_audience', isset( $_POST['require_audience'] ) );
+		}
+
+		// Module toggles (Dashboard > Modules form).
+		if ( 'modules' === $form || '' === $form ) {
+			$modules = isset( $_POST['enabled_modules'] ) && is_array( $_POST['enabled_modules'] )
+				? array_map( 'sanitize_key', $_POST['enabled_modules'] )
+				: array( 'core' );
+
+			// Core is always enabled.
+			if ( ! in_array( 'core', $modules, true ) ) {
+				array_unshift( $modules, 'core' );
+			}
+
+			oasso_update_setting( 'enabled_modules', $modules );
+
+			// Create the protected directory when media_restriction is enabled.
+			if ( in_array( 'media_restriction', $modules, true ) ) {
+				Media_Restriction::create_protected_directory();
+			}
+
+			// Flush rewrite rules to register/deregister module rewrite rules.
+			flush_rewrite_rules();
+		}
+
+		$redirect_args = array(
+			'page'    => self::MENU_SLUG,
+			'updated' => '1',
+		);
+
+		if ( 'sp' === $form ) {
+			$redirect_args['tab'] = 'service-provider';
+		}
+
+		wp_safe_redirect( add_query_arg( $redirect_args, admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Handle attribute mapping save.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_save_attr_map(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-save-attr-map' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$idp_slug = isset( $_POST['idp_slug'] ) ? sanitize_key( $_POST['idp_slug'] ) : '';
+
+		if ( empty( $idp_slug ) ) {
+			$this->redirect_with_error( 'idp', __( 'No IdP selected.', 'open-access-sso' ) );
+			return;
+		}
+
+		$rules_raw = isset( $_POST['oasso_rules'] ) && is_array( $_POST['oasso_rules'] ) ? wp_unslash( $_POST['oasso_rules'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized per-field below.
+
+		$rules = array();
+		foreach ( $rules_raw as $rule_data ) {
+			$saml_attr = isset( $rule_data['saml_attr'] ) ? sanitize_text_field( wp_unslash( $rule_data['saml_attr'] ) ) : '';
+			$wp_field  = isset( $rule_data['wp_field'] ) ? sanitize_key( $rule_data['wp_field'] ) : '';
+
+			if ( empty( $saml_attr ) || empty( $wp_field ) ) {
+				continue;
+			}
+
+			if ( 'custom_meta' === $wp_field && ! empty( $rule_data['meta_key'] ) ) {
+				$wp_field = 'meta:' . sanitize_key( wp_unslash( $rule_data['meta_key'] ) );
+			}
+
+			$rules[] = array(
+				'saml_attr' => $saml_attr,
+				'wp_field'  => $wp_field,
+			);
+		}
+
+		update_option( 'oasso_attr_map_' . $idp_slug, $rules );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'idp',
+					'action'  => 'edit',
+					'idp'     => $idp_slug,
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Handle role mapping rules save.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_save_role_rules(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-save-role-rules' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$idp_slug = isset( $_POST['idp_slug'] ) ? sanitize_key( $_POST['idp_slug'] ) : '';
+
+		if ( empty( $idp_slug ) ) {
+			$this->redirect_with_error( 'role-map', __( 'No IdP selected.', 'open-access-sso' ) );
+			return;
+		}
+
+		// Save settings.
+		$default_role = isset( $_POST['oasso_default_role'] ) ? sanitize_key( $_POST['oasso_default_role'] ) : '';
+		update_option( 'oasso_role_default_' . $idp_slug, $default_role );
+		update_option( 'oasso_role_deny_unmapped_' . $idp_slug, isset( $_POST['oasso_deny_unmapped'] ) );
+		update_option( 'oasso_role_preserve_' . $idp_slug, isset( $_POST['oasso_preserve_roles'] ) );
+
+		// Save rules — form uses oasso_rules[N][field] naming.
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Individual values sanitized in the loop below.
+		$raw_rules = isset( $_POST['oasso_rules'] ) && is_array( $_POST['oasso_rules'] ) ? wp_unslash( $_POST['oasso_rules'] ) : array();
+
+		$rules = array();
+		foreach ( $raw_rules as $rule ) {
+			if ( ! is_array( $rule ) ) {
+				continue;
+			}
+
+			$saml_attr = isset( $rule['saml_attr'] ) ? sanitize_text_field( $rule['saml_attr'] ) : '';
+			if ( empty( $saml_attr ) ) {
+				continue;
+			}
+
+			$match_type  = isset( $rule['match_type'] ) ? sanitize_key( $rule['match_type'] ) : 'exact';
+			$match_value = isset( $rule['match_value'] ) ? sanitize_text_field( $rule['match_value'] ) : '';
+
+			// Validate regex patterns so invalid patterns don't silently fail at login time.
+			if ( 'regex' === $match_type && ! empty( $match_value ) && false === @preg_match( $match_value, '' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+				continue; // Skip rules with invalid regex — admin will see the rule disappear.
+			}
+
+			$rules[] = array(
+				'saml_attr'   => $saml_attr,
+				'match_type'  => $match_type,
+				'match_value' => $match_value,
+				'wp_role'     => isset( $rule['wp_role'] ) ? sanitize_key( $rule['wp_role'] ) : '',
+				'priority'    => isset( $rule['priority'] ) ? absint( $rule['priority'] ) : 10,
+			);
+		}
+
+		// Sort by priority.
+		usort(
+			$rules,
+			function ( $a, $b ) {
+				return $a['priority'] - $b['priority'];
+			}
+		);
+
+		update_option( 'oasso_role_rules_' . $idp_slug, $rules );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'role-map',
+					'idp'     => $idp_slug,
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Handle access control settings save.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_save_access_settings(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-save-access-settings' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$restrict_action  = isset( $_POST['restrict_action'] ) ? sanitize_key( $_POST['restrict_action'] ) : 'message';
+		$restrict_url     = isset( $_POST['restrict_url'] ) ? esc_url_raw( wp_unslash( $_POST['restrict_url'] ) ) : '';
+		$restrict_message = isset( $_POST['restrict_message'] ) ? wp_kses_post( wp_unslash( $_POST['restrict_message'] ) ) : '';
+
+		// Only allow known values.
+		if ( ! in_array( $restrict_action, array( 'redirect', 'message' ), true ) ) {
+			$restrict_action = 'message';
+		}
+
+		oasso_update_setting( 'require_login_all_pages', isset( $_POST['require_login_all_pages'] ) );
+		oasso_update_setting( 'restrict_action', $restrict_action );
+		oasso_update_setting( 'restrict_url', $restrict_url );
+		oasso_update_setting( 'restrict_message', $restrict_message );
+
+		// Domain restriction settings.
+		$domain_restriction_mode = isset( $_POST['domain_restriction_mode'] ) ? sanitize_key( $_POST['domain_restriction_mode'] ) : 'none';
+		$allowed_domains         = isset( $_POST['allowed_domains'] ) ? sanitize_text_field( wp_unslash( $_POST['allowed_domains'] ) ) : '';
+
+		if ( 'none' === $domain_restriction_mode ) {
+			oasso_update_setting( 'allowed_domains', '' );
+			oasso_update_setting( 'domain_restriction_mode', 'none' );
+		} else {
+			oasso_update_setting( 'domain_restriction_mode', $domain_restriction_mode );
+			oasso_update_setting( 'allowed_domains', $allowed_domains );
+		}
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'access',
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Handle WooCommerce mapping save.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_save_woo_map(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-save-woo-map' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$idp_slug = isset( $_POST['idp_slug'] ) ? sanitize_key( $_POST['idp_slug'] ) : '';
+
+		if ( empty( $idp_slug ) ) {
+			$this->redirect_with_error( 'woocommerce', __( 'No IdP selected.', 'open-access-sso' ) );
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Array unslashed; individual values sanitized below.
+		$raw_mappings = isset( $_POST['oasso_woo_map'] ) && is_array( $_POST['oasso_woo_map'] ) ? wp_unslash( $_POST['oasso_woo_map'] ) : array();
+
+		$allowed_fields = \OpenAccessSSO\Woo_Bridge::WOO_FIELDS;
+		$mappings       = array();
+
+		foreach ( $raw_mappings as $entry ) {
+			$saml_attr      = isset( $entry['saml_attr'] ) ? sanitize_text_field( $entry['saml_attr'] ) : '';
+			$billing_field  = isset( $entry['billing_field'] ) ? sanitize_key( $entry['billing_field'] ) : '';
+			$shipping_field = isset( $entry['shipping_field'] ) ? sanitize_key( $entry['shipping_field'] ) : '';
+
+			if ( empty( $saml_attr ) ) {
+				continue;
+			}
+
+			// At least one field must be selected.
+			if ( empty( $billing_field ) && empty( $shipping_field ) ) {
+				continue;
+			}
+
+			// Validate against allowed fields.
+			if ( ! empty( $billing_field ) && ! in_array( $billing_field, $allowed_fields, true ) ) {
+				$billing_field = '';
+			}
+			if ( ! empty( $shipping_field ) && ! in_array( $shipping_field, $allowed_fields, true ) ) {
+				$shipping_field = '';
+			}
+
+			$mappings[] = array(
+				'saml_attr'      => $saml_attr,
+				'billing_field'  => $billing_field,
+				'shipping_field' => $shipping_field,
+			);
+		}
+
+		update_option( 'oasso_woo_map_' . $idp_slug, $mappings );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'woocommerce',
+					'idp'     => $idp_slug,
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Handle clearing the debug log.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_clear_debug_log(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-clear-debug-log' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		Debug_Logger::clear_log();
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'debug',
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Validate that a certificate and private key form a matching pair.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $certificate PEM-encoded X.509 certificate.
+	 * @param string $private_key PEM-encoded private key.
+	 *
+	 * @return string|null Error message if validation fails, null if the pair matches.
+	 */
+	private function validate_cert_key_pair( string $certificate, string $private_key ): ?string {
+		$cert_resource = openssl_x509_read( $certificate );
+		if ( false === $cert_resource ) {
+			return __( 'The certificate is not valid PEM-encoded X.509.', 'open-access-sso' );
+		}
+
+		$key_resource = openssl_pkey_get_private( $private_key );
+		if ( false === $key_resource ) {
+			return __( 'The private key is not valid PEM format.', 'open-access-sso' );
+		}
+
+		if ( ! openssl_x509_check_private_key( $cert_resource, $key_resource ) ) {
+			return __( 'The certificate and private key do not match.', 'open-access-sso' );
+		}
+
+		return null;
+	}
+
+	/**
+	 * Dismiss a stored test result for a specific IdP.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_dismiss_test_result(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-dismiss-test-result' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$idp_slug = isset( $_POST['idp_slug'] ) ? sanitize_key( $_POST['idp_slug'] ) : '';
+		$user_id  = get_current_user_id();
+
+		if ( ! empty( $idp_slug ) ) {
+			$stored_results = get_user_meta( $user_id, 'oasso_test_results', true );
+			if ( is_array( $stored_results ) && isset( $stored_results[ $idp_slug ] ) ) {
+				unset( $stored_results[ $idp_slug ] );
+				update_user_meta( $user_id, 'oasso_test_results', $stored_results );
+			}
+		}
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page' => self::MENU_SLUG,
+					'tab'  => 'idp',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Import / Export Handlers
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Export plugin configuration as a JSON file download.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_export_config(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-export-config' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$include_secrets = isset( $_POST['include_secrets'] );
+		$payload         = $this->build_export_payload( $include_secrets );
+		$json            = wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+
+		if ( false === $json ) {
+			$this->redirect_with_error( 'import-export', __( 'Failed to generate configuration export.', 'open-access-sso' ) );
+			return;
+		}
+
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename=open-access-sso-config-' . gmdate( 'Ymd-His' ) . '.json' );
+		echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON download response.
+		exit;
+	}
+
+	/**
+	 * Import plugin configuration from a JSON file.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_import_config(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-import-config' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		if ( empty( $_POST['replace_existing_config'] ) ) {
+			$this->redirect_with_error( 'import-export', __( 'Please confirm that the current plugin configuration should be replaced.', 'open-access-sso' ) );
+			return;
+		}
+
+		if ( empty( $_FILES['config_file']['tmp_name'] ) ) {
+			$this->redirect_with_error( 'import-export', __( 'Please choose a configuration JSON file to import.', 'open-access-sso' ) );
+			return;
+		}
+
+		// $_FILES['tmp_name'] is PHP-SAPI-controlled (the upload temp path), not user input.
+		// Do NOT pass it through wp_unslash — that strips backslashes and corrupts Windows
+		// paths like C:\xampp\tmp\phpXXX.tmp, causing file_get_contents to fail with no
+		// useful error. sanitize_text_field would preserve backslashes but adds no real
+		// security here, since the value is server-set and nonce + capability were already
+		// verified above. phpcs:ignore is the honest annotation for the path read.
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- $_FILES['tmp_name'] is server-controlled; nonce + capability verified above. WP_Filesystem would require FS_METHOD setup the host may not provide.
+		$json = file_get_contents( $_FILES['config_file']['tmp_name'] );
+		if ( false === $json || '' === trim( $json ) ) {
+			$this->redirect_with_error( 'import-export', __( 'The selected configuration file is empty or unreadable.', 'open-access-sso' ) );
+			return;
+		}
+
+		$data = json_decode( $json, true );
+		if ( ! is_array( $data ) ) {
+			$this->redirect_with_error( 'import-export', __( 'The configuration file does not contain valid JSON.', 'open-access-sso' ) );
+			return;
+		}
+
+		if ( empty( $data['plugin'] ) || 'open-access-sso' !== $data['plugin'] ) {
+			$this->redirect_with_error( 'import-export', __( 'This configuration file was not exported by Open Access SSO.', 'open-access-sso' ) );
+			return;
+		}
+
+		if ( empty( $data['schema_version'] ) || 1 !== (int) $data['schema_version'] ) {
+			$this->redirect_with_error( 'import-export', __( 'Unsupported configuration schema version.', 'open-access-sso' ) );
+			return;
+		}
+
+		if ( ! isset( $data['settings'], $data['idps'] ) || ! is_array( $data['settings'] ) || ! is_array( $data['idps'] ) ) {
+			$this->redirect_with_error( 'import-export', __( 'The configuration file is missing required Open Access SSO data sections.', 'open-access-sso' ) );
+			return;
+		}
+
+		$this->apply_import_payload( $data );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'     => self::MENU_SLUG,
+					'tab'      => 'import-export',
+					'imported' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Build a structured configuration export payload.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param bool $include_secrets Whether secret values should be included.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function build_export_payload( bool $include_secrets ): array {
+		$idp_list  = oasso_get_idp_list();
+		$settings  = get_option( 'oasso_settings', array() );
+		$payload   = array(
+			'plugin'            => 'open-access-sso',
+			'schema_version'    => 1,
+			'plugin_version'    => OASSO_VERSION,
+			'exported_at'       => gmdate( 'c' ),
+			'site_url'          => site_url( '/' ),
+			'include_secrets'   => $include_secrets,
+			'settings'          => $this->filter_settings_for_export( is_array( $settings ) ? $settings : array(), $include_secrets ),
+			'idp_list'          => $idp_list,
+			'idps'              => array(),
+			'attr_maps'         => array(),
+			'role_rules'        => array(),
+			'role_defaults'     => array(),
+			'role_flags'        => array(),
+			'woo_maps'          => array(),
+			'redirect_rules'    => array(),
+			'redirect_defaults' => array(),
+		);
+
+		foreach ( $idp_list as $slug ) {
+			$payload['idps'][ $slug ]              = get_option( 'oasso_idp_' . $slug, array() );
+			$payload['attr_maps'][ $slug ]         = get_option( 'oasso_attr_map_' . $slug, array() );
+			$payload['role_rules'][ $slug ]        = get_option( 'oasso_role_rules_' . $slug, array() );
+			$payload['role_defaults'][ $slug ]     = get_option( 'oasso_role_default_' . $slug, '' );
+			$payload['role_flags'][ $slug ]        = array(
+				'deny_unmapped'  => (bool) get_option( 'oasso_role_deny_unmapped_' . $slug, false ),
+				'preserve_roles' => (bool) get_option( 'oasso_role_preserve_' . $slug, false ),
+			);
+			$payload['woo_maps'][ $slug ]          = get_option( 'oasso_woo_map_' . $slug, array() );
+			$payload['redirect_rules'][ $slug ]    = get_option( 'oasso_redirect_rules_' . $slug, array() );
+			$payload['redirect_defaults'][ $slug ] = get_option( 'oasso_redirect_default_' . $slug, '' );
+		}
+
+		return $payload;
+	}
+
+	/**
+	 * Apply a validated import payload to plugin configuration storage.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<string, mixed> $payload Parsed import payload.
+	 *
+	 * @return void
+	 */
+	private function apply_import_payload( array $payload ): void {
+		$current_secret_settings = $this->get_current_secret_settings();
+		$settings                = isset( $payload['settings'] ) && is_array( $payload['settings'] ) ? $payload['settings'] : array();
+
+		foreach ( $this->get_secret_setting_keys() as $key ) {
+			if ( ! array_key_exists( $key, $settings ) && array_key_exists( $key, $current_secret_settings ) ) {
+				$settings[ $key ] = $current_secret_settings[ $key ];
+			}
+		}
+
+		$settings = $this->sanitize_imported_settings( $settings );
+
+		// Back-compat: a config exported before the privileged-role guard
+		// existed has no `allow_privileged_roles` flag. If such an import
+		// carries a role rule that maps to an administrator-level role,
+		// preserve the operator's working setup by enabling the opt-in —
+		// otherwise their admin mapping would silently stop granting admin
+		// after import. An explicit flag in the payload is always respected.
+		if ( ! array_key_exists( 'allow_privileged_roles', $settings )
+			&& $this->import_has_privileged_role_rule( $payload ) ) {
+			$settings['allow_privileged_roles'] = true;
+		}
+
+		$this->clear_existing_configuration();
+
+		update_option( 'oasso_settings', $settings );
+
+		$idps              = isset( $payload['idps'] ) && is_array( $payload['idps'] ) ? $payload['idps'] : array();
+		$idp_list          = isset( $payload['idp_list'] ) && is_array( $payload['idp_list'] ) ? array_map( 'sanitize_key', $payload['idp_list'] ) : array_keys( $idps );
+		$idp_list          = array_values( array_unique( array_filter( $idp_list ) ) );
+		$attr_maps         = isset( $payload['attr_maps'] ) && is_array( $payload['attr_maps'] ) ? $payload['attr_maps'] : array();
+		$role_rules        = isset( $payload['role_rules'] ) && is_array( $payload['role_rules'] ) ? $payload['role_rules'] : array();
+		$role_defaults     = isset( $payload['role_defaults'] ) && is_array( $payload['role_defaults'] ) ? $payload['role_defaults'] : array();
+		$role_flags        = isset( $payload['role_flags'] ) && is_array( $payload['role_flags'] ) ? $payload['role_flags'] : array();
+		$woo_maps          = isset( $payload['woo_maps'] ) && is_array( $payload['woo_maps'] ) ? $payload['woo_maps'] : array();
+		$redirect_rules    = isset( $payload['redirect_rules'] ) && is_array( $payload['redirect_rules'] ) ? $payload['redirect_rules'] : array();
+		$redirect_defaults = isset( $payload['redirect_defaults'] ) && is_array( $payload['redirect_defaults'] ) ? $payload['redirect_defaults'] : array();
+
+		foreach ( $idp_list as $slug ) {
+			if ( empty( $idps[ $slug ] ) || ! is_array( $idps[ $slug ] ) ) {
+				continue;
+			}
+
+			$this->idp_config->save( $slug, $idps[ $slug ] );
+			update_option( 'oasso_attr_map_' . $slug, $this->sanitize_imported_attr_map( isset( $attr_maps[ $slug ] ) && is_array( $attr_maps[ $slug ] ) ? $attr_maps[ $slug ] : array() ) );
+			update_option( 'oasso_role_rules_' . $slug, $this->sanitize_imported_role_rules( isset( $role_rules[ $slug ] ) && is_array( $role_rules[ $slug ] ) ? $role_rules[ $slug ] : array() ) );
+			update_option( 'oasso_role_default_' . $slug, isset( $role_defaults[ $slug ] ) ? sanitize_key( $role_defaults[ $slug ] ) : '' );
+			update_option( 'oasso_role_deny_unmapped_' . $slug, ! empty( $role_flags[ $slug ]['deny_unmapped'] ) );
+			update_option( 'oasso_role_preserve_' . $slug, ! empty( $role_flags[ $slug ]['preserve_roles'] ) );
+			update_option( 'oasso_woo_map_' . $slug, $this->sanitize_imported_woo_map( isset( $woo_maps[ $slug ] ) && is_array( $woo_maps[ $slug ] ) ? $woo_maps[ $slug ] : array() ) );
+
+			// Redirect rules — sanitize via the same helper the save handler uses.
+			Redirect_Rules::save_rules(
+				$slug,
+				Redirect_Rules::sanitize_rules( isset( $redirect_rules[ $slug ] ) && is_array( $redirect_rules[ $slug ] ) ? $redirect_rules[ $slug ] : array() )
+			);
+			Redirect_Rules::save_default_url(
+				$slug,
+				isset( $redirect_defaults[ $slug ] ) ? esc_url_raw( (string) $redirect_defaults[ $slug ] ) : ''
+			);
+		}
+
+		oasso_update_option( 'idp_list', $idp_list );
+	}
+
+	/**
+	 * Determine whether an import payload contains a role rule that maps to an
+	 * administrator-level role.
+	 *
+	 * Used to decide whether a legacy import (one without the
+	 * `allow_privileged_roles` flag) should enable the opt-in so a working
+	 * admin mapping is not silently disabled. {@see apply_import_payload()}.
+	 *
+	 * @since 2.1.2
+	 *
+	 * @param array $payload The decoded import payload.
+	 *
+	 * @return bool
+	 */
+	private function import_has_privileged_role_rule( array $payload ): bool {
+		if ( empty( $payload['role_rules'] ) || ! is_array( $payload['role_rules'] ) ) {
+			return false;
+		}
+
+		$role_mapper = new Role_Mapper();
+
+		foreach ( $payload['role_rules'] as $rules ) {
+			if ( ! is_array( $rules ) ) {
+				continue;
+			}
+			foreach ( $rules as $rule ) {
+				$wp_role = isset( $rule['wp_role'] ) ? (string) $rule['wp_role'] : '';
+				if ( '' !== $wp_role && $role_mapper->is_privileged_role( $wp_role ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Clear stored plugin configuration before import.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function clear_existing_configuration(): void {
+		$idp_list = oasso_get_idp_list();
+
+		foreach ( $idp_list as $slug ) {
+			delete_option( 'oasso_idp_' . $slug );
+			delete_option( 'oasso_attr_map_' . $slug );
+			delete_option( 'oasso_role_rules_' . $slug );
+			delete_option( 'oasso_role_default_' . $slug );
+			delete_option( 'oasso_role_deny_unmapped_' . $slug );
+			delete_option( 'oasso_role_preserve_' . $slug );
+			delete_option( 'oasso_woo_map_' . $slug );
+			delete_option( 'oasso_redirect_rules_' . $slug );
+			delete_option( 'oasso_redirect_default_' . $slug );
+		}
+
+		delete_option( 'oasso_idp_list' );
+		delete_option( 'oasso_settings' );
+	}
+
+	/**
+	 * Filter global settings for export, optionally omitting secrets.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<string, mixed> $settings        Global settings array.
+	 * @param bool                 $include_secrets Whether secret values should be kept.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function filter_settings_for_export( array $settings, bool $include_secrets ): array {
+		if ( $include_secrets ) {
+			return $settings;
+		}
+
+		foreach ( $this->get_secret_setting_keys() as $key ) {
+			unset( $settings[ $key ] );
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Return the global settings keys considered secret.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string[]
+	 */
+	private function get_secret_setting_keys(): array {
+		return array(
+			'bypass_secret_key',
+			'sp_private_key',
+			'sp_encryption_private_key',
+		);
+	}
+
+	/**
+	 * Capture currently configured secret settings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function get_current_secret_settings(): array {
+		$settings = get_option( 'oasso_settings', array() );
+		$current  = array();
+
+		if ( ! is_array( $settings ) ) {
+			return $current;
+		}
+
+		foreach ( $this->get_secret_setting_keys() as $key ) {
+			if ( array_key_exists( $key, $settings ) ) {
+				$current[ $key ] = $settings[ $key ];
+			}
+		}
+
+		return $current;
+	}
+
+	/**
+	 * Sanitize imported global settings using the same rules as the admin forms.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<string, mixed> $settings Imported settings payload.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function sanitize_imported_settings( array $settings ): array {
+		$sanitized = array();
+		$bool_keys = array(
+			'force_sso',
+			'auto_create_users',
+			'link_existing_by_email',
+			'allow_email_overwrite',
+			'allow_privileged_roles',
+			'hide_admin_bar_subscribers',
+			'sso_remember_me',
+			'debug_mode',
+			'sign_authn_requests',
+			'sign_logout_requests',
+			'want_assertions_signed',
+			'require_encrypted_assertions',
+			'require_audience',
+			'allow_sha1_fallback',
+		);
+
+		foreach ( $bool_keys as $key ) {
+			if ( array_key_exists( $key, $settings ) ) {
+				$sanitized[ $key ] = ! empty( $settings[ $key ] );
+			}
+		}
+
+		if ( array_key_exists( 'clock_skew', $settings ) ) {
+			$sanitized['clock_skew'] = absint( $settings['clock_skew'] );
+		}
+
+		if ( array_key_exists( 'bypass_secret_key', $settings ) ) {
+			$sanitized['bypass_secret_key'] = sanitize_text_field( (string) $settings['bypass_secret_key'] );
+		}
+
+		if ( array_key_exists( 'enabled_modules', $settings ) && is_array( $settings['enabled_modules'] ) ) {
+			$modules = array_values( array_unique( array_map( 'sanitize_key', $settings['enabled_modules'] ) ) );
+			if ( ! in_array( 'core', $modules, true ) ) {
+				array_unshift( $modules, 'core' );
+			}
+			$sanitized['enabled_modules'] = $modules;
+		}
+
+		if ( array_key_exists( 'sp_entity_id', $settings ) ) {
+			$sanitized['sp_entity_id'] = esc_url_raw( (string) $settings['sp_entity_id'] );
+		}
+
+		$textarea_keys = array(
+			'sp_certificate',
+			'sp_private_key',
+			'sp_encryption_certificate',
+			'sp_encryption_private_key',
+		);
+
+		foreach ( $textarea_keys as $key ) {
+			if ( array_key_exists( $key, $settings ) ) {
+				$sanitized[ $key ] = sanitize_textarea_field( (string) $settings[ $key ] );
+			}
+		}
+
+		if ( array_key_exists( 'restrict_action', $settings ) ) {
+			$sanitized['restrict_action'] = sanitize_key( (string) $settings['restrict_action'] );
+		}
+
+		if ( array_key_exists( 'restrict_url', $settings ) ) {
+			$sanitized['restrict_url'] = esc_url_raw( (string) $settings['restrict_url'] );
+		}
+
+		if ( array_key_exists( 'restrict_message', $settings ) ) {
+			$sanitized['restrict_message'] = wp_kses_post( (string) $settings['restrict_message'] );
+		}
+
+		if ( array_key_exists( 'domain_restriction_mode', $settings ) ) {
+			$sanitized['domain_restriction_mode'] = sanitize_key( (string) $settings['domain_restriction_mode'] );
+		}
+
+		if ( array_key_exists( 'allowed_domains', $settings ) ) {
+			$sanitized['allowed_domains'] = sanitize_text_field( (string) $settings['allowed_domains'] );
+		}
+
+		if ( array_key_exists( 'bypass_urls', $settings ) && is_array( $settings['bypass_urls'] ) ) {
+			$sanitized['bypass_urls'] = array_values(
+				array_filter(
+					array_map( 'esc_url_raw', $settings['bypass_urls'] )
+				)
+			);
+		}
+
+		// Audit Log retention. The save handler clamps `audit_max_rows` to a
+		// minimum of 100 — match that here so an exported config with a
+		// hand-edited too-low value can't import a self-DoSing setting.
+		if ( array_key_exists( 'audit_retention_days', $settings ) ) {
+			$sanitized['audit_retention_days'] = absint( $settings['audit_retention_days'] );
+		}
+		if ( array_key_exists( 'audit_max_rows', $settings ) ) {
+			$sanitized['audit_max_rows'] = max( 100, absint( $settings['audit_max_rows'] ) );
+		}
+
+		// Page Restriction "require login on every page" toggle.
+		if ( array_key_exists( 'require_login_all_pages', $settings ) ) {
+			$sanitized['require_login_all_pages'] = ! empty( $settings['require_login_all_pages'] );
+		}
+
+		// Media Restriction allowed-roles list (array of WP role slugs).
+		if ( array_key_exists( 'media_protected_dir_roles', $settings ) && is_array( $settings['media_protected_dir_roles'] ) ) {
+			$sanitized['media_protected_dir_roles'] = array_values(
+				array_unique(
+					array_filter(
+						array_map( 'sanitize_key', $settings['media_protected_dir_roles'] )
+					)
+				)
+			);
+		}
+
+		return $sanitized;
+	}
+
+	/**
+	 * Sanitize imported attribute mappings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<int, array<string, mixed>> $rules Imported mapping rules.
+	 *
+	 * @return array<int, array<string, string>>
+	 */
+	private function sanitize_imported_attr_map( array $rules ): array {
+		$sanitized = array();
+
+		foreach ( $rules as $rule ) {
+			if ( ! is_array( $rule ) ) {
+				continue;
+			}
+
+			$saml_attr = isset( $rule['saml_attr'] ) ? sanitize_text_field( (string) $rule['saml_attr'] ) : '';
+			$wp_field  = isset( $rule['wp_field'] ) ? (string) $rule['wp_field'] : '';
+
+			if ( empty( $saml_attr ) || empty( $wp_field ) ) {
+				continue;
+			}
+
+			if ( 0 === strpos( $wp_field, 'meta:' ) ) {
+				$wp_field = 'meta:' . sanitize_key( substr( $wp_field, 5 ) );
+			} else {
+				$wp_field = sanitize_key( $wp_field );
+			}
+
+			if ( empty( $wp_field ) ) {
+				continue;
+			}
+
+			$sanitized[] = array(
+				'saml_attr' => $saml_attr,
+				'wp_field'  => $wp_field,
+			);
+		}
+
+		return $sanitized;
+	}
+
+	/**
+	 * Sanitize imported role mapping rules.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<int, array<string, mixed>> $rules Imported role rules.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function sanitize_imported_role_rules( array $rules ): array {
+		$sanitized = array();
+
+		foreach ( $rules as $rule ) {
+			if ( ! is_array( $rule ) ) {
+				continue;
+			}
+
+			$saml_attr = isset( $rule['saml_attr'] ) ? sanitize_text_field( (string) $rule['saml_attr'] ) : '';
+
+			if ( empty( $saml_attr ) ) {
+				continue;
+			}
+
+			$sanitized[] = array(
+				'saml_attr'   => $saml_attr,
+				'match_type'  => isset( $rule['match_type'] ) ? sanitize_key( (string) $rule['match_type'] ) : 'exact',
+				'match_value' => isset( $rule['match_value'] ) ? sanitize_text_field( (string) $rule['match_value'] ) : '',
+				'wp_role'     => isset( $rule['wp_role'] ) ? sanitize_key( (string) $rule['wp_role'] ) : '',
+				'priority'    => isset( $rule['priority'] ) ? absint( $rule['priority'] ) : 10,
+			);
+		}
+
+		usort(
+			$sanitized,
+			function ( $a, $b ) {
+				return $a['priority'] - $b['priority'];
+			}
+		);
+
+		return $sanitized;
+	}
+
+	/**
+	 * Sanitize imported WooCommerce mapping rules.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<int, array<string, mixed>> $mappings Imported Woo mappings.
+	 *
+	 * @return array<int, array<string, string>>
+	 */
+	private function sanitize_imported_woo_map( array $mappings ): array {
+		$sanitized      = array();
+		$allowed_fields = \OpenAccessSSO\Woo_Bridge::WOO_FIELDS;
+
+		foreach ( $mappings as $mapping ) {
+			if ( ! is_array( $mapping ) ) {
+				continue;
+			}
+
+			$saml_attr = isset( $mapping['saml_attr'] ) ? sanitize_text_field( (string) $mapping['saml_attr'] ) : '';
+
+			if ( empty( $saml_attr ) ) {
+				continue;
+			}
+
+			// New format: billing_field and shipping_field.
+			if ( isset( $mapping['billing_field'] ) || isset( $mapping['shipping_field'] ) ) {
+				$billing_field  = isset( $mapping['billing_field'] ) ? sanitize_key( (string) $mapping['billing_field'] ) : '';
+				$shipping_field = isset( $mapping['shipping_field'] ) ? sanitize_key( (string) $mapping['shipping_field'] ) : '';
+
+				if ( ! empty( $billing_field ) && ! in_array( $billing_field, $allowed_fields, true ) ) {
+					$billing_field = '';
+				}
+				if ( ! empty( $shipping_field ) && ! in_array( $shipping_field, $allowed_fields, true ) ) {
+					$shipping_field = '';
+				}
+
+				if ( empty( $billing_field ) && empty( $shipping_field ) ) {
+					continue;
+				}
+
+				$sanitized[] = array(
+					'saml_attr'      => $saml_attr,
+					'billing_field'  => $billing_field,
+					'shipping_field' => $shipping_field,
+				);
+				continue;
+			}
+
+			// Old format: single woo_field key.
+			$woo_field = isset( $mapping['woo_field'] ) ? sanitize_key( (string) $mapping['woo_field'] ) : '';
+
+			if ( empty( $woo_field ) || ! in_array( $woo_field, $allowed_fields, true ) ) {
+				continue;
+			}
+
+			$sanitized[] = array(
+				'saml_attr' => $saml_attr,
+				'woo_field' => $woo_field,
+			);
+		}
+
+		return $sanitized;
+	}
+
+	/**
+	 * Handle audit log settings save.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	private function handle_save_audit_settings(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-save-audit-settings' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$retention_days = isset( $_POST['audit_retention_days'] ) ? absint( $_POST['audit_retention_days'] ) : 90;
+		$max_rows       = isset( $_POST['audit_max_rows'] ) ? absint( $_POST['audit_max_rows'] ) : 10000;
+
+		oasso_update_setting( 'audit_retention_days', $retention_days );
+		oasso_update_setting( 'audit_max_rows', max( 100, $max_rows ) );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'audit-log',
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Handle manual audit log prune.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	private function handle_prune_audit_log(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-prune-audit-log' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$deleted = Audit_Log::prune();
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'audit-log',
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Handle audit log CSV export.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	private function handle_export_audit_csv(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-export-audit-csv' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$args = array();
+
+		if ( ! empty( $_POST['filter_event_type'] ) ) {
+			$args['event_type'] = sanitize_key( $_POST['filter_event_type'] );
+		}
+		if ( ! empty( $_POST['filter_idp'] ) ) {
+			$args['idp_slug'] = sanitize_key( $_POST['filter_idp'] );
+		}
+		if ( ! empty( $_POST['filter_date_from'] ) ) {
+			$args['date_from'] = sanitize_text_field( wp_unslash( $_POST['filter_date_from'] ) );
+		}
+		if ( ! empty( $_POST['filter_date_to'] ) ) {
+			$args['date_to'] = sanitize_text_field( wp_unslash( $_POST['filter_date_to'] ) );
+		}
+		if ( ! empty( $_POST['filter_search'] ) ) {
+			$args['search'] = sanitize_text_field( wp_unslash( $_POST['filter_search'] ) );
+		}
+
+		$csv = Audit_Log::export_csv( $args );
+
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="oasso-audit-log-' . gmdate( 'Y-m-d' ) . '.csv"' );
+		echo $csv; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV data.
+		exit;
+	}
+
+	/**
+	 * Handle redirect rules save (from IdP edit page).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	private function handle_save_redirect_rules(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-save-redirect-rules' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$idp_slug = isset( $_POST['idp_slug'] ) ? sanitize_key( $_POST['idp_slug'] ) : '';
+
+		if ( empty( $idp_slug ) ) {
+			$this->redirect_with_error( 'idp', __( 'No IdP selected.', 'open-access-sso' ) );
+			return;
+		}
+
+		$raw_rules = isset( $_POST['oasso_redirect_rules'] ) && is_array( $_POST['oasso_redirect_rules'] )
+			? wp_unslash( $_POST['oasso_redirect_rules'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			: array();
+
+		$rules = Redirect_Rules::sanitize_rules( $raw_rules );
+		Redirect_Rules::save_rules( $idp_slug, $rules );
+
+		$default_url = isset( $_POST['oasso_redirect_default'] ) ? esc_url_raw( wp_unslash( $_POST['oasso_redirect_default'] ) ) : '';
+		Redirect_Rules::save_default_url( $idp_slug, $default_url );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'idp',
+					'action'  => 'edit',
+					'idp'     => $idp_slug,
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Handle media settings save form submission.
+	 *
+	 * Verifies nonce, saves the media_protected_dir_roles setting, creates
+	 * the protected directory, and redirects back with a success indicator.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return void
+	 */
+	private function handle_save_media_settings(): void {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-save-media-settings' ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$roles = isset( $_POST['media_protected_dir_roles'] ) && is_array( $_POST['media_protected_dir_roles'] )
+			? array_map( 'sanitize_key', $_POST['media_protected_dir_roles'] )
+			: array();
+
+		oasso_update_setting( 'media_protected_dir_roles', $roles );
+
+		Media_Restriction::create_protected_directory();
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'access',
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Handle AJAX certificate check request.
+	 *
+	 * Checks the IdP metadata URL for certificate changes and applies the
+	 * configured rotation strategy if a new certificate is found.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return void
+	 */
+	public function ajax_check_cert(): void {
+		$slug = isset( $_POST['idp_slug'] ) ? sanitize_key( $_POST['idp_slug'] ) : '';
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'open-access-sso' ) ) );
+		}
+
+		if ( ! check_ajax_referer( 'oasso-check-cert-' . $slug, 'nonce', false ) ) {
+			wp_send_json_error( array( 'message' => __( 'Security check failed.', 'open-access-sso' ) ) );
+		}
+
+		$result = Cert_Checker::check( $slug );
+
+		if ( 'new_cert_found' === $result['status'] && ! empty( $result['new_certs'] ) ) {
+			$strategy_result = Cert_Checker::apply_strategy( $slug, $result['new_certs'] );
+			wp_send_json_success( array(
+				'status'  => $result['status'],
+				'message' => $result['message'] . ' ' . $strategy_result['message'],
+			) );
+		}
+
+		$success = 'error' !== $result['status'];
+		if ( $success ) {
+			wp_send_json_success( array(
+				'status'  => $result['status'],
+				'message' => $result['message'],
+			) );
+		} else {
+			wp_send_json_error( array(
+				'status'  => $result['status'],
+				'message' => $result['message'],
+			) );
+		}
+	}
+
+	/**
+	 * Handle certificate approval form submission.
+	 *
+	 * Moves the matching pending certificate to the active certificate field
+	 * and removes it from the pending queue.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return void
+	 */
+	private function handle_approve_cert(): void {
+		$slug = isset( $_POST['idp_slug'] ) ? sanitize_key( $_POST['idp_slug'] ) : '';
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'open-access-sso' ) );
+		}
+
+		if ( empty( $slug ) ) {
+			$this->redirect_with_error( 'idp', __( 'No IdP selected.', 'open-access-sso' ) );
+			return;
+		}
+
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-cert-action-' . $slug ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$fingerprint = isset( $_POST['cert_fingerprint'] ) ? sanitize_text_field( wp_unslash( $_POST['cert_fingerprint'] ) ) : '';
+		$idp         = $this->idp_config->get( $slug );
+
+		if ( ! $idp ) {
+			$this->redirect_with_error( 'idp', __( 'Identity Provider not found.', 'open-access-sso' ) );
+			return;
+		}
+
+		$pending = $idp['pending_certificates'] ?? array();
+		$approved = null;
+		$remaining = array();
+
+		foreach ( $pending as $cert ) {
+			if ( ( $cert['fingerprint'] ?? '' ) === $fingerprint ) {
+				$approved = $cert;
+			} else {
+				$remaining[] = $cert;
+			}
+		}
+
+		if ( null === $approved ) {
+			$this->redirect_with_error( 'idp', __( 'Pending certificate not found.', 'open-access-sso' ) );
+			return;
+		}
+
+		$idp['certificate']          = $approved['cert'] ?? '';
+		$idp['pending_certificates'] = $remaining;
+
+		$this->idp_config->save( $slug, $idp );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'idp',
+					'action'  => 'edit',
+					'idp'     => $slug,
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Handle certificate rejection form submission.
+	 *
+	 * Removes the matching pending certificate from the pending queue.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return void
+	 */
+	private function handle_reject_cert(): void {
+		$slug = isset( $_POST['idp_slug'] ) ? sanitize_key( $_POST['idp_slug'] ) : '';
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'open-access-sso' ) );
+		}
+
+		if ( empty( $slug ) ) {
+			$this->redirect_with_error( 'idp', __( 'No IdP selected.', 'open-access-sso' ) );
+			return;
+		}
+
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'oasso-cert-action-' . $slug ) ) {
+			wp_die( esc_html__( 'Security check failed.', 'open-access-sso' ) );
+		}
+
+		$fingerprint = isset( $_POST['cert_fingerprint'] ) ? sanitize_text_field( wp_unslash( $_POST['cert_fingerprint'] ) ) : '';
+		$idp         = $this->idp_config->get( $slug );
+
+		if ( ! $idp ) {
+			$this->redirect_with_error( 'idp', __( 'Identity Provider not found.', 'open-access-sso' ) );
+			return;
+		}
+
+		$pending   = $idp['pending_certificates'] ?? array();
+		$remaining = array();
+
+		foreach ( $pending as $cert ) {
+			if ( ( $cert['fingerprint'] ?? '' ) !== $fingerprint ) {
+				$remaining[] = $cert;
+			}
+		}
+
+		$idp['pending_certificates'] = $remaining;
+
+		$this->idp_config->save( $slug, $idp );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'idp',
+					'action'  => 'edit',
+					'idp'     => $slug,
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Redirect back to a tab with an error message.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $tab     Tab slug to redirect to.
+	 * @param string $message Human-readable error message.
+	 *
+	 * @return void
+	 */
+	private function redirect_with_error( string $tab, string $message ): void {
+		$args = array(
+			'page'  => self::MENU_SLUG,
+			'tab'   => $tab,
+			'error' => $message,
+		);
+
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Sanitize a hex color value.
+	 *
+	 * Accepts 3 or 6 character hex colors with or without the leading #.
+	 * Returns the sanitized value with leading # or empty string if invalid.
+	 *
+	 * @since 1.4.0
+	 *
+	 * @param string $color Raw color input.
+	 *
+	 * @return string Sanitized hex color or empty string.
+	 */
+	private static function sanitize_hex_color( string $color ): string {
+		$color = trim( $color );
+
+		if ( empty( $color ) ) {
+			return '';
+		}
+
+		// Prepend # if missing.
+		if ( '#' !== $color[0] ) {
+			$color = '#' . $color;
+		}
+
+		// Match #RGB or #RRGGBB.
+		if ( preg_match( '/^#([0-9a-fA-F]{3}){1,2}$/', $color ) ) {
+			return $color;
+		}
+
+		return '';
+	}
+}

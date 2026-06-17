@@ -1,0 +1,291 @@
+<?php
+/**
+ * Centralised Hook Dispatch — the SINGLE source of truth for all plugin hooks.
+ *
+ * No other class in Open Access SSO fires hooks directly. Every action and
+ * filter passes through this class so that:
+ *
+ *  1. Hook names and parameter signatures are documented in one place.
+ *  2. Renaming or deprecation can be managed centrally.
+ *  3. Third-party developers have a stable, versioned contract to code against.
+ *
+ * **Rules (see CLAUDE.md § Hook API):**
+ *  - Always pass `$idp_slug` (string) AND `$idp_config` (array) as separate params.
+ *  - Never rename hooks. Deprecate with `_deprecated_hook` for ≥ 2 major versions.
+ *  - Document every hook with `@since` version tags.
+ *
+ * @package OpenAccessSSO
+ * @since   1.0.0
+ */
+
+namespace OpenAccessSSO; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedNamespaceFound -- OpenAccessSSO is the plugin's unique namespace (a valid prefix per the WP plugin guidelines).
+
+// Prevent direct access.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Class Hook_API
+ *
+ * Static facade that wraps every public action and filter fired by the plugin.
+ *
+ * @since 1.0.0
+ */
+class Hook_API {
+	/*
+	|----------------------------------------------------------------------
+	| Actions
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Fire the pre-login action.
+	 *
+	 * Triggered after SAML attributes have been parsed and validated but
+	 * before any user creation, lookup, or login takes place. Use this
+	 * hook to inspect or log incoming SAML data, or to short-circuit
+	 * the login flow by throwing an exception.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array  $saml_attributes Parsed SAML assertion attributes.
+	 * @param string $idp_slug        Slug of the Identity Provider.
+	 * @param array  $idp_config      Full IdP configuration array.
+	 *
+	 * @return void
+	 */
+	public static function fire_pre_login( array $saml_attributes, string $idp_slug, array $idp_config ): void {
+		/**
+		 * Fires after SAML attributes are parsed, before user creation/login.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param array  $saml_attributes Parsed SAML assertion attributes.
+		 * @param string $idp_slug        Slug of the Identity Provider.
+		 * @param array  $idp_config      Full IdP configuration array.
+		 */
+		do_action( 'oasso_pre_login', $saml_attributes, $idp_slug, $idp_config );
+	}
+
+	/**
+	 * Fire the role-resolved action.
+	 *
+	 * Triggered after the role-mapping engine has determined which
+	 * WordPress roles the user should receive, but before those roles
+	 * are actually applied. Listeners may log the decision or perform
+	 * side-effects (e.g. syncing to an external directory).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param \WP_User $user            The WordPress user object.
+	 * @param array    $saml_attributes Parsed SAML assertion attributes.
+	 * @param array    $resolved_roles  Roles determined by the mapping engine.
+	 * @param string   $idp_slug        Slug of the Identity Provider.
+	 * @param array    $idp_config      Full IdP configuration array.
+	 *
+	 * @return void
+	 */
+	public static function fire_role_resolved( \WP_User $user, array $saml_attributes, array $resolved_roles, string $idp_slug, array $idp_config ): void {
+		/**
+		 * Fires after role resolution, before roles are applied to the user.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param \WP_User $user            The WordPress user object.
+		 * @param array    $saml_attributes Parsed SAML assertion attributes.
+		 * @param array    $resolved_roles  Roles determined by the mapping engine.
+		 * @param string   $idp_slug        Slug of the Identity Provider.
+		 * @param array    $idp_config      Full IdP configuration array.
+		 */
+		do_action( 'oasso_role_resolved', $user, $saml_attributes, $resolved_roles, $idp_slug, $idp_config );
+	}
+
+	/**
+	 * Fire the post-login action.
+	 *
+	 * Triggered after the user has been authenticated and logged into
+	 * WordPress. Use this hook for post-login redirects, audit logging,
+	 * or syncing data to third-party services.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param \WP_User $user            The WordPress user object.
+	 * @param array    $saml_attributes Parsed SAML assertion attributes.
+	 * @param bool     $is_new_user     True if the user account was just created.
+	 * @param string   $idp_slug        Slug of the Identity Provider.
+	 * @param array    $idp_config      Full IdP configuration array.
+	 *
+	 * @return void
+	 */
+	public static function fire_post_login( \WP_User $user, array $saml_attributes, bool $is_new_user, string $idp_slug, array $idp_config ): void {
+		/**
+		 * Fires after the user is logged in via SAML SSO.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param \WP_User $user            The WordPress user object.
+		 * @param array    $saml_attributes Parsed SAML assertion attributes.
+		 * @param bool     $is_new_user     True if the user account was just created.
+		 * @param string   $idp_slug        Slug of the Identity Provider.
+		 * @param array    $idp_config      Full IdP configuration array.
+		 */
+		do_action( 'oasso_post_login', $user, $saml_attributes, $is_new_user, $idp_slug, $idp_config );
+	}
+
+	/**
+	 * Fire the login-failed action.
+	 *
+	 * Triggered when a SAML response fails validation during the ACS
+	 * handler. Use this hook for audit logging of failed SSO attempts.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $error_message Human-readable description of the failure.
+	 * @param string $idp_slug      Slug of the Identity Provider (may be empty if unknown).
+	 * @param array  $idp_config    Full IdP configuration array (may be empty if unknown).
+	 *
+	 * @return void
+	 */
+	public static function fire_login_failed( string $error_message, string $idp_slug, array $idp_config ): void {
+		/**
+		 * Fires when a SAML SSO login attempt fails validation.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param string $error_message Human-readable description of the failure.
+		 * @param string $idp_slug      Slug of the Identity Provider (may be empty if unknown).
+		 * @param array  $idp_config    Full IdP configuration array (may be empty if unknown).
+		 */
+		do_action( 'oasso_login_failed', $error_message, $idp_slug, $idp_config );
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Filters
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Filter the resolved roles before they are applied to the user.
+	 *
+	 * Allows third-party code to add, remove, or replace roles that the
+	 * mapping engine determined for the current login.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array    $resolved_roles  Roles determined by the mapping engine.
+	 * @param \WP_User $user            The WordPress user object.
+	 * @param array    $saml_attributes Parsed SAML assertion attributes.
+	 * @param string   $idp_slug        Slug of the Identity Provider.
+	 * @param array    $idp_config      Full IdP configuration array.
+	 *
+	 * @return array Filtered array of WordPress role slugs.
+	 */
+	public static function filter_roles( array $resolved_roles, \WP_User $user, array $saml_attributes, string $idp_slug, array $idp_config ): array {
+		/**
+		 * Filters the resolved roles before they are applied to the user.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param array    $resolved_roles  Roles determined by the mapping engine.
+		 * @param \WP_User $user            The WordPress user object.
+		 * @param array    $saml_attributes Parsed SAML assertion attributes.
+		 * @param string   $idp_slug        Slug of the Identity Provider.
+		 * @param array    $idp_config      Full IdP configuration array.
+		 */
+		return (array) apply_filters( 'oasso_filter_roles', $resolved_roles, $user, $saml_attributes, $idp_slug, $idp_config );
+	}
+
+	/**
+	 * Filter the mapped attributes before they are applied to the user profile.
+	 *
+	 * Allows third-party code to modify, add, or remove attribute values
+	 * that will be written to WordPress user fields and user meta.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array  $mapped_attributes Key-value pairs of WP fields to SAML values.
+	 * @param array  $saml_attributes   Raw parsed SAML assertion attributes.
+	 * @param string $idp_slug          Slug of the Identity Provider.
+	 *
+	 * @return array Filtered attribute map.
+	 */
+	public static function filter_attributes( array $mapped_attributes, array $saml_attributes, string $idp_slug, array $idp_config = array() ): array {
+		/**
+		 * Filters the attribute map before it is applied to the user profile.
+		 *
+		 * @since 1.0.0
+		 * @since 1.4.8 Added $idp_config parameter.
+		 *
+		 * @param array  $mapped_attributes Key-value pairs of WP fields to SAML values.
+		 * @param array  $saml_attributes   Raw parsed SAML assertion attributes.
+		 * @param string $idp_slug          Slug of the Identity Provider.
+		 * @param array  $idp_config        Full IdP configuration array.
+		 */
+		return (array) apply_filters( 'oasso_filter_attributes', $mapped_attributes, $saml_attributes, $idp_slug, $idp_config );
+	}
+
+	/**
+	 * Filter whether a user should be allowed to log in.
+	 *
+	 * Return false to deny login. The `$user` parameter may be null when
+	 * no existing WordPress account was found for the SAML subject.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param bool          $allow           Whether the login is currently allowed.
+	 * @param \WP_User|null $user            The WordPress user, or null if not yet created.
+	 * @param array         $saml_attributes Parsed SAML assertion attributes.
+	 * @param string        $idp_slug        Slug of the Identity Provider.
+	 *
+	 * @return bool True to allow login, false to deny.
+	 */
+	public static function filter_allow_login( bool $allow, $user, array $saml_attributes, string $idp_slug, array $idp_config = array() ): bool {
+		/**
+		 * Filters whether the current SAML user should be allowed to log in.
+		 *
+		 * @since 1.0.0
+		 * @since 1.4.8 Added $idp_config parameter.
+		 *
+		 * @param bool          $allow           Whether the login is currently allowed.
+		 * @param \WP_User|null $user            The WordPress user, or null if not yet created.
+		 * @param array         $saml_attributes Parsed SAML assertion attributes.
+		 * @param string        $idp_slug        Slug of the Identity Provider.
+		 * @param array         $idp_config      Full IdP configuration array.
+		 */
+		return (bool) apply_filters( 'oasso_allow_login', $allow, $user, $saml_attributes, $idp_slug, $idp_config );
+	}
+
+	/**
+	 * Filter the post-login redirect URL.
+	 *
+	 * Allows modules and third-party code to override where the user is
+	 * sent after a successful SSO login. The Redirect_Rules module hooks
+	 * this filter at priority 10 to apply per-IdP redirect rules.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string   $redirect_url    The current redirect URL.
+	 * @param \WP_User $user            The authenticated WordPress user.
+	 * @param array    $saml_attributes Parsed SAML assertion attributes.
+	 * @param string   $idp_slug        Slug of the Identity Provider.
+	 * @param array    $idp_config      Full IdP configuration array.
+	 *
+	 * @return string The URL to redirect to after login.
+	 */
+	public static function filter_redirect_url( string $redirect_url, \WP_User $user, array $saml_attributes, string $idp_slug, array $idp_config ): string {
+		/**
+		 * Filters the post-login redirect URL after SSO authentication.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param string   $redirect_url    The current redirect URL.
+		 * @param \WP_User $user            The authenticated WordPress user.
+		 * @param array    $saml_attributes Parsed SAML assertion attributes.
+		 * @param string   $idp_slug        Slug of the Identity Provider.
+		 * @param array    $idp_config      Full IdP configuration array.
+		 */
+		return (string) apply_filters( 'oasso_filter_redirect_url', $redirect_url, $user, $saml_attributes, $idp_slug, $idp_config );
+	}
+}

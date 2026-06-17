@@ -1,0 +1,1096 @@
+<?php
+/**
+ * Page Restrictor Module.
+ *
+ * Restricts front-end access to pages, posts, and custom post types based
+ * on WordPress roles or SSO login status. Provides a meta box in the
+ * post editor for per-content restriction configuration.
+ *
+ * @package OpenAccessSSO
+ * @since   1.0.0
+ */
+
+namespace OpenAccessSSO; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedNamespaceFound -- OpenAccessSSO is the plugin's unique namespace (a valid prefix per the WP plugin guidelines).
+
+// Prevent direct access.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Class Page_Restrictor
+ *
+ * Implements content restriction by checking post meta on template_redirect
+ * and adding a meta box to post/page/CPT editors for configuring which
+ * roles are allowed to view the content.
+ *
+ * @since 1.0.0
+ */
+class Page_Restrictor implements Module_Interface {
+
+	/**
+	 * Nonce action for the restriction meta box.
+	 *
+	 * @var string
+	 */
+	const META_NONCE_ACTION = 'oasso-restrict-meta';
+
+	/**
+	 * Nonce field name for the restriction meta box.
+	 *
+	 * @var string
+	 */
+	const META_NONCE_FIELD = '_oasso_restrict_nonce';
+
+	/**
+	 * Post meta key for allowed roles.
+	 *
+	 * @var string
+	 */
+	const META_ROLES = '_oasso_restrict_roles';
+
+	/**
+	 * Post meta key for SSO-only restriction.
+	 *
+	 * @var string
+	 */
+	const META_SSO_ONLY = '_oasso_restrict_sso_only';
+
+	/**
+	 * Term meta key for allowed roles.
+	 *
+	 * @var string
+	 */
+	const TERM_META_ROLES = '_oasso_restrict_roles';
+
+	/**
+	 * Term meta key for SSO-only restriction.
+	 *
+	 * @var string
+	 */
+	const TERM_META_SSO_ONLY = '_oasso_restrict_sso_only';
+
+	/**
+	 * Initialise the module by registering WordPress hooks.
+	 *
+	 * Hooks into template_redirect for front-end access checks,
+	 * add_meta_boxes for the editor UI, and save_post for persisting
+	 * restriction settings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function init(): void {
+		add_action( 'template_redirect', array( $this, 'check_access' ) );
+		add_action( 'add_meta_boxes', array( $this, 'add_restriction_meta_box' ) );
+		add_action( 'save_post', array( $this, 'save_meta_box' ), 10, 1 );
+
+		// Add restriction indicator column to all public post type list tables.
+		add_action( 'admin_init', array( $this, 'register_list_table_columns' ) );
+
+		// Quick Edit support.
+		add_action( 'quick_edit_custom_box', array( $this, 'render_quick_edit' ), 10, 2 );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_quick_edit_script' ) );
+
+		// Taxonomy restriction UI and save handlers.
+		add_action( 'admin_init', array( $this, 'register_taxonomy_hooks' ) );
+
+		// H4 / M8: restriction must also apply on non-template delivery
+		// paths. Without these, restricted posts would leak via the REST API,
+		// feeds, and oEmbed endpoints. REST filters are registered on
+		// rest_api_init so CPTs (registered after `init`) are covered.
+		add_action( 'rest_api_init', array( $this, 'register_rest_filters' ) );
+		add_filter( 'the_content_feed', array( $this, 'filter_feed_content' ), 20 );
+		add_filter( 'the_excerpt_rss', array( $this, 'filter_feed_content' ), 20 );
+		add_filter( 'oembed_response_data', array( $this, 'filter_oembed_response' ), 10, 2 );
+	}
+
+	/**
+	 * Register REST response filters for every public post type.
+	 *
+	 * Runs on `rest_api_init`, which fires after all CPTs are registered,
+	 * so custom post types with restriction meta are covered in addition
+	 * to the built-in `post` and `page` types.
+	 *
+	 * @since 1.4.9
+	 *
+	 * @return void
+	 */
+	public function register_rest_filters(): void {
+		$post_types = get_post_types( array( 'public' => true ), 'names' );
+		foreach ( $post_types as $post_type ) {
+			add_filter( 'rest_prepare_' . $post_type, array( $this, 'filter_rest_response' ), 10, 3 );
+		}
+	}
+
+	/**
+	 * Register restriction fields on all public taxonomy edit screens.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function register_taxonomy_hooks(): void {
+		$taxonomies = get_taxonomies( array( 'public' => true ), 'names' );
+
+		foreach ( $taxonomies as $taxonomy ) {
+			add_action( "{$taxonomy}_edit_form_fields", array( $this, 'render_term_fields' ), 10, 1 );
+			add_action( "edited_{$taxonomy}", array( $this, 'save_term_fields' ), 10, 1 );
+			add_filter( "manage_edit-{$taxonomy}_columns", array( $this, 'add_term_access_column' ) );
+			add_filter( "manage_{$taxonomy}_custom_column", array( $this, 'render_term_access_column' ), 10, 3 );
+		}
+	}
+
+	/**
+	 * Register the "Access" column on all public post type list tables.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function register_list_table_columns(): void {
+		$post_types = get_post_types( array( 'public' => true ), 'names' );
+
+		foreach ( $post_types as $post_type ) {
+			add_filter( "manage_{$post_type}_posts_columns", array( $this, 'add_access_column' ) );
+			add_action( "manage_{$post_type}_posts_custom_column", array( $this, 'render_access_column' ), 10, 2 );
+		}
+	}
+
+	/**
+	 * Add the "Access" column header.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $columns Existing columns.
+	 *
+	 * @return array Modified columns.
+	 */
+	public function add_access_column( array $columns ): array {
+		// Insert before the "date" column if it exists.
+		$new_columns = array();
+		foreach ( $columns as $key => $label ) {
+			if ( 'date' === $key ) {
+				$new_columns['oasso_access'] = __( 'Access', 'open-access-sso' );
+			}
+			$new_columns[ $key ] = $label;
+		}
+
+		// If "date" wasn't found, append at the end.
+		if ( ! isset( $new_columns['oasso_access'] ) ) {
+			$new_columns['oasso_access'] = __( 'Access', 'open-access-sso' );
+		}
+
+		return $new_columns;
+	}
+
+	/**
+	 * Render the "Access" column content for a post.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $column  The column name.
+	 * @param int    $post_id The post ID.
+	 *
+	 * @return void
+	 */
+	public function render_access_column( string $column, int $post_id ): void {
+		if ( 'oasso_access' !== $column ) {
+			return;
+		}
+
+		$sso_only = (bool) get_post_meta( $post_id, self::META_SSO_ONLY, true );
+		$roles    = get_post_meta( $post_id, self::META_ROLES, true );
+
+		// Hidden data for Quick Edit JS.
+		printf(
+			'<div class="hidden oasso-qe-data" data-sso-only="%s" data-roles="%s"></div>',
+			$sso_only ? '1' : '0',
+			esc_attr( is_array( $roles ) ? implode( ',', $roles ) : '' )
+		);
+
+		$labels = array();
+
+		if ( $sso_only ) {
+			$labels[] = __( 'SSO Only', 'open-access-sso' );
+		}
+
+		if ( is_array( $roles ) && ! empty( $roles ) ) {
+			$wp_roles   = wp_roles()->get_names();
+			$role_names = array();
+			foreach ( $roles as $role_slug ) {
+				$role_names[] = isset( $wp_roles[ $role_slug ] ) ? $wp_roles[ $role_slug ] : $role_slug;
+			}
+			$labels[] = implode( ', ', $role_names );
+		}
+
+		// Check for inherited term restrictions.
+		$term_restrictions = $this->get_term_restrictions( $post_id );
+		$term_labels       = array();
+
+		if ( $term_restrictions['sso_only'] && ! $sso_only ) {
+			$term_labels[] = __( 'SSO Only', 'open-access-sso' );
+		}
+
+		if ( ! empty( $term_restrictions['roles'] ) ) {
+			$inherited_roles = array_diff( $term_restrictions['roles'], is_array( $roles ) ? $roles : array() );
+			if ( ! empty( $inherited_roles ) ) {
+				$wp_roles   = wp_roles()->get_names();
+				$role_names = array();
+				foreach ( $inherited_roles as $role_slug ) {
+					$role_names[] = isset( $wp_roles[ $role_slug ] ) ? $wp_roles[ $role_slug ] : $role_slug;
+				}
+				$term_labels[] = implode( ', ', $role_names );
+			}
+		}
+
+		if ( empty( $labels ) && empty( $term_labels ) ) {
+			echo '<span style="color:#999;">—</span>';
+			return;
+		}
+
+		if ( ! empty( $labels ) ) {
+			$text = implode( ' · ', $labels );
+			printf(
+				'<span style="color:#d63638;" title="%s">&#128274; %s</span>',
+				esc_attr( $text ),
+				esc_html( $text )
+			);
+		}
+
+		if ( ! empty( $term_labels ) ) {
+			$inherited_text = implode( ' · ', $term_labels );
+			printf(
+				'<br><span style="color:#996800;" title="%s">&#128274; %s <em>(%s)</em></span>',
+				esc_attr( $inherited_text ),
+				esc_html( $inherited_text ),
+				esc_html__( 'inherited', 'open-access-sso' )
+			);
+		}
+	}
+
+	/**
+	 * Render quick edit fields for the Access column.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $column    The column name.
+	 * @param string $post_type The post type slug.
+	 *
+	 * @return void
+	 */
+	public function render_quick_edit( string $column, string $post_type ): void {
+		if ( 'oasso_access' !== $column ) {
+			return;
+		}
+
+		$all_roles = wp_roles()->get_names();
+
+		wp_nonce_field( self::META_NONCE_ACTION, self::META_NONCE_FIELD );
+		?>
+		<fieldset class="inline-edit-col-right" style="clear: both;">
+			<div class="inline-edit-col">
+				<span class="title"><?php esc_html_e( 'Access Restriction', 'open-access-sso' ); ?></span>
+				<div class="oasso-qe-roles" style="margin: 4px 0 8px;">
+					<?php foreach ( $all_roles as $role_slug => $role_name ) : ?>
+						<label style="display: block; margin-bottom: 2px;">
+							<input
+								type="checkbox"
+								name="oasso_restrict_roles[]"
+								value="<?php echo esc_attr( $role_slug ); ?>"
+							/>
+							<?php echo esc_html( translate_user_role( $role_name ) ); ?>
+						</label>
+					<?php endforeach; ?>
+				</div>
+				<label style="display: block; margin-top: 4px;">
+					<input type="checkbox" name="oasso_restrict_sso_only" value="1" />
+					<?php esc_html_e( 'SSO Only', 'open-access-sso' ); ?>
+				</label>
+			</div>
+		</fieldset>
+		<?php
+	}
+
+	/**
+	 * Enqueue the quick edit JS on post list screens.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $hook_suffix The current admin page hook suffix.
+	 *
+	 * @return void
+	 */
+	public function enqueue_quick_edit_script( string $hook_suffix ): void {
+		if ( 'edit.php' !== $hook_suffix ) {
+			return;
+		}
+
+		$js = <<<'JS'
+(function($) {
+	var origInlineEdit = inlineEditPost.edit;
+	inlineEditPost.edit = function(id) {
+		origInlineEdit.apply(this, arguments);
+		if (typeof id === 'object') { id = this.getId(id); }
+		var row = $('#post-' + id);
+		var data = row.find('.oasso-qe-data');
+		if (!data.length) return;
+
+		var editRow = $('#edit-' + id);
+		var roles = data.data('roles') ? String(data.data('roles')).split(',') : [];
+		var ssoOnly = data.data('sso-only') === 1 || data.data('sso-only') === '1';
+
+		editRow.find('.oasso-qe-roles input[type="checkbox"]').each(function() {
+			$(this).prop('checked', roles.indexOf($(this).val()) !== -1);
+		});
+		editRow.find('input[name="oasso_restrict_sso_only"]').prop('checked', ssoOnly);
+	};
+})(jQuery);
+JS;
+
+		wp_add_inline_script( 'inline-edit-post', $js );
+	}
+
+	/**
+	 * Check whether the module is enabled.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool True if the page_restriction module is enabled in settings.
+	 */
+	public function is_available(): bool {
+		return oasso_is_module_enabled( 'page_restriction' );
+	}
+
+	/**
+	 * Return the unique slug for this module.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string Module slug.
+	 */
+	public function get_slug(): string {
+		return 'page_restriction';
+	}
+
+	/**
+	 * Check access on template_redirect.
+	 *
+	 * Verifies whether the current singular post/page has restriction meta.
+	 * If the visitor lacks the required role (or is not logged in), handles
+	 * the restriction according to global settings.
+	 *
+	 * Only runs on front-end singular views — skips admin, AJAX, REST,
+	 * and non-singular requests.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function check_access(): void {
+		// Only restrict front-end template rendering.
+		if ( is_admin() || wp_doing_ajax() || $this->is_rest_request() ) {
+			return;
+		}
+
+		// Require login for all pages — redirects unauthenticated visitors to SSO.
+		if ( oasso_get_setting( 'require_login_all_pages', false ) && ! is_user_logged_in() ) {
+			// Honour the same bypass methods as force-SSO (OASSO_BYPASS constant, signed cookie).
+			if ( oasso_is_bypass_active() ) {
+				return;
+			}
+
+			// Skip SSO/ACS endpoints to avoid redirect loops.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( ! isset( $_GET['oasso_sso'] ) && ! isset( $_GET['oasso_acs'] ) ) {
+				// Check bypass URLs.
+				$bypass_urls = oasso_get_setting( 'bypass_urls', array() );
+				$skip        = false;
+				if ( ! empty( $bypass_urls ) && is_array( $bypass_urls ) ) {
+					$current      = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+					$current_path = wp_parse_url( $current, PHP_URL_PATH ) ?? '';
+
+					foreach ( $bypass_urls as $bypass_url ) {
+						$bypass_url = trim( $bypass_url );
+						if ( ! empty( $bypass_url ) && 0 === strpos( $current_path, $bypass_url ) ) {
+							$skip = true;
+							break;
+						}
+					}
+				}
+				if ( ! $skip ) {
+					$this->redirect_to_sso( $this->get_current_url() );
+					return;
+				}
+			}
+		}
+
+		// Only check singular content (posts, pages, CPTs).
+		if ( ! is_singular() ) {
+			return;
+		}
+
+		$post_id = get_queried_object_id();
+
+		if ( ! $post_id ) {
+			return;
+		}
+
+		$decision = $this->evaluate_post_access( $post_id );
+
+		if ( 'allow' === $decision ) {
+			return;
+		}
+
+		if ( 'deny-login' === $decision ) {
+			$this->redirect_to_sso( get_permalink() );
+			return;
+		}
+
+		// 'deny-role' — user is authenticated but lacks the required role/SSO link.
+		$this->handle_role_denial();
+	}
+
+	/**
+	 * Evaluate whether the current request may access a given post.
+	 *
+	 * Returns:
+	 *  - 'allow'      — no restriction, or current user satisfies it
+	 *  - 'deny-login' — restricted and viewer is anonymous (needs to log in)
+	 *  - 'deny-role'  — restricted and viewer is logged in but unauthorised
+	 *
+	 * Centralised so template_redirect, REST, feed, and oEmbed paths all
+	 * apply an identical policy. Previously the REST path short-circuited
+	 * with a bypass (class-page-restrictor.php:364-368 in pre-1.4.9), which
+	 * leaked restricted post content via /wp-json/wp/v2/posts/{id}.
+	 *
+	 * @since 1.4.9
+	 *
+	 * @param int $post_id The post to evaluate.
+	 *
+	 * @return string One of 'allow', 'deny-login', 'deny-role'.
+	 */
+	public function evaluate_post_access( int $post_id ): string {
+		if ( $post_id <= 0 ) {
+			return 'allow';
+		}
+
+		$sso_only      = (bool) get_post_meta( $post_id, self::META_SSO_ONLY, true );
+		$allowed_roles = get_post_meta( $post_id, self::META_ROLES, true );
+
+		if ( ! is_array( $allowed_roles ) ) {
+			$allowed_roles = array();
+		}
+
+		$term_restrictions = $this->get_term_restrictions( $post_id );
+		if ( $term_restrictions['sso_only'] ) {
+			$sso_only = true;
+		}
+		if ( ! empty( $term_restrictions['roles'] ) ) {
+			$allowed_roles = array_unique( array_merge( $allowed_roles, $term_restrictions['roles'] ) );
+		}
+
+		if ( ! $sso_only && empty( $allowed_roles ) ) {
+			return 'allow';
+		}
+
+		// Administrators always have access.
+		if ( current_user_can( 'manage_options' ) ) {
+			return 'allow';
+		}
+
+		if ( oasso_is_bypass_active() ) {
+			return 'allow';
+		}
+
+		if ( $sso_only ) {
+			if ( ! is_user_logged_in() ) {
+				return 'deny-login';
+			}
+			$has_sso = get_user_meta( get_current_user_id(), 'oasso_idp', true );
+			if ( ! $has_sso ) {
+				return 'deny-role';
+			}
+		}
+
+		if ( empty( $allowed_roles ) ) {
+			return 'allow';
+		}
+
+		if ( ! is_user_logged_in() ) {
+			return 'deny-login';
+		}
+
+		$user              = wp_get_current_user();
+		$has_required_role = ! empty( array_intersect( $allowed_roles, $user->roles ) );
+
+		return $has_required_role ? 'allow' : 'deny-role';
+	}
+
+	/**
+	 * Gate REST responses for restricted posts.
+	 *
+	 * Hooked into `rest_prepare_{$post_type}` for every public post type.
+	 * Closes the leak where `/wp-json/wp/v2/posts/{id}` returned the full
+	 * restricted body to anonymous callers.
+	 *
+	 * @since 1.4.9
+	 *
+	 * @param \WP_REST_Response $response The prepared REST response.
+	 * @param \WP_Post          $post     The post being returned.
+	 * @return \WP_REST_Response
+	 */
+	public function filter_rest_response( $response, $post, $request = null ) {
+		if ( ! $post instanceof \WP_Post ) {
+			return $response;
+		}
+
+		$decision = $this->evaluate_post_access( (int) $post->ID );
+
+		if ( 'allow' === $decision ) {
+			return $response;
+		}
+
+		$status = ( 'deny-login' === $decision ) ? 401 : 403;
+
+		// Return a WP_REST_Response (not WP_Error). WP core's get_item() controller
+		// calls link_header() on whatever this filter returns, and WP_Error has no
+		// such method → fatal 500. The error-shape payload below matches what a
+		// WP_Error serializes to, so callers see the same {code, message, data}
+		// envelope they'd see from any other WP REST error.
+		return new \WP_REST_Response(
+			array(
+				'code'    => 'oasso_restricted',
+				'message' => __( 'You do not have permission to access this resource.', 'open-access-sso' ),
+				'data'    => array( 'status' => $status ),
+			),
+			$status
+		);
+	}
+
+	/**
+	 * Replace feed/RSS content for restricted posts with the denial message.
+	 *
+	 * @since 1.4.9
+	 *
+	 * @param string $content The feed content.
+	 * @return string
+	 */
+	public function filter_feed_content( string $content ): string {
+		$post_id = get_the_ID();
+		if ( ! $post_id ) {
+			return $content;
+		}
+
+		$decision = $this->evaluate_post_access( (int) $post_id );
+		if ( 'allow' === $decision ) {
+			return $content;
+		}
+
+		return esc_html__( 'This content is restricted.', 'open-access-sso' );
+	}
+
+	/**
+	 * Strip content from oEmbed responses for restricted posts so they
+	 * cannot be embedded or previewed without authentication.
+	 *
+	 * @since 1.4.9
+	 *
+	 * @param array    $data The oEmbed response payload.
+	 * @param \WP_Post $post The post being embedded.
+	 * @return array
+	 */
+	public function filter_oembed_response( $data, $post ) {
+		if ( ! $post instanceof \WP_Post ) {
+			return $data;
+		}
+
+		if ( 'allow' === $this->evaluate_post_access( (int) $post->ID ) ) {
+			return $data;
+		}
+
+		return array(
+			'version' => '1.0',
+			'type'    => 'link',
+			'title'   => esc_html__( 'Restricted content', 'open-access-sso' ),
+		);
+	}
+
+	/**
+	 * Add the restriction meta box to post/page/CPT editors.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function add_restriction_meta_box(): void {
+		$post_types = get_post_types( array( 'public' => true ), 'names' );
+
+		foreach ( $post_types as $post_type ) {
+			add_meta_box(
+				'oasso-restrict-access',
+				__( 'Open Access SSO — Restrict', 'open-access-sso' ),
+				array( $this, 'render_meta_box' ),
+				$post_type,
+				'side',
+				'default'
+			);
+		}
+	}
+
+	/**
+	 * Render the restriction meta box in the post editor.
+	 *
+	 * Displays checkboxes for each WordPress role plus a "Logged in via SSO"
+	 * checkbox. Pre-selects values from existing post meta.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param \WP_Post $post The current post object.
+	 *
+	 * @return void
+	 */
+	public function render_meta_box( $post ): void {
+		wp_nonce_field( self::META_NONCE_ACTION, self::META_NONCE_FIELD );
+
+		$saved_roles = get_post_meta( $post->ID, self::META_ROLES, true );
+		$sso_only    = (bool) get_post_meta( $post->ID, self::META_SSO_ONLY, true );
+
+		if ( ! is_array( $saved_roles ) ) {
+			$saved_roles = array();
+		}
+
+		$all_roles = wp_roles()->get_names();
+		?>
+
+		<p class="description">
+			<?php esc_html_e( 'Select which roles can view this content. Leave all unchecked for no role restriction.', 'open-access-sso' ); ?>
+		</p>
+
+		<div class="oasso-restrict-roles" style="margin-top: 8px;">
+			<?php foreach ( $all_roles as $role_slug => $role_name ) : ?>
+				<label style="display: block; margin-bottom: 4px;">
+					<input
+						type="checkbox"
+						name="oasso_restrict_roles[]"
+						value="<?php echo esc_attr( $role_slug ); ?>"
+						<?php checked( in_array( $role_slug, $saved_roles, true ) ); ?>
+					/>
+					<?php echo esc_html( translate_user_role( $role_name ) ); ?>
+				</label>
+			<?php endforeach; ?>
+		</div>
+
+		<hr style="margin: 12px 0;" />
+
+		<label style="display: block;">
+			<input
+				type="checkbox"
+				name="oasso_restrict_sso_only"
+				value="1"
+				<?php checked( $sso_only ); ?>
+			/>
+			<?php esc_html_e( 'Logged in via SSO only', 'open-access-sso' ); ?>
+		</label>
+
+		<p class="description" style="margin-top: 8px;">
+			<?php esc_html_e( 'When checked, only users who authenticated via SAML SSO can view this content.', 'open-access-sso' ); ?>
+		</p>
+
+		<?php
+	}
+
+	/**
+	 * Save restriction meta box data on post save.
+	 *
+	 * Validates nonce, checks for autosave and user capability,
+	 * then persists the role restriction and SSO-only settings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id The ID of the post being saved.
+	 *
+	 * @return void
+	 */
+	public function save_meta_box( $post_id ): void {
+		// Verify nonce.
+		if (
+			! isset( $_POST[ self::META_NONCE_FIELD ] ) ||
+			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ self::META_NONCE_FIELD ] ) ), self::META_NONCE_ACTION )
+		) {
+			return;
+		}
+
+		// Skip autosave.
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return;
+		}
+
+		// Check user capability.
+		$post_type = get_post_type( $post_id );
+
+		if ( 'page' === $post_type ) {
+			if ( ! current_user_can( 'edit_page', $post_id ) ) {
+				return;
+			}
+		} elseif ( ! current_user_can( 'edit_post', $post_id ) ) {
+				return;
+		}
+
+		// Save allowed roles.
+		if ( isset( $_POST['oasso_restrict_roles'] ) && is_array( $_POST['oasso_restrict_roles'] ) ) {
+			$roles = array_map( 'sanitize_key', wp_unslash( $_POST['oasso_restrict_roles'] ) );
+			update_post_meta( $post_id, self::META_ROLES, $roles );
+		} else {
+			delete_post_meta( $post_id, self::META_ROLES );
+		}
+
+		// Save SSO-only flag.
+		$sso_only = ! empty( $_POST['oasso_restrict_sso_only'] );
+		if ( $sso_only ) {
+			update_post_meta( $post_id, self::META_SSO_ONLY, '1' );
+		} else {
+			delete_post_meta( $post_id, self::META_SSO_ONLY );
+		}
+	}
+
+	/**
+	 * Check whether a post has restriction meta set.
+	 *
+	 * A post is considered restricted if it has either role restrictions
+	 * or the SSO-only flag enabled.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id The post ID to check.
+	 *
+	 * @return bool True if the post has any restriction meta set.
+	 */
+	public function is_restricted( $post_id ): bool {
+		$roles    = get_post_meta( $post_id, self::META_ROLES, true );
+		$sso_only = get_post_meta( $post_id, self::META_SSO_ONLY, true );
+
+		$has_roles = is_array( $roles ) && ! empty( $roles );
+		$has_sso   = ! empty( $sso_only );
+
+		return $has_roles || $has_sso;
+	}
+
+	/**
+	 * Handle denial for a logged-in user who lacks the required role.
+	 *
+	 * Depending on the global `restrict_action` setting, either:
+	 * - Redirects to a custom URL
+	 * - Displays a restriction message (default)
+	 *
+	 * Not used for unauthenticated users — those are always redirected to SSO.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_role_denial(): void {
+		$action  = oasso_get_setting( 'restrict_action', 'message' );
+		$url     = oasso_get_setting( 'restrict_url', '' );
+		$message = oasso_get_setting( 'restrict_message', '' );
+
+		if ( 'redirect' === $action && ! empty( $url ) ) {
+			wp_safe_redirect( esc_url_raw( $url ) );
+			exit;
+		}
+
+		// Default: show denial message.
+		if ( empty( $message ) ) {
+			$message = __( 'You do not have permission to access this content.', 'open-access-sso' );
+		}
+		wp_die(
+			wp_kses_post( $message ),
+			esc_html__( 'Access Restricted', 'open-access-sso' ),
+			array( 'response' => 403 )
+		);
+	}
+
+	/**
+	 * Redirect the visitor to SSO login.
+	 *
+	 * Single IdP: redirects directly to the SSO initiation endpoint.
+	 * Multiple IdPs: redirects to wp-login.php which shows the IdP chooser
+	 * (or the Force SSO chooser page if Force SSO is active).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $return_url URL to redirect to after login.
+	 *
+	 * @return void
+	 */
+	private function redirect_to_sso( string $return_url ): void {
+		$idp_config   = new IdP_Config();
+		$enabled_idps = $idp_config->get_enabled();
+
+		if ( count( $enabled_idps ) === 1 ) {
+			$sso_url = add_query_arg(
+				array(
+					'oasso_sso'    => '1',
+					'idp'         => array_key_first( $enabled_idps ),
+					'redirect_to' => $return_url,
+					'_oasso_nonce' => wp_create_nonce( 'oasso-sso-initiate' ),
+				),
+				site_url( '/' )
+			);
+			wp_safe_redirect( $sso_url );
+			exit;
+		}
+
+		// Multiple IdPs — send to login page; Force SSO will show the chooser,
+		// or wp-login.php will show SSO buttons.
+		wp_safe_redirect( wp_login_url( $return_url ) );
+		exit;
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Taxonomy Restriction
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Render restriction fields on the term edit screen.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param \WP_Term $term The term being edited.
+	 *
+	 * @return void
+	 */
+	public function render_term_fields( $term ): void {
+		$saved_roles = get_term_meta( $term->term_id, self::TERM_META_ROLES, true );
+		$sso_only    = (bool) get_term_meta( $term->term_id, self::TERM_META_SSO_ONLY, true );
+
+		if ( ! is_array( $saved_roles ) ) {
+			$saved_roles = array();
+		}
+
+		$all_roles = wp_roles()->get_names();
+
+		wp_nonce_field( 'oasso-restrict-term', '_oasso_term_restrict_nonce' );
+		?>
+		<tr class="form-field">
+			<th scope="row"><?php esc_html_e( 'Access Restriction (Roles)', 'open-access-sso' ); ?></th>
+			<td>
+				<fieldset>
+					<?php foreach ( $all_roles as $role_slug => $role_name ) : ?>
+						<label style="display: block; margin-bottom: 4px;">
+							<input
+								type="checkbox"
+								name="oasso_term_restrict_roles[]"
+								value="<?php echo esc_attr( $role_slug ); ?>"
+								<?php checked( in_array( $role_slug, $saved_roles, true ) ); ?>
+							/>
+							<?php echo esc_html( translate_user_role( $role_name ) ); ?>
+						</label>
+					<?php endforeach; ?>
+				</fieldset>
+				<p class="description">
+					<?php esc_html_e( 'Restrict all posts in this term to selected roles. Leave unchecked for no role restriction.', 'open-access-sso' ); ?>
+				</p>
+			</td>
+		</tr>
+		<tr class="form-field">
+			<th scope="row"><?php esc_html_e( 'SSO Only', 'open-access-sso' ); ?></th>
+			<td>
+				<label>
+					<input
+						type="checkbox"
+						name="oasso_term_restrict_sso_only"
+						value="1"
+						<?php checked( $sso_only ); ?>
+					/>
+					<?php esc_html_e( 'Require SSO login for all posts in this term', 'open-access-sso' ); ?>
+				</label>
+			</td>
+		</tr>
+		<?php
+	}
+
+	/**
+	 * Save term restriction fields.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $term_id The term ID being saved.
+	 *
+	 * @return void
+	 */
+	public function save_term_fields( int $term_id ): void {
+		if (
+			! isset( $_POST['_oasso_term_restrict_nonce'] ) ||
+			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_oasso_term_restrict_nonce'] ) ), 'oasso-restrict-term' )
+		) {
+			return;
+		}
+
+		// Authorise against the edited taxonomy's own capability. `edit_term`
+		// is the meta capability WordPress maps to each taxonomy's configured
+		// `edit_terms` cap, so custom taxonomies that do not use
+		// `manage_categories` are handled correctly.
+		if ( ! current_user_can( 'edit_term', $term_id ) ) {
+			return;
+		}
+
+		// Save roles.
+		if ( isset( $_POST['oasso_term_restrict_roles'] ) && is_array( $_POST['oasso_term_restrict_roles'] ) ) {
+			$roles = array_map( 'sanitize_key', wp_unslash( $_POST['oasso_term_restrict_roles'] ) );
+			update_term_meta( $term_id, self::TERM_META_ROLES, $roles );
+		} else {
+			delete_term_meta( $term_id, self::TERM_META_ROLES );
+		}
+
+		// Save SSO-only flag.
+		if ( ! empty( $_POST['oasso_term_restrict_sso_only'] ) ) {
+			update_term_meta( $term_id, self::TERM_META_SSO_ONLY, '1' );
+		} else {
+			delete_term_meta( $term_id, self::TERM_META_SSO_ONLY );
+		}
+	}
+
+	/**
+	 * Add the "Access" column to taxonomy list tables.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array $columns Existing columns.
+	 *
+	 * @return array Modified columns.
+	 */
+	public function add_term_access_column( array $columns ): array {
+		$columns['oasso_access'] = __( 'Access', 'open-access-sso' );
+		return $columns;
+	}
+
+	/**
+	 * Render the "Access" column for a taxonomy term.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $content    Existing column content.
+	 * @param string $column     Column name.
+	 * @param int    $term_id    Term ID.
+	 *
+	 * @return string Column content.
+	 */
+	public function render_term_access_column( string $content, string $column, int $term_id ): string {
+		if ( 'oasso_access' !== $column ) {
+			return $content;
+		}
+
+		$sso_only = (bool) get_term_meta( $term_id, self::TERM_META_SSO_ONLY, true );
+		$roles    = get_term_meta( $term_id, self::TERM_META_ROLES, true );
+
+		$has_roles = is_array( $roles ) && ! empty( $roles );
+
+		if ( ! $has_roles && ! $sso_only ) {
+			return '<span style="color:#999;">—</span>';
+		}
+
+		$labels = array();
+
+		if ( $sso_only ) {
+			$labels[] = __( 'SSO Only', 'open-access-sso' );
+		}
+
+		if ( $has_roles ) {
+			$wp_roles   = wp_roles()->get_names();
+			$role_names = array();
+			foreach ( $roles as $role_slug ) {
+				$role_names[] = isset( $wp_roles[ $role_slug ] ) ? $wp_roles[ $role_slug ] : $role_slug;
+			}
+			$labels[] = implode( ', ', $role_names );
+		}
+
+		$text = implode( ' · ', $labels );
+
+		return sprintf(
+			'<span style="color:#d63638;" title="%s">&#128274; %s</span>',
+			esc_attr( $text ),
+			esc_html( $text )
+		);
+	}
+
+	/**
+	 * Check if a post is restricted via any of its taxonomy terms.
+	 *
+	 * Returns the most restrictive term restriction found (roles + SSO-only).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id The post ID.
+	 *
+	 * @return array{roles: string[], sso_only: bool} Combined term restrictions.
+	 */
+	private function get_term_restrictions( int $post_id ): array {
+		$result = array(
+			'roles'    => array(),
+			'sso_only' => false,
+		);
+
+		$taxonomies = get_object_taxonomies( get_post_type( $post_id ), 'names' );
+
+		foreach ( $taxonomies as $taxonomy ) {
+			$terms = get_the_terms( $post_id, $taxonomy );
+			if ( ! is_array( $terms ) ) {
+				continue;
+			}
+
+			foreach ( $terms as $term ) {
+				$term_sso = (bool) get_term_meta( $term->term_id, self::TERM_META_SSO_ONLY, true );
+				if ( $term_sso ) {
+					$result['sso_only'] = true;
+				}
+
+				$term_roles = get_term_meta( $term->term_id, self::TERM_META_ROLES, true );
+				if ( is_array( $term_roles ) && ! empty( $term_roles ) ) {
+					$result['roles'] = array_unique( array_merge( $result['roles'], $term_roles ) );
+				}
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Get the full URL of the current request.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string Current request URL.
+	 */
+	private function get_current_url(): string {
+		$scheme = is_ssl() ? 'https' : 'http';
+		$host   = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+		$uri    = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
+
+		return $scheme . '://' . $host . $uri;
+	}
+
+	/**
+	 * Determine whether the current request is a REST API request.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool True if processing a REST request.
+	 */
+	private function is_rest_request(): bool {
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return true;
+		}
+
+		// Fallback: check the request URI against the REST prefix.
+		$rest_prefix = trailingslashit( rest_get_url_prefix() );
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only used for string comparison.
+		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+
+		return ( false !== strpos( $request_uri, $rest_prefix ) );
+	}
+}

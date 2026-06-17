@@ -1,0 +1,277 @@
+<?php
+/**
+ * Dashboard view — plugin status overview and module toggles.
+ *
+ * @package OpenAccessSSO
+ * @since   1.0.0
+ *
+ * @var array $idp_list Associative array of [ slug => config ] for all IdPs.
+ */
+
+// Prevent direct access.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- View partials are include()d inside Admin render methods; their variables are method-scoped locals, not globals.
+
+if ( ! current_user_can( 'manage_options' ) ) {
+	return;
+}
+
+$idp_count       = count( $idp_list );
+$enabled_modules = oasso_get_setting( 'enabled_modules', array() );
+$force_sso       = oasso_get_setting( 'force_sso', false );
+?>
+
+<div class="oasso-dashboard">
+
+	<div class="oasso-dashboard-cards">
+
+		<!-- IdP count -->
+		<div class="oasso-card">
+			<h3><?php esc_html_e( 'Identity Providers', 'open-access-sso' ); ?></h3>
+			<p class="oasso-card-number"><?php echo esc_html( $idp_count ); ?></p>
+			<p class="oasso-card-label">
+				<?php
+				echo esc_html(
+					sprintf(
+					/* translators: %d: number of configured identity providers */
+						_n( '%d IdP configured', '%d IdPs configured', $idp_count, 'open-access-sso' ),
+						$idp_count
+					)
+				);
+				?>
+			</p>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=open-access-sso&tab=idp' ) ); ?>" class="button">
+				<?php esc_html_e( 'Manage IdPs', 'open-access-sso' ); ?>
+			</a>
+		</div>
+
+		<!-- SSO Status -->
+		<div class="oasso-card">
+			<h3><?php esc_html_e( 'SSO Status', 'open-access-sso' ); ?></h3>
+			<?php if ( $force_sso ) : ?>
+				<span class="oasso-badge oasso-badge-enabled"><?php esc_html_e( 'Force SSO Enabled', 'open-access-sso' ); ?></span>
+			<?php else : ?>
+				<span class="oasso-badge oasso-badge-disabled"><?php esc_html_e( 'Force SSO Disabled', 'open-access-sso' ); ?></span>
+			<?php endif; ?>
+			<?php if ( defined( 'OASSO_BYPASS' ) && OASSO_BYPASS ) : ?>
+				<p class="oasso-notice-inline">
+					<?php esc_html_e( 'Emergency bypass is active (OASSO_BYPASS constant). Force SSO is bypassed but the plugin remains fully functional.', 'open-access-sso' ); ?>
+				</p>
+			<?php endif; ?>
+			<?php if ( oasso_get_setting( 'sign_authn_requests', false ) ) : ?>
+				<span class="oasso-badge oasso-badge-enabled" style="margin-top: 4px;"><?php esc_html_e( 'Request Signing Enabled', 'open-access-sso' ); ?></span>
+			<?php endif; ?>
+			<?php if ( oasso_get_setting( 'debug_mode', false ) ) : ?>
+				<span class="oasso-badge oasso-badge-disabled" style="margin-top: 4px;"><?php esc_html_e( 'Debug Logging Active', 'open-access-sso' ); ?></span>
+			<?php endif; ?>
+		</div>
+
+		<!-- Enabled Modules -->
+		<div class="oasso-card">
+			<h3><?php esc_html_e( 'Enabled Modules', 'open-access-sso' ); ?></h3>
+			<?php
+			$module_labels = array(
+				'core'              => __( 'Core SSO', 'open-access-sso' ),
+				'role_mapping'      => __( 'Role Mapping', 'open-access-sso' ),
+				'page_restriction'  => __( 'Access Control', 'open-access-sso' ),
+				'audit_log'         => __( 'Audit Log', 'open-access-sso' ),
+				'block_visibility'  => __( 'Block Visibility', 'open-access-sso' ),
+				'media_restriction' => __( 'Media / File Restriction', 'open-access-sso' ),
+				'woocommerce'       => __( 'WooCommerce Integration', 'open-access-sso' ),
+			);
+			$active_modules = array();
+			foreach ( $module_labels as $slug => $label ) {
+				if ( in_array( $slug, $enabled_modules, true ) ) {
+					$active_modules[ $slug ] = $label;
+				}
+			}
+			?>
+			<?php if ( ! empty( $active_modules ) ) : ?>
+				<ul class="oasso-module-list">
+					<?php foreach ( $active_modules as $mod_label ) : ?>
+						<li><?php echo esc_html( $mod_label ); ?></li>
+					<?php endforeach; ?>
+				</ul>
+			<?php else : ?>
+				<p><?php esc_html_e( 'No modules enabled.', 'open-access-sso' ); ?></p>
+			<?php endif; ?>
+		</div>
+
+	</div>
+
+	<!-- Module Toggles -->
+	<div class="oasso-card" style="margin-top: 20px; flex: none;">
+		<h3><?php esc_html_e( 'Enabled Modules', 'open-access-sso' ); ?></h3>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+			<?php wp_nonce_field( 'oasso-save-settings' ); ?>
+			<input type="hidden" name="oasso_action" value="save_settings" />
+			<input type="hidden" name="oasso_form" value="modules" />
+
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Modules', 'open-access-sso' ); ?></th>
+					<td>
+						<?php
+						$all_modules = array(
+							'core'             => __( 'Core SSO (includes Attribute Mapping & Redirect Rules)', 'open-access-sso' ),
+							'role_mapping'     => __( 'Role Mapping', 'open-access-sso' ),
+							'page_restriction' => __( 'Access Control', 'open-access-sso' ),
+							'woocommerce'      => __( 'WooCommerce Integration', 'open-access-sso' ),
+							'audit_log'        => __( 'Audit Log', 'open-access-sso' ),
+							'block_visibility'  => __( 'Block Visibility (Gutenberg)', 'open-access-sso' ),
+							'media_restriction' => __( 'Media / File Restriction', 'open-access-sso' ),
+						);
+						foreach ( $all_modules as $mod_slug => $mod_label ) :
+							$is_core = ( 'core' === $mod_slug );
+							?>
+							<label style="display: block; margin-bottom: 4px;">
+								<input type="checkbox" name="enabled_modules[]"
+									value="<?php echo esc_attr( $mod_slug ); ?>"
+									<?php checked( in_array( $mod_slug, $enabled_modules, true ) ); ?>
+									<?php disabled( $is_core ); ?> />
+								<?php echo esc_html( $mod_label ); ?>
+								<?php if ( $is_core ) : ?>
+									<input type="hidden" name="enabled_modules[]" value="core" />
+								<?php endif; ?>
+							</label>
+						<?php endforeach; ?>
+					</td>
+				</tr>
+			</table>
+
+			<?php submit_button( __( 'Save Modules', 'open-access-sso' ) ); ?>
+		</form>
+	</div>
+
+	<!-- General Settings -->
+	<div class="oasso-card" style="margin-top: 20px; flex: none;">
+		<h3><?php esc_html_e( 'General Settings', 'open-access-sso' ); ?></h3>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+			<?php wp_nonce_field( 'oasso-save-settings' ); ?>
+			<input type="hidden" name="oasso_action" value="save_settings" />
+			<input type="hidden" name="oasso_form" value="general" />
+
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Force SSO', 'open-access-sso' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="force_sso" value="1" <?php checked( oasso_get_setting( 'force_sso', false ) ); ?> />
+							<?php esc_html_e( 'Redirect all unauthenticated users to the IdP', 'open-access-sso' ); ?>
+						</label>
+						<p class="description">
+							<?php esc_html_e( 'Emergency bypass options: 1) Add define(\'OASSO_BYPASS\', true) to wp-config.php, or 2) Set a Bypass Secret Key below and visit your site with ?oasso_bypass_key=YOUR_KEY to bypass for the browser session.', 'open-access-sso' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row">
+						<label for="bypass_secret_key"><?php esc_html_e( 'Bypass Secret Key', 'open-access-sso' ); ?></label>
+					</th>
+					<td>
+						<input type="text" id="bypass_secret_key" name="bypass_secret_key" value="<?php echo esc_attr( oasso_get_setting( 'bypass_secret_key', '' ) ); ?>" class="regular-text" />
+						<p class="description">
+							<?php esc_html_e( 'Optional secret key for URL-based emergency bypass. Visit your site with ?oasso_bypass_key=YOUR_KEY to bypass Force SSO for the current browser session without editing wp-config.php.', 'open-access-sso' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row">
+						<label for="clock_skew"><?php esc_html_e( 'Clock Skew Tolerance', 'open-access-sso' ); ?></label>
+					</th>
+					<td>
+						<input type="number" id="clock_skew" name="clock_skew" value="<?php echo esc_attr( oasso_get_setting( 'clock_skew', 120 ) ); ?>" min="0" max="600" class="small-text" />
+						<?php esc_html_e( 'seconds', 'open-access-sso' ); ?>
+						<p class="description">
+							<?php esc_html_e( 'Tolerance for time differences between SP and IdP clocks (default: 120).', 'open-access-sso' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Auto-Create Users', 'open-access-sso' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="auto_create_users" value="1" <?php checked( oasso_get_setting( 'auto_create_users', true ) ); ?> />
+							<?php esc_html_e( 'Automatically create WordPress accounts for new SSO users', 'open-access-sso' ); ?>
+						</label>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Link Existing Users by Email', 'open-access-sso' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="link_existing_by_email" value="1" <?php checked( oasso_get_setting( 'link_existing_by_email', false ) ); ?> />
+							<?php esc_html_e( 'On first SSO, link to an existing WordPress account if the email matches', 'open-access-sso' ); ?>
+						</label>
+						<p class="description">
+							<?php esc_html_e( 'Disabled by default. When enabled, first-time SSO users are matched to existing accounts by email. Never links administrators or accounts already tied to a different IdP. Leave off unless your IdP is fully trusted.', 'open-access-sso' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Allow IdP to Update User Email', 'open-access-sso' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="allow_email_overwrite" value="1" <?php checked( oasso_get_setting( 'allow_email_overwrite', false ) ); ?> />
+							<?php esc_html_e( 'Let subsequent SSO logins change the user_email attribute', 'open-access-sso' ); ?>
+						</label>
+						<p class="description">
+							<?php esc_html_e( 'Disabled by default. When disabled, the email captured at account creation is locked. A compromised IdP cannot move an existing user to an attacker-controlled email.', 'open-access-sso' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Allow Administrator-Level Roles via SSO', 'open-access-sso' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="allow_privileged_roles" value="1" <?php checked( oasso_get_setting( 'allow_privileged_roles', false ) ); ?> />
+							<?php esc_html_e( 'Let role-mapping rules assign administrator-level roles', 'open-access-sso' ); ?>
+						</label>
+						<p class="description">
+							<?php esc_html_e( 'Disabled by default. When disabled, SSO will not grant any role that carries administrator-level capabilities (manage_options, edit_users, etc.); such users receive the default role instead. Enable only if you deliberately map an IdP identity or group to an administrator-level role, and your IdP is fully trusted.', 'open-access-sso' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Hide Admin Bar for Subscribers', 'open-access-sso' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="hide_admin_bar_subscribers" value="1" <?php checked( oasso_get_setting( 'hide_admin_bar_subscribers', false ) ); ?> />
+							<?php esc_html_e( 'Hide the WordPress admin bar for subscriber-only users', 'open-access-sso' ); ?>
+						</label>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Remember SSO Logins', 'open-access-sso' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="sso_remember_me" value="1" <?php checked( oasso_get_setting( 'sso_remember_me', false ) ); ?> />
+							<?php esc_html_e( 'Keep SSO users logged in for 14 days (otherwise 2 days)', 'open-access-sso' ); ?>
+						</label>
+						<p class="description">
+							<?php esc_html_e( 'Disabled by default. When enabled, the WordPress auth cookie issued after a successful SSO login uses the longer "Remember Me" lifetime. Match this to your IdP\'s session policy — long sessions are convenient but increase the window of exposure if a session cookie is stolen.', 'open-access-sso' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Enable Debug Logging', 'open-access-sso' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="debug_mode" value="1" <?php checked( oasso_get_setting( 'debug_mode', false ) ); ?> />
+							<?php esc_html_e( 'Log SAML events for troubleshooting', 'open-access-sso' ); ?>
+						</label>
+						<p class="description">
+							<?php esc_html_e( 'Disable in production.', 'open-access-sso' ); ?>
+						</p>
+					</td>
+				</tr>
+			</table>
+
+			<?php submit_button( __( 'Save Settings', 'open-access-sso' ) ); ?>
+		</form>
+	</div>
+
+</div>
