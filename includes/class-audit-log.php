@@ -449,7 +449,11 @@ class Audit_Log implements Module_Interface {
 			$rows   = $result['items'] ?? array();
 
 			foreach ( $rows as $row ) {
-				fputcsv( $output, array(
+				// Neutralise spreadsheet formula triggers in every data cell before
+				// writing — username/message/context can carry IdP-controlled values
+				// (CSV injection, CWE-1236). String callable resolves to the global
+				// helper from inside this namespace. See oasso_csv_neutralize_cell().
+				fputcsv( $output, array_map( '\\oasso_csv_neutralize_cell', array(
 					$row['id'],
 					$row['event_type'],
 					$row['user_id'],
@@ -459,7 +463,7 @@ class Audit_Log implements Module_Interface {
 					$row['message'],
 					$row['context'],
 					$row['created_at'],
-				) );
+				) ) );
 			}
 
 			++$args['page'];

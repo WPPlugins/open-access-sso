@@ -201,6 +201,18 @@ if ( class_exists( '\OpenAccessSSO\SAML_SP' ) ) {
 					</p>
 				</td>
 			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Require Assertion Expiry', 'open-access-sso' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="require_assertion_expiry" value="1" <?php checked( oasso_get_setting( 'require_assertion_expiry', true ) ); ?> />
+						<?php esc_html_e( 'Reject SAML assertions that carry no expiry boundary (no NotOnOrAfter)', 'open-access-sso' ); ?>
+					</label>
+					<p class="description">
+						<?php esc_html_e( 'Recommended. An assertion that carries no NotOnOrAfter at all cannot be time-limited, so this requires the IdP to send an expiry timestamp; the validity window itself is then enforced by the usual NotOnOrAfter and one-time-use replay checks. Leave enabled unless your IdP genuinely omits both and SSO fails with an expiry error.', 'open-access-sso' ); ?>
+					</p>
+				</td>
+			</tr>
 		</table>
 
 		<?php submit_button( __( 'Save Settings', 'open-access-sso' ) ); ?>

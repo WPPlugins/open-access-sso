@@ -834,6 +834,10 @@ class Admin implements Module_Interface {
 			// Security: require an AudienceRestriction in incoming assertions
 			// (on by default — see SAML_SP::validate_audience()).
 			oasso_update_setting( 'require_audience', isset( $_POST['require_audience'] ) );
+
+			// Security: require an enforceable expiry boundary on incoming assertions
+			// (on by default — see SAML_SP::validate_expiry_present()).
+			oasso_update_setting( 'require_assertion_expiry', isset( $_POST['require_assertion_expiry'] ) );
 		}
 
 		// Module toggles (Dashboard > Modules form).
@@ -1595,7 +1599,9 @@ class Admin implements Module_Interface {
 			'want_assertions_signed',
 			'require_encrypted_assertions',
 			'require_audience',
+			'require_assertion_expiry',
 			'allow_sha1_fallback',
+			'allow_legacy_decryption_algorithms',
 		);
 
 		foreach ( $bool_keys as $key ) {

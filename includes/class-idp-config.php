@@ -219,20 +219,12 @@ class IdP_Config {
 	 * @throws \RuntimeException If the XML is invalid or missing required elements.
 	 */
 	public function import_metadata_xml( string $xml, string $slug = '' ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- $slug reserved for future use in API.
-		// XXE prevention: libxml >= 2.9 (bundled with PHP 8.1+, the plugin's floor)
-		// does not load external entities by default, and LIBXML_NONET below blocks
-		// network access. The pre-8.0 external-entity-loader call is therefore
-		// unnecessary — it was removed/deprecated in PHP 8.0.
-		$prev_use_errors = libxml_use_internal_errors( true );
-
-		$doc = new \DOMDocument();
-		$doc->loadXML( $xml, LIBXML_NONET );
-
-		$errors = libxml_get_errors();
-		libxml_clear_errors();
-		libxml_use_internal_errors( $prev_use_errors );
-
-		if ( ! empty( $errors ) ) {
+		// Parse via the shared hardened helper, which rejects DOCTYPE/DTD
+		// declarations (internal-entity-expansion DoS) in addition to libxml's
+		// external-entity defenses. See oasso_parse_xml_safely() in includes/helpers.php.
+		try {
+			$doc = oasso_parse_xml_safely( $xml );
+		} catch ( \RuntimeException $e ) {
 			throw new \RuntimeException(
 				esc_html__( 'Invalid XML in SAML metadata.', 'open-access-sso' )
 			);

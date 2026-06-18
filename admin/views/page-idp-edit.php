@@ -613,8 +613,13 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 		}
 	};
 	window.oassoRedirectConfig = {
-		knownAttrs: <?php echo wp_json_encode( $redirect_known_attrs ); ?>,
-		wpRoles:    <?php echo wp_json_encode( $redirect_wp_roles ); ?>
+		// knownAttrs are raw IdP-supplied SAML attribute NAMES captured by a Test
+		// Connection — untrusted. oasso_inline_json() hex-escapes < > & ' " so a
+		// name containing </script> cannot break out of this inline-script block;
+		// the JS still receives the exact name after JSON.parse. The runtime sink
+		// (buildAttrKeyCell in oasso-admin.js) escapes them again for innerHTML.
+		knownAttrs: <?php echo oasso_inline_json( $redirect_known_attrs ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- oasso_inline_json returns breakout-safe JSON. ?>,
+		wpRoles:    <?php echo oasso_inline_json( $redirect_wp_roles ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- oasso_inline_json returns breakout-safe JSON. ?>
 	};
 	<?php wp_add_inline_script( 'oasso-admin', ob_get_clean(), 'before' ); ?>
 

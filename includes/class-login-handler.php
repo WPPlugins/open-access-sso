@@ -1398,29 +1398,34 @@ class Login_Handler implements Module_Interface {
 	 * @return string IdP slug, or empty string if not found.
 	 */
 	private function determine_idp_from_issuer( string $saml_b64, string $binding ): string {
+		// Reject an oversized message before decode/parse work (DoS guard). This is
+		// best-effort issuer detection, so an oversized message yields no IdP.
+		if ( oasso_saml_message_too_large( $saml_b64 ) ) {
+			return '';
+		}
+
 		$xml = base64_decode( $saml_b64, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
 		if ( false === $xml ) {
 			return '';
 		}
 
 		if ( 'redirect' === $binding ) {
-			$inflated = @gzinflate( $xml );
+			// Inflate with a bounded output buffer so a decompression bomb cannot
+			// exhaust memory before we have even identified the IdP.
+			$inflated = oasso_gzinflate_safely( $xml );
 			if ( false !== $inflated ) {
 				$xml = $inflated;
 			}
 		}
 
-		// XXE prevention: libxml >= 2.9 (bundled with PHP 8.1+, the plugin's floor)
-		// does not load external entities by default, and LIBXML_NONET below blocks
-		// network access. The pre-8.0 external-entity-loader call is therefore
-		// unnecessary — it was removed/deprecated in PHP 8.0.
-		$prev = libxml_use_internal_errors( true );
-		$doc  = new \DOMDocument();
-		if ( ! @$doc->loadXML( $xml, LIBXML_NONET ) ) {
-			libxml_use_internal_errors( $prev );
+		// Parse via the shared hardened helper, which rejects DOCTYPE/DTD
+		// declarations (internal-entity-expansion DoS) in addition to libxml's
+		// external-entity defenses. See oasso_parse_xml_safely() in includes/helpers.php.
+		try {
+			$doc = oasso_parse_xml_safely( $xml );
+		} catch ( \RuntimeException $e ) {
 			return '';
 		}
-		libxml_use_internal_errors( $prev );
 
 		$xpath = new \DOMXPath( $doc );
 		$xpath->registerNamespace( 'saml', 'urn:oasis:names:tc:SAML:2.0:assertion' );

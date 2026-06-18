@@ -290,8 +290,11 @@
 				inner += '<select class="oasso-rule-attr-select" data-action="rule-attr-change">'
 					+ '<option value="">-- Select --</option>';
 				for ( var i = 0; i < knownAttrs.length; i++ ) {
+					// knownAttrs are untrusted IdP-supplied attribute names — escape for
+					// both the value="..." attribute and the option text before innerHTML
+					// insertion (stored DOM XSS, SECURITY-AUDIT-2026-06-17).
 					var a = knownAttrs[ i ];
-					inner += '<option value="' + a + '">' + a + '</option>';
+					inner += '<option value="' + escAttrStr( a ) + '">' + escHtmlStr( a ) + '</option>';
 				}
 				inner += '<option value="__custom__">Custom...</option>'
 					+ '</select>'
@@ -302,11 +305,19 @@
 			return '<td><div class="oasso-rule-attr-key" style="display:none;">' + inner + '</div></td>';
 		}
 
-		// Escape HTML for safe DOM insertion.
+		// Escape HTML for safe DOM insertion (element text context). Note: textContent
+		// -> innerHTML escapes & < > but NOT the double quote, so it is NOT sufficient
+		// for a double-quoted attribute value — use escAttrStr for that.
 		function escHtmlStr( s ) {
 			var d = document.createElement( 'div' );
 			d.textContent = s;
 			return d.innerHTML;
+		}
+
+		// Escape for a double-quoted HTML attribute value: adds the " escaping that
+		// escHtmlStr omits, so untrusted strings cannot break out of value="...".
+		function escAttrStr( s ) {
+			return escHtmlStr( s ).replace( /"/g, '&quot;' );
 		}
 
 		// Build the value cell HTML for new rows (role select + text input + hidden).
@@ -319,7 +330,7 @@
 				+ '<option value="">-- Select Role --</option>';
 			for ( var slug in roles ) {
 				if ( roles.hasOwnProperty( slug ) ) {
-					html += '<option value="' + escHtmlStr( slug ) + '">' + escHtmlStr( roles[ slug ] ) + '</option>';
+					html += '<option value="' + escAttrStr( slug ) + '">' + escHtmlStr( roles[ slug ] ) + '</option>';
 				}
 			}
 			html += '</select>'

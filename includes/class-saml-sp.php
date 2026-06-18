@@ -21,6 +21,9 @@ namespace OpenAccessSSO; // phpcs:ignore WordPress.NamingConventions.PrefixAllGl
 use RobRichards\XMLSecLibs\XMLSecEnc;
 use RobRichards\XMLSecLibs\XMLSecurityDSig;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
+use phpseclib3\Crypt\PublicKeyLoader;
+use phpseclib3\Crypt\RSA;
+use phpseclib3\Crypt\RSA\PrivateKey as RSAPrivateKey;
 
 // Prevent direct access.
 if ( ! defined( 'ABSPATH' ) ) {
@@ -185,6 +188,31 @@ class SAML_SP {
 
 			$x509_cert_encryption = $doc->createElementNS( self::NS_DS, 'ds:X509Certificate', $enc_cert_body );
 			$x509_data_encryption->appendChild( $x509_cert_encryption );
+
+			// Advertise the encryption algorithms the SP can actually decrypt, so a
+			// metadata-honouring IdP (e.g. NetIQ) encrypts with RSA-OAEP + AES-GCM/CBC
+			// instead of the legacy RSA-1.5 / TripleDES that
+			// assert_decryption_algorithms_allowed() refuses by default. These URIs are the
+			// SAME constants as that allowlist, so the advertisement can't drift from what
+			// we accept. Per the md schema, EncryptionMethod follows KeyInfo in KeyDescriptor.
+			$advertised_enc_algorithms = array(
+				// RSA-OAEP key transport — both the xmlenc#rsa-oaep-mgf1p and xmlenc11#rsa-oaep
+				// forms. The SP decrypts any OAEP digest (SHA-1/256/384/512) via phpseclib
+				// (see unwrap_session_key()), so we advertise the key transports without pinning
+				// a digest and let the IdP choose; runtime handles whatever it sends.
+				XMLSecurityKey::RSA_OAEP_MGF1P,
+				XMLSecurityKey::RSA_OAEP,
+				XMLSecurityKey::AES256_GCM, // AES-GCM data (preferred)
+				XMLSecurityKey::AES128_GCM,
+				XMLSecurityKey::AES256_CBC, // AES-CBC data (interop fallback)
+				XMLSecurityKey::AES128_CBC,
+			);
+
+			foreach ( $advertised_enc_algorithms as $algorithm ) {
+				$enc_method = $doc->createElementNS( self::NS_MD, 'md:EncryptionMethod' );
+				$enc_method->setAttribute( 'Algorithm', $algorithm );
+				$key_descriptor_encryption->appendChild( $enc_method );
+			}
 		}
 
 		// SingleLogoutService (redirect binding).
@@ -377,6 +405,14 @@ class SAML_SP {
 	 * @throws \RuntimeException On any validation failure.
 	 */
 	public function process_response( string $saml_response_b64, string $idp_slug ): array {
+		// Reject an oversized message before any decode/parse work (unauthenticated
+		// DoS guard; see oasso_max_saml_message_bytes() in includes/helpers.php).
+		if ( oasso_saml_message_too_large( $saml_response_b64 ) ) {
+			throw new \RuntimeException(
+				__( 'SAML Response exceeds the maximum allowed size.', 'open-access-sso' )
+			);
+		}
+
 		$idp = $this->load_idp_config( $idp_slug );
 
 		// Step 1: Decode and parse XML with XXE prevention.
@@ -476,6 +512,9 @@ class SAML_SP {
 
 		// Step 4b: Validate SubjectConfirmationData timing and recipient.
 		$this->validate_subject_confirmation( $xpath, $assertion, $clock_skew );
+
+		// Step 4c: Require at least one enforceable expiry boundary (CWE-613).
+		$this->validate_expiry_present( $xpath, $assertion );
 
 		// Step 5: Validate Audience.
 		$this->validate_audience( $xpath, $assertion );
@@ -807,6 +846,13 @@ class SAML_SP {
 	 * @throws \RuntimeException On any validation failure.
 	 */
 	public function process_logout_response( string $saml_response_b64, string $idp_slug, string $binding = 'post' ): bool {
+		// Reject an oversized message before any decode/parse work (DoS guard).
+		if ( oasso_saml_message_too_large( $saml_response_b64 ) ) {
+			throw new \RuntimeException(
+				__( 'SAML LogoutResponse exceeds the maximum allowed size.', 'open-access-sso' )
+			);
+		}
+
 		$idp = $this->load_idp_config( $idp_slug );
 
 		// Decode and parse.
@@ -819,9 +865,10 @@ class SAML_SP {
 			);
 		}
 
-		// Redirect binding uses DEFLATE compression.
+		// Redirect binding uses DEFLATE compression. Inflate with a bounded
+		// output buffer so a decompression bomb cannot exhaust memory.
 		if ( 'redirect' === $binding ) {
-			$inflated = @gzinflate( $xml_string );
+			$inflated = oasso_gzinflate_safely( $xml_string );
 			if ( false !== $inflated ) {
 				$xml_string = $inflated;
 			}
@@ -908,6 +955,13 @@ class SAML_SP {
 	 * @throws \RuntimeException On any validation failure.
 	 */
 	public function process_logout_request( string $saml_request_b64, string $idp_slug, string $binding = 'post', string $relay_state = '', string $sig_alg = '', string $signature_b64 = '' ): array {
+		// Reject an oversized message before any decode/parse work (DoS guard).
+		if ( oasso_saml_message_too_large( $saml_request_b64 ) ) {
+			throw new \RuntimeException(
+				__( 'SAML LogoutRequest exceeds the maximum allowed size.', 'open-access-sso' )
+			);
+		}
+
 		$idp = $this->load_idp_config( $idp_slug );
 		$redirect_signature_validated = false;
 
@@ -925,7 +979,10 @@ class SAML_SP {
 			);
 		}
 
-		$inflated = @gzinflate( $xml_string ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		// Inflate with a bounded output buffer so a decompression bomb cannot
+		// exhaust memory. Non-redirect (uncompressed) messages fall through to the
+		// raw bytes, preserving the original "try inflate, else use as-is" behaviour.
+		$inflated = oasso_gzinflate_safely( $xml_string );
 		if ( false !== $inflated && ! empty( $inflated ) ) {
 			$xml_string = $inflated;
 		}
@@ -1087,9 +1144,17 @@ class SAML_SP {
 			$enc_key_obj = XMLSecurityKey::fromEncryptedKeyElement( $enc_key_nodes->item( 0 ) );
 		}
 
-		// Load the SP private key and decrypt the symmetric key.
-		$enc_key_obj->loadKey( $sp_private_key );
-		$sym_key->loadKey( $enc_key_obj->encryptedCtx->decryptKey( $enc_key_obj ) );
+		// Pin the encryption algorithms BEFORE any unwrap/decrypt (CWE-780/327) — the
+		// $type fields were read from attacker-controlled XML by xmlseclibs above.
+		$this->assert_decryption_algorithms_allowed( (string) $enc_key_obj->type, (string) $sym_key->type, 'assertion' );
+
+		// Diagnostic (debug_mode): record the key-transport algorithm + OAEP digest the IdP used.
+		Debug_Logger::log( 'decrypt_attempt', 'Decrypting EncryptedAssertion key', $this->describe_key_encryption( $encrypted_assertion, (string) $sym_key->type ) );
+
+		// Unwrap the session key with phpseclib so ANY OAEP digest works — including
+		// SHA-256, which PHP's openssl_private_decrypt cannot do (it is SHA-1-only). Then
+		// hand the recovered key to xmlseclibs for the (AES) data decryption.
+		$sym_key->loadKey( $this->unwrap_session_key( $encrypted_assertion, $sp_private_key ) );
 
 		// Decrypt the assertion data — replace the EncryptedData node in-place.
 		$decrypted_node = $enc->decryptNode( $sym_key, true );
@@ -1183,8 +1248,14 @@ class SAML_SP {
 			$enc_key_obj = XMLSecurityKey::fromEncryptedKeyElement( $enc_key_nodes->item( 0 ) );
 		}
 
-		$enc_key_obj->loadKey( $sp_private_key );
-		$sym_key->loadKey( $enc_key_obj->encryptedCtx->decryptKey( $enc_key_obj ) );
+		// Pin the encryption algorithms BEFORE any unwrap/decrypt (CWE-780/327).
+		$this->assert_decryption_algorithms_allowed( (string) $enc_key_obj->type, (string) $sym_key->type, 'NameID' );
+
+		// Diagnostic (debug_mode): see decrypt_assertion — names the OAEP digest on failure.
+		Debug_Logger::log( 'decrypt_attempt', 'Decrypting EncryptedID key', $this->describe_key_encryption( $encrypted_id, (string) $sym_key->type ) );
+
+		// Unwrap via phpseclib (handles any OAEP digest, incl. SHA-256).
+		$sym_key->loadKey( $this->unwrap_session_key( $encrypted_id, $sp_private_key ) );
 
 		// Decrypt in-place.
 		$enc->decryptNode( $sym_key, true );
@@ -1196,6 +1267,294 @@ class SAML_SP {
 				return;
 			}
 		}
+	}
+
+	/**
+	 * Reject encrypted-message algorithms that are not on the allowlist.
+	 *
+	 * Both the symmetric data cipher (xenc:EncryptedData/EncryptionMethod) and the
+	 * RSA key-transport algorithm (xenc:EncryptedKey/EncryptionMethod) are read
+	 * straight from attacker-controlled XML by xmlseclibs. Without a guard the SP
+	 * would unwrap the session key with RSA-PKCS#1 v1.5 — a Bleichenbacher
+	 * decryption oracle — or decrypt the body with TripleDES, turning the SP private
+	 * key into an oracle (CWE-780 / CWE-327). This mirrors the signature path's
+	 * {@see resolve_signature_algorithm()}: a fixed allowlist of strong algorithms,
+	 * checked BEFORE any unwrap/decrypt, with the weak/legacy ones (RSA-1.5,
+	 * TripleDES) accepted only when the operator opts in via
+	 * `allow_legacy_decryption_algorithms`. Key transport is restricted to RSA-OAEP;
+	 * data to AES-CBC/GCM (CBC kept for interop with IdPs that don't emit GCM).
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param string $keytransport_algo The EncryptedKey EncryptionMethod algorithm URI.
+	 * @param string $data_algo         The EncryptedData EncryptionMethod algorithm URI.
+	 * @param string $context           'assertion' or 'NameID' — for the audit log.
+	 *
+	 * @throws \RuntimeException If either declared algorithm is not allowed.
+	 */
+	private function assert_decryption_algorithms_allowed( string $keytransport_algo, string $data_algo, string $context ): void {
+		$allow_legacy = (bool) oasso_get_setting( 'allow_legacy_decryption_algorithms', false );
+
+		// Key transport: RSA-OAEP only. RSA-1.5 (Bleichenbacher-prone) needs opt-in.
+		$allowed_keytransport = array(
+			XMLSecurityKey::RSA_OAEP_MGF1P,
+			XMLSecurityKey::RSA_OAEP,
+		);
+
+		// Data cipher: AES in CBC or GCM. TripleDES needs opt-in.
+		$allowed_data = array(
+			XMLSecurityKey::AES128_GCM,
+			XMLSecurityKey::AES192_GCM,
+			XMLSecurityKey::AES256_GCM,
+			XMLSecurityKey::AES128_CBC,
+			XMLSecurityKey::AES192_CBC,
+			XMLSecurityKey::AES256_CBC,
+		);
+
+		if ( $allow_legacy ) {
+			$allowed_keytransport[] = XMLSecurityKey::RSA_1_5;
+			$allowed_data[]         = XMLSecurityKey::TRIPLEDES_CBC;
+		}
+
+		if ( ! in_array( $keytransport_algo, $allowed_keytransport, true ) ) {
+			throw new \RuntimeException(
+				__( 'The IdP encrypted the SAML message with an unsupported or insecure key-transport algorithm. RSA-OAEP is required.', 'open-access-sso' )
+			);
+		}
+
+		if ( ! in_array( $data_algo, $allowed_data, true ) ) {
+			throw new \RuntimeException(
+				__( 'The IdP encrypted the SAML message with an unsupported or insecure cipher. AES (CBC or GCM) is required.', 'open-access-sso' )
+			);
+		}
+
+		// Audit when a weak algorithm is honoured under the explicit legacy opt-in.
+		if ( $allow_legacy
+			&& ( XMLSecurityKey::RSA_1_5 === $keytransport_algo || XMLSecurityKey::TRIPLEDES_CBC === $data_algo ) ) {
+			Debug_Logger::log(
+				'legacy_decryption_algorithm_accepted',
+				'Accepted a legacy/weak SAML encryption algorithm because allow_legacy_decryption_algorithms is enabled. Upgrade the IdP to RSA-OAEP + AES-GCM.',
+				array(
+					'context'      => $context,
+					'keytransport' => $keytransport_algo,
+					'data'         => $data_algo,
+				)
+			);
+		}
+	}
+
+	/**
+	 * Summarise the encryption algorithms declared in an encrypted element, for
+	 * diagnostics (debug log). The key bit is the OAEP DigestMethod under the
+	 * EncryptedKey's EncryptionMethod: PHP's openssl_private_decrypt unwraps OAEP
+	 * with SHA-1 only, so an IdP that declares an OAEP digest of SHA-256 produces a
+	 * session key we cannot decrypt — and this surfaces that digest in the log.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param \DOMElement $context     The EncryptedAssertion / EncryptedID element.
+	 * @param string      $data_cipher Already-resolved data-cipher URI (for the log).
+	 *
+	 * @return array{keytransport:string,oaep_digest:string,mgf:string,data_cipher:string}
+	 */
+	private function describe_key_encryption( \DOMElement $context, string $data_cipher = '' ): array {
+		$info = array(
+			'keytransport' => '',
+			'oaep_digest'  => '(default sha1)',
+			'mgf'          => '(default mgf1sha1)',
+			'data_cipher'  => $data_cipher,
+		);
+
+		$enc_key = $context->getElementsByTagNameNS( 'http://www.w3.org/2001/04/xmlenc#', 'EncryptedKey' )->item( 0 );
+		if ( ! $enc_key instanceof \DOMElement ) {
+			return $info;
+		}
+
+		$method = $enc_key->getElementsByTagNameNS( 'http://www.w3.org/2001/04/xmlenc#', 'EncryptionMethod' )->item( 0 );
+		if ( ! $method instanceof \DOMElement ) {
+			return $info;
+		}
+
+		$info['keytransport'] = $method->getAttribute( 'Algorithm' );
+
+		// OAEP digest (ds:DigestMethod) — the load-bearing detail when unwrap fails.
+		$digest = $method->getElementsByTagNameNS( 'http://www.w3.org/2000/09/xmldsig#', 'DigestMethod' )->item( 0 );
+		if ( $digest instanceof \DOMElement ) {
+			$info['oaep_digest'] = $digest->getAttribute( 'Algorithm' );
+		}
+
+		$mgf = $method->getElementsByTagNameNS( 'http://www.w3.org/2009/xmlenc11#', 'MGF' )->item( 0 );
+		if ( $mgf instanceof \DOMElement ) {
+			$info['mgf'] = $mgf->getAttribute( 'Algorithm' );
+		}
+
+		return $info;
+	}
+
+	/**
+	 * Decrypt (unwrap) the RSA-OAEP-wrapped session key inside an encrypted element.
+	 *
+	 * We use phpseclib rather than xmlseclibs/openssl here because PHP's
+	 * openssl_private_decrypt with OPENSSL_PKCS1_OAEP_PADDING can only unwrap OAEP
+	 * with a SHA-1 digest — it exposes no API to select the OAEP hash. Real IdPs
+	 * (NetIQ Access Manager) increasingly encrypt the session key with OAEP-SHA-256,
+	 * which then fails with "oaep decoding error". phpseclib lets us honour the exact
+	 * OAEP digest and MGF the IdP declared in the XML, including SHA-256/384/512.
+	 *
+	 * The recovered key is fed back to xmlseclibs for the symmetric (AES) data
+	 * decryption. The error is deliberately generic and uniform so it cannot act as a
+	 * padding (Manger) oracle — and handle_acs() already collapses everything to one
+	 * user-facing message.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param \DOMElement $context        EncryptedAssertion / EncryptedID element.
+	 * @param string      $sp_private_key SP private key (PEM).
+	 *
+	 * @return string Raw symmetric session-key bytes.
+	 *
+	 * @throws \RuntimeException If no EncryptedKey/CipherValue is present, the SP key is
+	 *                           not RSA, the OAEP digest is unsupported, or the unwrap fails.
+	 */
+	private function unwrap_session_key( \DOMElement $context, string $sp_private_key ): string {
+		$enc_keys = $context->getElementsByTagNameNS( 'http://www.w3.org/2001/04/xmlenc#', 'EncryptedKey' );
+
+		if ( 0 === $enc_keys->length ) {
+			throw new \RuntimeException( __( 'No EncryptedKey element present to unwrap the session key.', 'open-access-sso' ) );
+		}
+
+		// Refuse a message carrying more than one EncryptedKey. Otherwise the node the
+		// allowlist validated (resolved by xmlseclibs via KeyInfo/RetrievalMethod) could
+		// differ from the document-first node decrypted here — letting a crafted second
+		// EncryptedKey route into the legacy PKCS#1 path the allowlist meant to gate.
+		// A SAML SP SSO message encrypts exactly one session key (to this SP).
+		if ( $enc_keys->length > 1 ) {
+			throw new \RuntimeException( __( 'The SAML message contains more than one EncryptedKey, which is not supported.', 'open-access-sso' ) );
+		}
+
+		$enc_key = $enc_keys->item( 0 );
+
+		if ( ! $enc_key instanceof \DOMElement ) {
+			throw new \RuntimeException( __( 'No EncryptedKey element present to unwrap the session key.', 'open-access-sso' ) );
+		}
+
+		$cipher_value = $enc_key->getElementsByTagNameNS( 'http://www.w3.org/2001/04/xmlenc#', 'CipherValue' )->item( 0 );
+
+		if ( ! $cipher_value instanceof \DOMElement ) {
+			throw new \RuntimeException( __( 'EncryptedKey has no CipherValue.', 'open-access-sso' ) );
+		}
+
+		$ciphertext = base64_decode( trim( $cipher_value->textContent ), true );
+
+		if ( false === $ciphertext || '' === $ciphertext ) {
+			throw new \RuntimeException( __( 'EncryptedKey CipherValue is not valid base64.', 'open-access-sso' ) );
+		}
+
+		// Read the key-transport algorithm + (for OAEP) the digest/MGF the IdP declared.
+		$keytransport = '';
+		$oaep_digest  = '';
+		$mgf_uri      = '';
+		$method       = $enc_key->getElementsByTagNameNS( 'http://www.w3.org/2001/04/xmlenc#', 'EncryptionMethod' )->item( 0 );
+
+		if ( $method instanceof \DOMElement ) {
+			$keytransport = $method->getAttribute( 'Algorithm' );
+
+			$digest_node = $method->getElementsByTagNameNS( 'http://www.w3.org/2000/09/xmldsig#', 'DigestMethod' )->item( 0 );
+			if ( $digest_node instanceof \DOMElement ) {
+				$oaep_digest = $digest_node->getAttribute( 'Algorithm' );
+			}
+
+			$mgf_node = $method->getElementsByTagNameNS( 'http://www.w3.org/2009/xmlenc11#', 'MGF' )->item( 0 );
+			if ( $mgf_node instanceof \DOMElement ) {
+				$mgf_uri = $mgf_node->getAttribute( 'Algorithm' );
+			}
+		}
+
+		// Re-gate the key-transport algorithm on the EXACT node we are about to decrypt
+		// (not just the one the allowlist resolved earlier). RSA-1.5 stays opt-in here too,
+		// so a divergent/second EncryptedKey cannot smuggle the PKCS#1 path past a
+		// legacy-OFF SP; anything other than RSA-OAEP / (opt-in) RSA-1.5 is refused.
+		$is_rsa15 = ( false !== strpos( $keytransport, 'rsa-1_5' ) );
+		$is_oaep  = ( false !== strpos( $keytransport, 'rsa-oaep' ) );
+
+		if ( $is_rsa15 && ! oasso_get_setting( 'allow_legacy_decryption_algorithms', false ) ) {
+			throw new \RuntimeException(
+				__( 'The IdP encrypted the SAML message with an unsupported or insecure key-transport algorithm. RSA-OAEP is required.', 'open-access-sso' )
+			);
+		}
+
+		if ( ! $is_rsa15 && ! $is_oaep ) {
+			throw new \RuntimeException(
+				__( 'Unsupported key-transport algorithm for the encrypted SAML session key.', 'open-access-sso' )
+			);
+		}
+
+		try {
+			$key = PublicKeyLoader::load( $sp_private_key );
+
+			if ( ! $key instanceof RSAPrivateKey ) {
+				throw new \RuntimeException( 'SP private key is not an RSA key.' );
+			}
+
+			if ( $is_rsa15 ) {
+				// Legacy PKCS#1 v1.5 key transport — reached only under the explicit
+				// allow_legacy_decryption_algorithms opt-in (re-checked just above), for
+				// parity with the pre-phpseclib behaviour.
+				$session_key = $key->withPadding( RSA::ENCRYPTION_PKCS1 )->decrypt( $ciphertext );
+			} else {
+				// RSA-OAEP with the IdP-declared digest + MGF (both default to SHA-1).
+				$session_key = $key
+					->withPadding( RSA::ENCRYPTION_OAEP )
+					->withHash( $this->oaep_hash_from_uri( $oaep_digest ) )
+					->withMGFHash( $this->oaep_hash_from_uri( $mgf_uri ) )
+					->decrypt( $ciphertext );
+			}
+		} catch ( \Throwable $e ) {
+			// Uniform, generic error — never surface a padding/decryption (Manger) oracle.
+			throw new \RuntimeException(
+				__( 'Failed to decrypt the SAML session key (RSA key unwrap failed). Verify the IdP encrypts to the SP certificate and uses a supported algorithm.', 'open-access-sso' )
+			);
+		}
+
+		if ( ! is_string( $session_key ) || '' === $session_key ) {
+			throw new \RuntimeException( __( 'RSA key unwrap produced an empty session key.', 'open-access-sso' ) );
+		}
+
+		return $session_key;
+	}
+
+	/**
+	 * Map an XML digest / MGF algorithm URI to a phpseclib hash name.
+	 *
+	 * Used for the OAEP digest (DigestMethod) and the MGF1 hash. An empty URI means
+	 * the algorithm was unspecified, which for RSA-OAEP defaults to SHA-1.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param string $uri Algorithm URI, or '' when unspecified.
+	 *
+	 * @return string phpseclib hash name (sha1|sha256|sha384|sha512).
+	 *
+	 * @throws \RuntimeException If the URI names a digest we do not support.
+	 */
+	private function oaep_hash_from_uri( string $uri ): string {
+		if ( '' === $uri ) {
+			return 'sha1';
+		}
+
+		foreach ( array( 'sha512', 'sha384', 'sha256', 'sha1' ) as $hash ) {
+			if ( false !== strpos( $uri, $hash ) ) {
+				return $hash;
+			}
+		}
+
+		throw new \RuntimeException(
+			sprintf(
+				/* translators: %s: the unsupported digest/MGF algorithm URI */
+				__( 'Unsupported OAEP digest algorithm: %s.', 'open-access-sso' ),
+				esc_html( $uri )
+			)
+		);
 	}
 
 	/**
@@ -1213,26 +1572,11 @@ class SAML_SP {
 	 * @throws \RuntimeException If the XML cannot be parsed.
 	 */
 	private function parse_xml_safely( string $xml_string ): \DOMDocument {
-		// XXE prevention: libxml >= 2.9 (bundled with PHP 8.1+, the plugin's floor)
-		// does not load external entities by default, and LIBXML_NONET below blocks
-		// network access. The pre-8.0 external-entity-loader call is therefore
-		// unnecessary — it was removed/deprecated in PHP 8.0.
-		$prev_use_errors = libxml_use_internal_errors( true );
-
-		$doc = new \DOMDocument();
-		$doc->loadXML( $xml_string, LIBXML_NONET );
-
-		$errors = libxml_get_errors();
-		libxml_clear_errors();
-		libxml_use_internal_errors( $prev_use_errors );
-
-		if ( ! empty( $errors ) ) {
-			throw new \RuntimeException(
-				__( 'Failed to parse SAML XML document.', 'open-access-sso' )
-			);
-		}
-
-		return $doc;
+		// All SAML XML is parsed through the shared hardened helper, which rejects
+		// DOCTYPE/DTD declarations (internal-entity-expansion DoS, CWE-776) on top
+		// of libxml's external-entity defenses. See oasso_parse_xml_safely() in
+		// includes/helpers.php.
+		return oasso_parse_xml_safely( $xml_string );
 	}
 
 	/**
@@ -1259,6 +1603,17 @@ class SAML_SP {
 		$status_code = $status_codes->item( 0 )->getAttribute( 'Value' );
 
 		if ( 'urn:oasis:names:tc:SAML:2.0:status:Success' !== $status_code ) {
+			// Surface the nested (second-level) StatusCode: IdPs such as NetIQ wrap a
+			// more specific reason (e.g. RequestDenied / AuthnFailed / InvalidNameIDPolicy)
+			// inside the top-level Responder/Requester code. Without it the operator only
+			// sees the generic top-level code and can't tell why the IdP refused.
+			$nested       = '';
+			$nested_nodes = $xpath->query( '//samlp:Status/samlp:StatusCode/samlp:StatusCode' );
+
+			if ( $nested_nodes->length > 0 ) {
+				$nested = trim( $nested_nodes->item( 0 )->getAttribute( 'Value' ) );
+			}
+
 			// Try to extract a StatusMessage for a more descriptive error.
 			$status_messages = $xpath->query( '//samlp:Status/samlp:StatusMessage' );
 			$message         = '';
@@ -1267,11 +1622,13 @@ class SAML_SP {
 				$message = trim( $status_messages->item( 0 )->textContent );
 			}
 
+			$detail = ( '' !== $nested ) ? $status_code . ' > ' . $nested : $status_code;
+
 			throw new \RuntimeException(
 				sprintf(
-					/* translators: 1: SAML status code, 2: optional status message */
+					/* translators: 1: SAML status code chain (top-level, optionally "> nested"), 2: optional status message */
 					__( 'SAML Response status is not Success. StatusCode: %1$s. %2$s', 'open-access-sso' ),
-					esc_html( $status_code ),
+					esc_html( $detail ),
 					esc_html( $message )
 				)
 			);
@@ -1794,6 +2151,49 @@ class SAML_SP {
 					);
 				}
 			}
+		}
+	}
+
+	/**
+	 * Require at least one enforceable expiry boundary on the assertion.
+	 *
+	 * {@see validate_conditions()} and {@see validate_subject_confirmation()} only
+	 * check `NotOnOrAfter` *when it is present*. An assertion that carries neither a
+	 * `Conditions/@NotOnOrAfter` nor a bearer `SubjectConfirmationData/@NotOnOrAfter`
+	 * therefore has no expiry at all and — signature aside — would be honoured
+	 * indefinitely (bounded only by the short replay row). This rejects such an
+	 * assertion by default (CWE-613). A SAML-conforming IdP always sends a bearer
+	 * `NotOnOrAfter`, so this only bites on non-conforming IdPs; operators whose IdP
+	 * genuinely omits both can relax it via `require_assertion_expiry` — the same
+	 * default-on / opt-out shape as {@see validate_audience()}'s `require_audience`.
+	 *
+	 * @since 2.1.3
+	 *
+	 * @param \DOMXPath   $xpath     XPath instance with SAML namespaces.
+	 * @param \DOMElement $assertion The Assertion element.
+	 *
+	 * @throws \RuntimeException If no expiry boundary is present and the requirement is on.
+	 */
+	private function validate_expiry_present( \DOMXPath $xpath, \DOMElement $assertion ): void {
+		$conditions            = $xpath->query( './saml:Conditions', $assertion );
+		$has_conditions_expiry = $conditions->length > 0 && $conditions->item( 0 )->hasAttribute( 'NotOnOrAfter' );
+
+		// Any SubjectConfirmationData carrying a NotOnOrAfter (the validate_subject_confirmation
+		// step has already rejected any non-bearer SubjectConfirmation Method).
+		$scd_expiry_nodes = $xpath->query(
+			'./saml:Subject/saml:SubjectConfirmation/saml:SubjectConfirmationData[@NotOnOrAfter]',
+			$assertion
+		);
+		$has_scd_expiry = $scd_expiry_nodes->length > 0;
+
+		if ( $has_conditions_expiry || $has_scd_expiry ) {
+			return;
+		}
+
+		if ( oasso_get_setting( 'require_assertion_expiry', true ) ) {
+			throw new \RuntimeException(
+				__( 'SAML assertion has no expiry boundary (neither a Conditions NotOnOrAfter nor a SubjectConfirmationData NotOnOrAfter), so it cannot be safely time-limited. If your IdP genuinely omits both, disable "Require assertion expiry" in the Service Provider settings.', 'open-access-sso' )
+			);
 		}
 	}
 
