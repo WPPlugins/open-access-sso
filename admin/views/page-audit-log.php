@@ -71,6 +71,10 @@ $base_url = admin_url( 'admin.php?page=open-access-sso&tab=audit-log' );
 
 	<h2><?php esc_html_e( 'SSO Audit Log', 'open-access-sso' ); ?></h2>
 
+	<p class="description">
+		<?php esc_html_e( 'A record of SSO logins, logouts, denied attempts, and role changes. Use the filters to narrow the list, then export the filtered results to CSV. Times are shown in UTC.', 'open-access-sso' ); ?>
+	</p>
+
 	<!-- Filter Bar -->
 	<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="oasso-audit-filters">
 		<input type="hidden" name="page" value="open-access-sso">
@@ -111,6 +115,10 @@ $base_url = admin_url( 'admin.php?page=open-access-sso&tab=audit-log' );
 		<input type="hidden" name="filter_search" value="<?php echo esc_attr( $filter_search ); ?>">
 		<?php submit_button( __( 'Export CSV', 'open-access-sso' ), 'secondary', 'export', false ); ?>
 	</form>
+
+	<p class="description">
+		<?php esc_html_e( 'Export downloads every entry that matches the current filters, not just the page shown below.', 'open-access-sso' ); ?>
+	</p>
 
 	<p class="description">
 		<?php
@@ -198,6 +206,9 @@ $base_url = admin_url( 'admin.php?page=open-access-sso&tab=audit-log' );
 	<!-- Retention Settings -->
 	<div class="oasso-card" style="margin-top: 20px; flex: none;">
 		<h3><?php esc_html_e( 'Retention Settings', 'open-access-sso' ); ?></h3>
+		<p class="description">
+			<?php esc_html_e( 'Control how long audit entries are kept. Old entries are pruned automatically on a daily schedule, or immediately with the "Prune Now" button below.', 'open-access-sso' ); ?>
+		</p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
 			<?php wp_nonce_field( 'oasso-save-audit-settings' ); ?>
 			<input type="hidden" name="oasso_action" value="save_audit_settings">
@@ -225,6 +236,9 @@ $base_url = admin_url( 'admin.php?page=open-access-sso&tab=audit-log' );
 								</option>
 							<?php endforeach; ?>
 						</select>
+						<p class="description">
+							<?php esc_html_e( 'Entries older than this are deleted when the log is pruned. Choose "Unlimited" to keep entries until the maximum-entries cap is reached.', 'open-access-sso' ); ?>
+						</p>
 					</td>
 				</tr>
 				<tr>
@@ -235,7 +249,7 @@ $base_url = admin_url( 'admin.php?page=open-access-sso&tab=audit-log' );
 						<input type="number" name="audit_max_rows" id="audit_max_rows"
 							value="<?php echo esc_attr( $max_rows ); ?>" min="100" class="small-text">
 						<p class="description">
-							<?php esc_html_e( 'Safety cap. Oldest entries are pruned when this limit is exceeded.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Hard safety cap, regardless of retention period. When the log grows beyond this many rows, the oldest entries are pruned. Minimum 100.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -249,6 +263,9 @@ $base_url = admin_url( 'admin.php?page=open-access-sso&tab=audit-log' );
 			<?php wp_nonce_field( 'oasso-prune-audit-log' ); ?>
 			<input type="hidden" name="oasso_action" value="prune_audit_log">
 			<?php submit_button( __( 'Prune Now', 'open-access-sso' ), 'secondary', 'prune', false ); ?>
+			<p class="description">
+				<?php esc_html_e( 'Applies the retention period and maximum-entries cap immediately. Save your settings first if you changed them.', 'open-access-sso' ); ?>
+			</p>
 		</form>
 	</div>
 

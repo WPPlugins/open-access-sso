@@ -92,7 +92,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 	<div class="oasso-section">
 		<h3><?php esc_html_e( 'Import from Metadata', 'open-access-sso' ); ?></h3>
 		<p class="description">
-			<?php esc_html_e( 'Upload an IdP metadata XML file or provide a metadata URL to auto-fill the fields below.', 'open-access-sso' ); ?>
+			<?php esc_html_e( 'Upload the IdP metadata XML file or fetch a metadata URL to auto-fill the Entity ID, SSO/SLO URLs, and signing certificate below. Importing overwrites only those metadata-derived fields; your name, bindings, NameID format, and branding are preserved.', 'open-access-sso' ); ?>
 		</p>
 
 		<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
@@ -162,6 +162,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 						<input type="url" name="idp_entity_id" id="idp_entity_id" class="regular-text"
 								value="<?php echo esc_attr( $config['entity_id'] ); ?>"
 								placeholder="https://idp.example.com/entity">
+							<p class="description"><?php esc_html_e( 'The IdP\'s unique SAML identifier (the Issuer value in its responses). It must match what the IdP sends exactly, or assertions are rejected.', 'open-access-sso' ); ?></p>
 					</td>
 				</tr>
 
@@ -174,7 +175,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 								value="<?php echo esc_attr( $config['metadata_url'] ?? '' ); ?>"
 								placeholder="https://idp.example.com/metadata">
 						<p class="description">
-							<?php esc_html_e( 'Used for certificate auto-detection. Often different from the Entity ID.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Optional. The IdP metadata endpoint, used by the Certificate Management checks below to detect a rotated signing certificate. This is usually a different URL from the Entity ID.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -188,7 +189,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 								value="<?php echo esc_attr( $config['sso_url'] ); ?>"
 								placeholder="https://idp.example.com/sso">
 						<p class="description">
-							<?php esc_html_e( 'Single Sign-On service endpoint URL.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'The IdP endpoint that this site sends the AuthnRequest to when starting login. Required for SSO to work.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -202,7 +203,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 								value="<?php echo esc_attr( $config['slo_url'] ); ?>"
 								placeholder="https://idp.example.com/slo">
 						<p class="description">
-							<?php esc_html_e( 'Single Logout service endpoint URL (optional).', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'The IdP endpoint used for Single Logout. Optional; leave blank to log users out of WordPress only without notifying the IdP.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -214,6 +215,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 					<td>
 						<textarea name="idp_certificate" id="idp_certificate" rows="8" class="large-text code"
 									placeholder="<?php esc_attr_e( 'Paste the IdP X.509 certificate here (PEM format or base64 body only).', 'open-access-sso' ); ?>"><?php echo esc_textarea( $config['certificate'] ); ?></textarea>
+							<p class="description"><?php esc_html_e( 'The IdP\'s public signing certificate, used to verify SAML response signatures. Paste a full PEM block (including the BEGIN/END lines) or just the base64 body. Importing metadata fills this in for you.', 'open-access-sso' ); ?></p>
 					</td>
 				</tr>
 
@@ -240,7 +242,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 							<?php esc_html_e( 'Pin this certificate', 'open-access-sso' ); ?>
 						</label>
 						<p class="description">
-							<?php esc_html_e( 'When pinned, SAML signature verification will fail if the certificate fingerprint changes. Unpin before rotating the IdP certificate.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'When pinned, signature verification fails if the IdP\'s certificate fingerprint changes, blocking silent certificate swaps. Pinned IdPs should use the "Require Approval" rotation strategy below; "Auto Trust" self-updates the stored certificate and defeats pinning. Unpin (or approve the new certificate) before rotating.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -272,7 +274,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 							</option>
 						</select>
 						<p class="description">
-							<?php esc_html_e( 'How to handle a new certificate detected from the IdP metadata.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'What to do when a new signing certificate is detected at the metadata URL. Manual: notify the admin and keep using the current certificate (re-import by hand). Auto Trust: replace the stored certificate immediately (overrides pinning — avoid for pinned IdPs). Grace Period: trust both old and new certificates for the number of days set below, then auto-promote the new one. Require Approval: queue the new certificate for you to approve under Pending Certificates before it is trusted (recommended for pinned IdPs).', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -308,7 +310,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 							</option>
 						</select>
 						<p class="description">
-							<?php esc_html_e( 'How often to automatically check the IdP metadata URL for a new certificate.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'How often a scheduled background task fetches the Metadata URL above to look for a rotated certificate, applying the rotation strategy when one is found. Requires a Metadata URL to be set.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -325,6 +327,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 							<?php esc_html_e( 'Check Certificate', 'open-access-sso' ); ?>
 						</button>
 						<span class="oasso-cert-check-result" style="margin-left: 10px;"></span>
+							<p class="description"><?php esc_html_e( 'Fetch the Metadata URL now and run the rotation strategy if a new certificate is found, without waiting for the scheduled check.', 'open-access-sso' ); ?></p>
 						<?php if ( ! empty( $config['last_cert_check'] ) ) : ?>
 						<p class="description">
 							<?php
@@ -346,7 +349,8 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 						<?php esc_html_e( 'Pending Certificates', 'open-access-sso' ); ?>
 					</th>
 					<td>
-						<table class="widefat striped">
+						<p class="description"><?php esc_html_e( 'New certificates detected at the metadata URL that are awaiting a decision. Approve one to make it the active signing certificate; reject one to discard it and keep the current certificate.', 'open-access-sso' ); ?></p>
+							<table class="widefat striped">
 							<thead>
 								<tr>
 									<th><?php esc_html_e( 'Fingerprint', 'open-access-sso' ); ?></th>
@@ -394,7 +398,8 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 						<label for="idp_sso_binding"><?php esc_html_e( 'SSO Binding', 'open-access-sso' ); ?></label>
 					</th>
 					<td>
-						<select name="idp_sso_binding" id="idp_sso_binding">
+						<p class="description"><?php esc_html_e( 'How the AuthnRequest is sent to the SSO URL. HTTP-Redirect is the common default; choose HTTP-POST only if your IdP requires it. Match the binding the IdP advertises for its SSO endpoint.', 'open-access-sso' ); ?></p>
+							<select name="idp_sso_binding" id="idp_sso_binding">
 							<option value="redirect" <?php selected( $config['sso_binding'], 'redirect' ); ?>>
 								<?php esc_html_e( 'HTTP-Redirect', 'open-access-sso' ); ?>
 							</option>
@@ -410,7 +415,8 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 						<label for="idp_slo_binding"><?php esc_html_e( 'SLO Binding', 'open-access-sso' ); ?></label>
 					</th>
 					<td>
-						<select name="idp_slo_binding" id="idp_slo_binding">
+						<p class="description"><?php esc_html_e( 'How logout messages are exchanged with the SLO URL. Only used when an SLO URL is set; match the binding the IdP advertises for its logout endpoint.', 'open-access-sso' ); ?></p>
+							<select name="idp_slo_binding" id="idp_slo_binding">
 							<option value="redirect" <?php selected( $config['slo_binding'], 'redirect' ); ?>>
 								<?php esc_html_e( 'HTTP-Redirect', 'open-access-sso' ); ?>
 							</option>
@@ -426,7 +432,8 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 						<label for="idp_nameid_format"><?php esc_html_e( 'NameID Format', 'open-access-sso' ); ?></label>
 					</th>
 					<td>
-						<select name="idp_nameid_format" id="idp_nameid_format">
+						<p class="description"><?php esc_html_e( 'The NameID format this site requests for the user identifier in the AuthnRequest. It must be one the IdP supports. Email Address is the most common; persistent or transient formats supply an opaque ID rather than an email.', 'open-access-sso' ); ?></p>
+							<select name="idp_nameid_format" id="idp_nameid_format">
 							<?php foreach ( $nameid_formats as $value => $label ) : ?>
 								<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $config['nameid_format'], $value ); ?>>
 									<?php echo esc_html( $label ); ?>
@@ -453,6 +460,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 				<tr>
 					<th colspan="2">
 						<h3 style="margin-bottom: 0;"><?php esc_html_e( 'Login Button Appearance', 'open-access-sso' ); ?></h3>
+							<p class="description" style="font-weight: normal;"><?php esc_html_e( 'Controls how this IdP\'s sign-in button looks on the WordPress login screen and in the [oasso_login_button] shortcode.', 'open-access-sso' ); ?></p>
 					</th>
 				</tr>
 				<tr>
@@ -466,6 +474,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 							/* translators: %s: IdP display name (e.g., "Google", "Okta") */
 							echo esc_attr( sprintf( __( 'Sign in with %s', 'open-access-sso' ), $config['name'] ?: 'IdP' ) );
 							?>">
+							<p class="description"><?php esc_html_e( 'Label shown on the login button. Leave blank to use the default shown in the field.', 'open-access-sso' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -492,6 +501,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 						<input type="text" name="idp_button_icon_url" id="idp_button_icon_url" class="regular-text"
 							value="<?php echo esc_url( $config['button_icon_url'] ?? '' ); ?>"
 							placeholder="https://example.com/icon.png">
+							<p class="description"><?php esc_html_e( 'Optional small icon (e.g. the provider logo) shown on the login button. Use Choose Image to pick from the Media Library, or paste a URL. Leave blank for no icon.', 'open-access-sso' ); ?></p>
 						<button type="button" class="button oasso-choose-icon">
 							<?php esc_html_e( 'Choose Image', 'open-access-sso' ); ?>
 						</button>
@@ -524,7 +534,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 	<div class="oasso-section">
 		<h3><?php esc_html_e( 'Attribute Mapping', 'open-access-sso' ); ?></h3>
 		<p class="description">
-			<?php esc_html_e( 'Map SAML assertion attributes to WordPress user profile fields for this IdP.', 'open-access-sso' ); ?>
+			<?php esc_html_e( 'Map SAML assertion attributes from this IdP to WordPress user profile fields. Mapped values are written on each login; changing an existing user\'s email also requires the "Allow email overwrite" setting to be enabled. Run a Test Connection from the IdP list first to populate the attribute dropdowns with the exact names this IdP sends.', 'open-access-sso' ); ?>
 		</p>
 
 		<?php
@@ -628,7 +638,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 	<div class="oasso-section">
 		<h3><?php esc_html_e( 'Post-Login Redirect Rules', 'open-access-sso' ); ?></h3>
 		<p class="description">
-			<?php esc_html_e( 'Route users to different URLs after SSO login. First matching rule wins.', 'open-access-sso' ); ?>
+			<?php esc_html_e( 'Send users to different destinations after a successful SSO login, based on their WordPress role or a SAML attribute value. Rules are evaluated top to bottom and the first match wins; if none match, the Default Redirect URL below is used.', 'open-access-sso' ); ?>
 		</p>
 
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" id="oasso-redirect-rules-form">
@@ -729,7 +739,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 							value="<?php echo esc_attr( $redirect_default ); ?>"
 							placeholder="<?php esc_attr_e( 'Leave empty to use relay state', 'open-access-sso' ); ?>">
 						<p class="description">
-							<?php esc_html_e( 'Used when no redirect rules match. Leave empty to fall back to relay state behavior.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Where to send users when no rule above matches. Accepts a relative path (e.g. /dashboard) or a full URL. Leave empty to use the original requested page (RelayState), falling back to the site home.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>

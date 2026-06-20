@@ -212,10 +212,14 @@ class Attribute_Mapper implements Module_Interface {
 		foreach ( $mapped as $wp_field => $value ) {
 			// Handle custom user meta fields (prefixed with "meta:").
 			if ( 0 === strpos( $wp_field, 'meta:' ) ) {
-				$meta_key = substr( $wp_field, 5 );
+				$meta_key = sanitize_key( substr( $wp_field, 5 ) );
 
-				if ( '' !== $meta_key ) {
-					update_user_meta( $user->ID, sanitize_key( $meta_key ), sanitize_text_field( $value ) );
+				// Never let IdP-supplied values write privilege/session meta
+				// keys (wp_capabilities, wp_user_level, session_tokens, …),
+				// even if such a mapping reached the config by typo or import
+				// (CWE — defense-in-depth; see oasso_is_protected_meta_key()).
+				if ( '' !== $meta_key && ! oasso_is_protected_meta_key( $meta_key ) ) {
+					update_user_meta( $user->ID, $meta_key, sanitize_text_field( $value ) );
 				}
 
 				continue;

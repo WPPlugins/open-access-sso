@@ -202,6 +202,54 @@ function oasso_sanitize_slug( $input ) {
 	return $slug;
 }
 
+/**
+ * Determine whether a user-meta key stores privileges or sessions and must
+ * therefore never be written from IdP-supplied SAML attributes.
+ *
+ * Blocks the capabilities/user_level keys (single-site `{$prefix}capabilities`
+ * / `{$prefix}user_level` and the multisite `wp_<blog>_capabilities` /
+ * `wp_<blog>_user_level` forms) plus `session_tokens`, regardless of the
+ * site's actual table prefix. Mapping an SSO attribute onto one of these would
+ * let a compromised IdP overwrite a user's roles or sessions on login, so the
+ * denylist is enforced at BOTH the admin save and the login write
+ * (defense-in-depth).
+ *
+ * @since 2.1.5
+ *
+ * @param string $key The meta key (typically already passed through sanitize_key).
+ *
+ * @return bool True if the key is privilege/session storage and must be refused.
+ */
+function oasso_is_protected_meta_key( $key ) {
+	$key = strtolower( (string) $key );
+
+	if ( 'session_tokens' === $key ) {
+		return true;
+	}
+
+	$wpdb   = $GLOBALS['wpdb'] ?? null;
+	$prefix = ( $wpdb && ! empty( $wpdb->prefix ) ) ? strtolower( (string) $wpdb->prefix ) : 'wp_';
+	// base_prefix is the network-wide stem on multisite (e.g. "mysite_"); the
+	// per-subsite caps key is "{base_prefix}{blog_id}_capabilities". Fall back
+	// to the active prefix, then to the default.
+	$base = ( $wpdb && ! empty( $wpdb->base_prefix ) ) ? strtolower( (string) $wpdb->base_prefix ) : $prefix;
+
+	// Exact single-site forms for the active prefix.
+	if ( $key === $prefix . 'capabilities' || $key === $prefix . 'user_level' ) {
+		return true;
+	}
+
+	// Prefix-aware single + multisite forms: {base}capabilities,
+	// {base}{blog}_capabilities, and the user_level equivalents.
+	if ( 1 === preg_match( '/^' . preg_quote( $base, '/' ) . '(\d+_)?(capabilities|user_level)$/', $key ) ) {
+		return true;
+	}
+
+	// Literal wp_ fallback (defense-in-depth — covers a default install
+	// regardless of $wpdb state): wp_capabilities, wp_<blog>_user_level, …
+	return 1 === preg_match( '/^wp_(\d+_)?(capabilities|user_level)$/', $key );
+}
+
 /*
 |--------------------------------------------------------------------------
 | Path / URL Helpers

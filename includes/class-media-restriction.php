@@ -206,6 +206,15 @@ class Media_Restriction implements Module_Interface {
 			$sso_only      = (bool) get_post_meta( $parent_id, '_oasso_restrict_sso_only', true );
 		}
 
+		// The /oasso-file/{id} route serves the same physical files as the
+		// /oasso-protected/{path} route, so it must honour the same opt-in
+		// "Require SSO for the protected directory" policy (CWE-276) — otherwise
+		// a non-SSO user could fetch a protected-directory file via this route.
+		if ( self::file_in_protected_dir( $attachment_id )
+			&& (bool) oasso_get_setting( 'media_protected_dir_require_sso', false ) ) {
+			$sso_only = true;
+		}
+
 		$this->check_user_access( $allowed_roles, $sso_only );
 
 		$file_path = get_attached_file( $attachment_id );
@@ -263,7 +272,12 @@ class Media_Restriction implements Module_Interface {
 			$allowed_roles = array();
 		}
 
-		$this->check_user_access( $allowed_roles, false );
+		// Opt-in: when "Require SSO for the protected directory" is enabled
+		// (default off), only SSO-linked sessions may fetch protected files —
+		// otherwise an empty role list means "any logged-in user" (CWE-276).
+		$require_sso = (bool) oasso_get_setting( 'media_protected_dir_require_sso', false );
+
+		$this->check_user_access( $allowed_roles, $require_sso );
 
 		$this->serve_file( $real_path );
 	}
@@ -439,16 +453,34 @@ class Media_Restriction implements Module_Interface {
 		}
 
 		// Check 2: file lives inside the protected directory.
-		$file_path = get_attached_file( $attachment_id );
-		if ( $file_path ) {
-			$upload_dir    = wp_upload_dir();
-			$protected_dir = trailingslashit( $upload_dir['basedir'] ) . self::PROTECTED_DIR . '/';
-			if ( str_starts_with( $file_path, $protected_dir ) ) {
-				return true;
-			}
+		if ( self::file_in_protected_dir( $attachment_id ) ) {
+			return true;
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether the attachment's backing file lives inside the protected uploads
+	 * directory (oasso-protected/). Used both to decide an attachment is
+	 * directory-protected and to apply the protected-directory "Require SSO"
+	 * policy on the /oasso-file/{id} route (CWE-276).
+	 *
+	 * @since 2.1.5
+	 *
+	 * @param int $attachment_id The attachment post ID.
+	 * @return bool
+	 */
+	private static function file_in_protected_dir( int $attachment_id ): bool {
+		$file_path = get_attached_file( $attachment_id );
+		if ( ! $file_path ) {
+			return false;
+		}
+
+		$upload_dir    = wp_upload_dir();
+		$protected_dir = trailingslashit( $upload_dir['basedir'] ) . self::PROTECTED_DIR . '/';
+
+		return str_starts_with( $file_path, $protected_dir );
 	}
 
 	/**

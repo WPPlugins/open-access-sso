@@ -167,7 +167,7 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=woocommerce' );
 		<h3><?php esc_html_e( 'Attribute Mapping', 'open-access-sso' ); ?></h3>
 
 		<p class="description">
-			<?php esc_html_e( 'For each row, enter the SAML attribute name returned by your IdP and select the WooCommerce field it should map to.', 'open-access-sso' ); ?>
+			<?php esc_html_e( 'For each row, enter the SAML attribute name returned by your IdP and choose the billing field, shipping field, or both that it should populate. Rows with no field selected are ignored.', 'open-access-sso' ); ?>
 		</p>
 
 		<table class="widefat striped oasso-woo-map-table" id="oasso-woo-map-table">
@@ -355,7 +355,7 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=woocommerce' );
 		</table>
 
 		<p class="description">
-			<?php esc_html_e( 'If a SAML attribute is multi-valued, only the first value will be used. The SSO user is also automatically linked to any existing WooCommerce guest customer record with a matching email address.', 'open-access-sso' ); ?>
+			<?php esc_html_e( 'If a SAML attribute is multi-valued, only its first value is used. After login, the SSO user is also linked to any existing WooCommerce guest customer record with a matching email address; records already owned by another WordPress account are never re-linked.', 'open-access-sso' ); ?>
 		</p>
 	</div>
 

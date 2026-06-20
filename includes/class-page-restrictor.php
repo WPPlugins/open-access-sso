@@ -71,6 +71,24 @@ class Page_Restrictor implements Module_Interface {
 	const TERM_META_SSO_ONLY = '_oasso_restrict_sso_only';
 
 	/**
+	 * Per-request memo of restricted post IDs for the current viewer (search +
+	 * sitemap exclusion). Null until computed; reset per request (new instance).
+	 *
+	 * @since 2.1.5
+	 * @var int[]|null
+	 */
+	private ?array $restricted_ids_memo = null;
+
+	/**
+	 * The user ID the memo above was computed for, so a viewer change within the
+	 * (unlikely) same instance invalidates it.
+	 *
+	 * @since 2.1.5
+	 * @var int
+	 */
+	private int $restricted_ids_memo_uid = -1;
+
+	/**
 	 * Initialise the module by registering WordPress hooks.
 	 *
 	 * Hooks into template_redirect for front-end access checks,
@@ -104,6 +122,11 @@ class Page_Restrictor implements Module_Interface {
 		add_filter( 'the_content_feed', array( $this, 'filter_feed_content' ), 20 );
 		add_filter( 'the_excerpt_rss', array( $this, 'filter_feed_content' ), 20 );
 		add_filter( 'oembed_response_data', array( $this, 'filter_oembed_response' ), 10, 2 );
+
+		// The XML sitemap (wp-sitemap.xml) lists posts via its own query;
+		// exclude restricted posts so their existence/URLs are not enumerable
+		// by anonymous visitors (CWE-200).
+		add_filter( 'wp_sitemaps_posts_query_args', array( $this, 'filter_sitemap_query_args' ), 10, 2 );
 	}
 
 	/**
@@ -122,6 +145,23 @@ class Page_Restrictor implements Module_Interface {
 		foreach ( $post_types as $post_type ) {
 			add_filter( 'rest_prepare_' . $post_type, array( $this, 'filter_rest_response' ), 10, 3 );
 		}
+
+		// `attachment` IS a public post type (public=true, publicly_queryable=false),
+		// so the loop above already registers filter_rest_response on
+		// rest_prepare_attachment — but that only checks the attachment's OWN
+		// restriction meta and misses the common case where the restriction lives
+		// on the PARENT post. This parent-aware filter closes that gap so the REST
+		// media endpoint cannot leak a restricted attachment's metadata or real
+		// file URL (CWE-639). Both filters are idempotent and the stronger
+		// (parent-aware) one wins; do NOT remove this believing the loop never
+		// covers attachments — it does, but insufficiently.
+		add_filter( 'rest_prepare_attachment', array( $this, 'filter_rest_attachment_response' ), 10, 3 );
+
+		// REST search results are delivered through rest_prepare_search_result,
+		// not rest_prepare_{post_type}, so restricted posts would otherwise leak
+		// their title/permalink to anonymous callers (CWE-200). Exclude them at
+		// the query layer.
+		add_filter( 'rest_post_search_query', array( $this, 'filter_rest_search_query' ), 10, 2 );
 	}
 
 	/**
@@ -567,6 +607,166 @@ JS;
 			),
 			$status
 		);
+	}
+
+	/**
+	 * Gate the REST media (attachment) endpoint.
+	 *
+	 * An attachment can be restricted either directly (its own restriction
+	 * meta) or — far more commonly — by inheriting the restriction of its
+	 * parent post. The public-post-type loop in register_rest_filters() never
+	 * covers `attachment`, so without this the media endpoint leaks a
+	 * restricted attachment's metadata and real file URL to anonymous callers
+	 * (CWE-639). Denies if EITHER the attachment or its parent denies access
+	 * for the current viewer.
+	 *
+	 * @since 2.1.5
+	 *
+	 * @param \WP_REST_Response $response The prepared REST response.
+	 * @param \WP_Post          $post     The attachment being returned.
+	 * @return \WP_REST_Response
+	 */
+	public function filter_rest_attachment_response( $response, $post, $request = null ) {
+		if ( ! $post instanceof \WP_Post ) {
+			return $response;
+		}
+
+		$decision = $this->evaluate_post_access( (int) $post->ID );
+		if ( 'allow' === $decision && (int) $post->post_parent > 0 ) {
+			$decision = $this->evaluate_post_access( (int) $post->post_parent );
+		}
+
+		if ( 'allow' === $decision ) {
+			return $response;
+		}
+
+		$status = ( 'deny-login' === $decision ) ? 401 : 403;
+
+		return new \WP_REST_Response(
+			array(
+				'code'    => 'oasso_restricted',
+				'message' => __( 'You do not have permission to access this resource.', 'open-access-sso' ),
+				'data'    => array( 'status' => $status ),
+			),
+			$status
+		);
+	}
+
+	/**
+	 * Post IDs the current viewer may NOT see (post-meta-level restrictions).
+	 *
+	 * Used to exclude restricted posts from delivery paths that bypass the
+	 * per-post-type REST prepare filter — REST search and the XML sitemap
+	 * (CWE-200). Covers post-meta-level restrictions (the common case);
+	 * term-level restriction exclusion from these two surfaces is a documented
+	 * follow-on. Bounded to 500 candidates to keep the query inexpensive.
+	 *
+	 * @since 2.1.5
+	 *
+	 * @return int[] Post IDs to exclude for the current viewer.
+	 */
+	private function restricted_post_ids_for_viewer(): array {
+		$uid = (int) get_current_user_id();
+		if ( null !== $this->restricted_ids_memo && $this->restricted_ids_memo_uid === $uid ) {
+			return $this->restricted_ids_memo;
+		}
+
+		// All posts carrying post-meta restriction. NO posts_per_page cap: the
+		// set is bounded by the number of restricted posts (not all posts), and
+		// a cap would silently let restricted posts beyond it leak (review rss-2).
+		// Prime the meta + term caches so the per-candidate evaluate_post_access()
+		// lookups hit the object cache instead of firing uncached queries on this
+		// anonymous hot path (review rss-4).
+		$candidates = get_posts(
+			array(
+				'post_type'              => 'any',
+				'posts_per_page'         => -1,
+				'fields'                 => 'ids',
+				'post_status'            => 'publish',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Required to find posts carrying restriction meta; result is bounded by the number of restricted posts and memoized per request.
+				'meta_query'             => array(
+					'relation' => 'OR',
+					array(
+						'key'   => self::META_SSO_ONLY,
+						'value' => '1',
+					),
+					array(
+						'key'     => self::META_ROLES,
+						'compare' => 'EXISTS',
+					),
+				),
+			)
+		);
+
+		$blocked = array();
+		foreach ( (array) $candidates as $pid ) {
+			if ( 'allow' !== $this->evaluate_post_access( (int) $pid ) ) {
+				$blocked[] = (int) $pid;
+			}
+		}
+
+		// Memoize for the rest of this request (the viewer is constant; the
+		// sitemap provider re-invokes the filter once per post type).
+		$this->restricted_ids_memo     = $blocked;
+		$this->restricted_ids_memo_uid = $uid;
+
+		return $blocked;
+	}
+
+	/**
+	 * Exclude restricted posts from REST search results (CWE-200).
+	 *
+	 * @since 2.1.5
+	 *
+	 * @param array $query_args WP_Query args assembled by the search handler.
+	 * @param mixed $request    The REST request (unused).
+	 * @return array
+	 */
+	public function filter_rest_search_query( $query_args, $request = null ) {
+		$blocked = $this->restricted_post_ids_for_viewer();
+		if ( empty( $blocked ) ) {
+			return $query_args;
+		}
+
+		// WP_Query treats post__in and post__not_in as mutually exclusive
+		// (post__in wins). The search controller sets post__in from the public
+		// ?include[] param BEFORE this filter runs, so relying on post__not_in
+		// alone is bypassable — a restricted ID passed via include[] would still
+		// be returned (review rss-1). Subtract blocked IDs from post__in when
+		// present (forcing a no-match sentinel if it empties), AND add
+		// post__not_in for the normal (no-include) path.
+		if ( ! empty( $query_args['post__in'] ) ) {
+			$filtered               = array_values( array_diff( (array) $query_args['post__in'], $blocked ) );
+			$query_args['post__in'] = empty( $filtered ) ? array( 0 ) : $filtered;
+		}
+
+		$existing = isset( $query_args['post__not_in'] ) ? (array) $query_args['post__not_in'] : array();
+		// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Intentional access-control exclusion; the set is bounded by the number of restricted posts and memoized per request.
+		$query_args['post__not_in'] = array_values( array_unique( array_merge( $existing, $blocked ) ) );
+
+		return $query_args;
+	}
+
+	/**
+	 * Exclude restricted posts from the XML sitemap (CWE-200).
+	 *
+	 * @since 2.1.5
+	 *
+	 * @param array  $args      WP_Query args for the sitemap provider.
+	 * @param string $post_type The post type being listed (unused).
+	 * @return array
+	 */
+	public function filter_sitemap_query_args( $args, $post_type = '' ) {
+		$blocked = $this->restricted_post_ids_for_viewer();
+		if ( ! empty( $blocked ) ) {
+			$existing = isset( $args['post__not_in'] ) ? (array) $args['post__not_in'] : array();
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Intentional access-control exclusion (XML sitemap); bounded + memoized per request.
+			$args['post__not_in'] = array_values( array_unique( array_merge( $existing, $blocked ) ) );
+		}
+		return $args;
 	}
 
 	/**

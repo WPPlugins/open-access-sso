@@ -62,7 +62,7 @@ if ( class_exists( '\OpenAccessSSO\SAML_SP' ) ) {
 
 	<h2><?php esc_html_e( 'SP Metadata', 'open-access-sso' ); ?></h2>
 	<p class="description">
-		<?php esc_html_e( 'Provide these values to your Identity Provider when configuring the SAML trust relationship.', 'open-access-sso' ); ?>
+		<?php esc_html_e( 'These are this site\'s Service Provider details. Give them to your Identity Provider when configuring the SAML trust relationship. The ACS URL receives SAML responses, and the SLO URL handles Single Logout.', 'open-access-sso' ); ?>
 	</p>
 
 	<table class="form-table">
@@ -140,7 +140,7 @@ if ( class_exists( '\OpenAccessSSO\SAML_SP' ) ) {
 				<td>
 					<textarea id="sp_certificate" name="sp_certificate" rows="6" class="large-text code"><?php echo esc_textarea( oasso_get_setting( 'sp_certificate', '' ) ); ?></textarea>
 					<p class="description">
-						<?php esc_html_e( 'Paste your SP\'s X.509 certificate (PEM format). Used for request signing and included in SP metadata.', 'open-access-sso' ); ?>
+						<?php esc_html_e( 'Paste this site\'s X.509 certificate in PEM format. It is published in the SP metadata above and used to sign outgoing requests. Required only if you sign AuthnRequests or your IdP encrypts assertions.', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -151,7 +151,7 @@ if ( class_exists( '\OpenAccessSSO\SAML_SP' ) ) {
 				<td>
 					<textarea id="sp_private_key" name="sp_private_key" rows="6" class="large-text code"><?php echo esc_textarea( oasso_get_setting( 'sp_private_key', '' ) ); ?></textarea>
 					<p class="description">
-						<?php esc_html_e( 'Paste the private key matching your SP certificate. Used to sign AuthnRequests and decrypt encrypted assertions. Keep this secret.', 'open-access-sso' ); ?>
+						<?php esc_html_e( 'Paste the private key (PEM format) that matches the SP certificate above. It signs AuthnRequests and decrypts encrypted assertions. The key is encrypted at rest in the database; never share it with anyone, including your IdP.', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -162,7 +162,7 @@ if ( class_exists( '\OpenAccessSSO\SAML_SP' ) ) {
 				<td>
 					<textarea id="sp_encryption_certificate" name="sp_encryption_certificate" rows="6" class="large-text code"><?php echo esc_textarea( oasso_get_setting( 'sp_encryption_certificate', '' ) ); ?></textarea>
 					<p class="description">
-						<?php esc_html_e( 'Optional. Paste a separate X.509 certificate for assertion encryption. If left blank, the signing certificate above will be used for both signing and encryption.', 'open-access-sso' ); ?>
+						<?php esc_html_e( 'Optional. Paste a separate X.509 certificate (PEM format) dedicated to decrypting encrypted assertions. Leave blank to reuse the signing certificate above for both signing and encryption. Set this only if your IdP requires distinct signing and encryption certificates.', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -173,7 +173,7 @@ if ( class_exists( '\OpenAccessSSO\SAML_SP' ) ) {
 				<td>
 					<textarea id="sp_encryption_private_key" name="sp_encryption_private_key" rows="6" class="large-text code"><?php echo esc_textarea( oasso_get_setting( 'sp_encryption_private_key', '' ) ); ?></textarea>
 					<p class="description">
-						<?php esc_html_e( 'Optional. The private key matching the encryption certificate above. Required only if a separate encryption certificate is set.', 'open-access-sso' ); ?>
+						<?php esc_html_e( 'Optional. The private key (PEM format) matching the encryption certificate above. Required only when a separate encryption certificate is set. Like the signing key, it is encrypted at rest in the database.', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -185,7 +185,7 @@ if ( class_exists( '\OpenAccessSSO\SAML_SP' ) ) {
 						<?php esc_html_e( 'Sign outgoing SAML requests', 'open-access-sso' ); ?>
 					</label>
 					<p class="description">
-						<?php esc_html_e( 'When enabled, AuthnRequests and LogoutRequests will be signed with the SP private key.', 'open-access-sso' ); ?>
+						<?php esc_html_e( 'When enabled, outgoing AuthnRequests and LogoutRequests are signed with the SP private key. This requires the SP certificate and private key above to be set, and your IdP must be configured to expect signed requests.', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>

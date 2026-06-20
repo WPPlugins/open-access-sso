@@ -31,6 +31,10 @@ $auto_expand_slug = isset( $_GET['test_result'] ) ? sanitize_key( $_GET['test_re
 
 <div class="oasso-idp-list">
 
+	<p class="description">
+		<?php esc_html_e( 'Identity Providers your site accepts logins from. Add an IdP by importing its metadata (XML upload, URL fetch, or manual entry), then use Test Connection to verify the round trip before enabling it for real logins. Only enabled IdPs can be used to log in or appear in the login selector.', 'open-access-sso' ); ?>
+	</p>
+
 	<p>
 		<a href="<?php echo esc_url( $add_url ); ?>" class="button button-primary">
 			<?php esc_html_e( 'Add New IdP', 'open-access-sso' ); ?>
@@ -151,6 +155,9 @@ $auto_expand_slug = isset( $_GET['test_result'] ) ? sanitize_key( $_GET['test_re
 										</span>
 									<?php endif; ?>
 								</div>
+								<p class="description">
+									<?php esc_html_e( 'The identity and attributes this IdP returned on the last test login. Use these values to build your attribute and role-mapping rules. This is diagnostic only — no account was created or modified.', 'open-access-sso' ); ?>
+								</p>
 
 								<table class="widefat striped oasso-result-table">
 									<tbody>

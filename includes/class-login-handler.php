@@ -35,6 +35,17 @@ class Login_Handler implements Module_Interface {
 	private $idp_config;
 
 	/**
+	 * Specific reason the last create_user_from_saml() attempt failed, carried
+	 * to the caller so it can be written to the DEBUG log (a diagnostic detail,
+	 * not a security event — it must never go to the audit log). Empty when the
+	 * failure has no specific actionable reason.
+	 *
+	 * @since 2.1.5
+	 * @var string
+	 */
+	private string $create_error = '';
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0.0
@@ -346,8 +357,11 @@ class Login_Handler implements Module_Interface {
 		$relay_state   = isset( $_POST['RelayState'] ) ? sanitize_text_field( wp_unslash( $_POST['RelayState'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
-		// Determine which IdP this response belongs to.
-		$idp_slug = $this->determine_idp_from_relay_state( $relay_state );
+		// Determine which IdP this response belongs to. Resolve by the response's
+		// own Issuer when the RelayState carries no explicit idp param, so a
+		// non-first IdP's response is verified against the correct certificate
+		// (multi-IdP). Falls back to the first enabled IdP as a last resort.
+		$idp_slug = $this->determine_idp_for_response( $relay_state, $saml_response );
 
 		Debug_Logger::log( 'acs_received', 'ACS endpoint received SAML response', array( 'idp_slug' => $idp_slug ) );
 
@@ -649,12 +663,22 @@ class Login_Handler implements Module_Interface {
 		}
 
 		if ( ! $user instanceof \WP_User ) {
+			// Prefer the specific reason captured by create_user_from_saml (e.g.
+			// no mappable email → which attribute to map) so the DEBUG log is
+			// actionable; fall back to the generic message otherwise. This detail
+			// is for debugging only and is deliberately NOT written to the audit
+			// log, which is reserved for security events.
+			$reason = '' !== $this->create_error
+				? $this->create_error
+				: __( 'Failed to create or retrieve user account.', 'open-access-sso' );
+
 			Debug_Logger::log(
 				'login_denied',
-				'Failed to create or retrieve user account',
+				$reason,
 				array(
-					'idp_slug' => $idp_slug,
-					'name_id'  => $name_id,
+					'idp_slug'       => $idp_slug,
+					'name_id'        => $name_id,
+					'attribute_keys' => array_keys( $attributes ),
 				)
 			);
 			wp_safe_redirect(
@@ -1560,16 +1584,27 @@ class Login_Handler implements Module_Interface {
 	 * @return \WP_User|null The newly created user, or null on failure.
 	 */
 	private function create_user_from_saml( string $name_id, array $attributes, string $idp_slug = '' ): ?\WP_User {
+		$this->create_error = '';
+
 		// Run the attribute mapper once for both email and username resolution.
 		$mapper = new Attribute_Mapper();
 		$mapped = $mapper->map( $attributes, $idp_slug );
 
-		// Resolve email: prefer mapped user_email, fall back to hardcoded key search.
+		// Resolve the email ONLY from the configured attribute mapping (the
+		// default SAML email-claim mapping is part of that). The plugin must not
+		// guess the email from the NameID or from loose attribute keys — what an
+		// SSO user's email is, is the administrator's mapping decision to make,
+		// not ours (operator decision 2026-06-20).
 		$email = ! empty( $mapped['user_email'] ) && is_email( $mapped['user_email'] )
 			? sanitize_email( $mapped['user_email'] )
-			: $this->extract_email( $name_id, $attributes );
+			: '';
 
 		if ( empty( $email ) || ! is_email( $email ) ) {
+			// Record the specific, actionable reason for the caller to write to
+			// the DEBUG log. This is a diagnostic detail (the IdP's email
+			// attribute is not mapped to user_email), NOT a security event, so it
+			// must never go to the audit log.
+			$this->create_error = $this->describe_missing_email_failure( $attributes );
 			return null;
 		}
 
@@ -1644,6 +1679,26 @@ class Login_Handler implements Module_Interface {
 	}
 
 	/**
+	 * Build an actionable message for the "no email in assertion" provisioning
+	 * failure, naming the attributes the IdP actually sent so an operator can
+	 * spot an unmapped email attribute and fix the IdP's Attribute Mapping.
+	 *
+	 * @since 2.1.5
+	 *
+	 * @param array $attributes The SAML attributes received from the IdP.
+	 * @return string
+	 */
+	private function describe_missing_email_failure( array $attributes ): string {
+		$keys = array_keys( $attributes );
+
+		return sprintf(
+			/* translators: %s: comma-separated list of SAML attribute names received from the IdP */
+			__( 'SSO user creation failed: no email address was found in the SAML assertion. Configure this Identity Provider\'s Attribute Mapping so an email attribute maps to user_email. Attributes received: %s', 'open-access-sso' ),
+			empty( $keys ) ? __( '(none)', 'open-access-sso' ) : implode( ', ', $keys )
+		);
+	}
+
+	/**
 	 * Extract an email address from SAML NameID and attributes.
 	 *
 	 * Checks whether the NameID is a valid email; if not, looks for
@@ -1696,16 +1751,30 @@ class Login_Handler implements Module_Interface {
 	}
 
 	/**
-	 * Determine the IdP slug from the relay state or fall back to the first enabled IdP.
+	 * Determine which configured IdP an ACS response belongs to.
 	 *
-	 * @since 1.0.0
+	 * Resolution order: (1) an explicit `idp` query param preserved in the
+	 * RelayState; (2) the response's own Issuer matched to a configured IdP's
+	 * entity ID; (3) the first enabled IdP as a last resort.
 	 *
-	 * @param string $relay_state The relay state value from the SAML response.
+	 * Step 2 is essential for multi-IdP installs: the plugin's SP-initiated
+	 * RelayState carries only the post-login return URL (no IdP hint), so
+	 * relying on the first-enabled fallback alone would verify EVERY response
+	 * against the first IdP's certificate — any non-first IdP's response would
+	 * then fail "SAML signature verification failed". The response-level Issuer
+	 * is present even when the assertion is encrypted, so it is a reliable
+	 * selector. The resolved IdP is still independently validated downstream
+	 * (the assertion's own Issuer must match this IdP, per validate_issuer()).
 	 *
-	 * @return string The IdP slug.
+	 * @since 2.1.5
+	 *
+	 * @param string $relay_state The RelayState value returned with the response.
+	 * @param string $saml_b64    The base64-encoded SAML response (POST binding).
+	 *
+	 * @return string The IdP slug, or '' if none can be determined.
 	 */
-	private function determine_idp_from_relay_state( string $relay_state ): string {
-		// Check if relay state contains an idp parameter.
+	private function determine_idp_for_response( string $relay_state, string $saml_b64 ): string {
+		// 1. An explicit ?idp= preserved in the RelayState query wins.
 		if ( ! empty( $relay_state ) ) {
 			$parsed = wp_parse_url( $relay_state );
 			if ( ! empty( $parsed['query'] ) ) {
@@ -1716,7 +1785,13 @@ class Login_Handler implements Module_Interface {
 			}
 		}
 
-		// Fall back to the first enabled IdP.
+		// 2. Match the response's own Issuer to a configured IdP.
+		$by_issuer = $this->determine_idp_from_issuer( $saml_b64, 'post' );
+		if ( '' !== $by_issuer ) {
+			return $by_issuer;
+		}
+
+		// 3. Last resort: the first enabled IdP (single-IdP installs / unknown issuer).
 		$enabled = $this->idp_config->get_enabled();
 		if ( ! empty( $enabled ) ) {
 			return array_key_first( $enabled );

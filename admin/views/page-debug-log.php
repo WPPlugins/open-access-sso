@@ -31,9 +31,13 @@ $log_entries = array_reverse( $log_entries );
 
 	<h2><?php esc_html_e( 'Debug Log', 'open-access-sso' ); ?></h2>
 
+	<p class="description">
+		<?php esc_html_e( 'A short, rolling record of SAML events for troubleshooting failed logins and configuration issues. The log is kept in the database, not in wp-content/debug.log. Times are shown in UTC.', 'open-access-sso' ); ?>
+	</p>
+
 	<?php if ( ! $debug_enabled ) : ?>
 		<div class="notice notice-warning">
-			<p><?php esc_html_e( 'Debug logging is disabled. Enable it in Dashboard settings.', 'open-access-sso' ); ?></p>
+			<p><?php esc_html_e( 'Debug logging is turned off, so no new events are being recorded. Enable "Debug Mode" in the plugin settings to start capturing events. Any entries below are from a previous session.', 'open-access-sso' ); ?></p>
 		</div>
 	<?php endif; ?>
 

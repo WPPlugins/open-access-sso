@@ -909,6 +909,14 @@ class Admin implements Module_Interface {
 				$wp_field = 'meta:' . sanitize_key( wp_unslash( $rule_data['meta_key'] ) );
 			}
 
+			// Refuse to persist a mapping onto a WordPress privilege/session
+			// meta key (wp_capabilities, wp_user_level, session_tokens, …); a
+			// compromised IdP could otherwise overwrite roles/sessions on login
+			// (defense-in-depth; the write site enforces the same denylist).
+			if ( 0 === strpos( $wp_field, 'meta:' ) && oasso_is_protected_meta_key( substr( $wp_field, 5 ) ) ) {
+				continue;
+			}
+
 			$rules[] = array(
 				'saml_attr' => $saml_attr,
 				'wp_field'  => $wp_field,
@@ -1602,6 +1610,7 @@ class Admin implements Module_Interface {
 			'require_assertion_expiry',
 			'allow_sha1_fallback',
 			'allow_legacy_decryption_algorithms',
+			'media_protected_dir_require_sso',
 		);
 
 		foreach ( $bool_keys as $key ) {
@@ -2009,6 +2018,7 @@ class Admin implements Module_Interface {
 			: array();
 
 		oasso_update_setting( 'media_protected_dir_roles', $roles );
+		oasso_update_setting( 'media_protected_dir_require_sso', ! empty( $_POST['media_protected_dir_require_sso'] ) );
 
 		Media_Restriction::create_protected_directory();
 

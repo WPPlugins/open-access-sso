@@ -2253,6 +2253,63 @@ class SAML_SP {
 	}
 
 	/**
+	 * Upper bound for a derived replay-store TTL (7 days). Caps a far-future or
+	 * malformed assertion NotOnOrAfter so it can never overflow Replay_Store's
+	 * INT UNSIGNED expires_at column; far longer than any legitimate assertion
+	 * window, so it never shortens protection for real assertions (CWE-294).
+	 *
+	 * @since 2.1.5
+	 */
+	private const REPLAY_TTL_MAX = 604800;
+
+	/**
+	 * Derive the replay-store TTL for a consumed Assertion ID from the
+	 * assertion's own expiry, so the dedupe row always outlives the assertion's
+	 * validity window (CWE-294). Uses the latest of the Conditions and bearer
+	 * SubjectConfirmationData NotOnOrAfter boundaries plus the clock-skew
+	 * tolerance, and never returns less than the historical floor — protection
+	 * is only ever extended, never shortened.
+	 *
+	 * @since 2.1.5
+	 *
+	 * @param \DOMXPath   $xpath      XPath bound to the response document (saml ns registered).
+	 * @param \DOMElement $assertion  The Assertion element.
+	 * @param int         $clock_skew Configured clock-skew tolerance in seconds.
+	 * @param int         $now        Current Unix time (injected for testability).
+	 *
+	 * @return int TTL in seconds.
+	 */
+	private function derive_replay_ttl( \DOMXPath $xpath, \DOMElement $assertion, int $clock_skew, int $now ): int {
+		$floor  = max( $clock_skew * 3, 600 );
+		$expiry = 0;
+
+		$queries = array(
+			'./saml:Conditions/@NotOnOrAfter',
+			'./saml:Subject/saml:SubjectConfirmation/saml:SubjectConfirmationData/@NotOnOrAfter',
+		);
+
+		foreach ( $queries as $query ) {
+			$nodes = $xpath->query( $query, $assertion );
+			if ( $nodes && $nodes->length > 0 ) {
+				try {
+					$expiry = max( $expiry, $this->parse_saml_timestamp( $nodes->item( 0 )->nodeValue ) );
+				} catch ( \RuntimeException $e ) {
+					// Unparseable timestamp — ignore; the floor still applies.
+					continue;
+				}
+			}
+		}
+
+		if ( $expiry > $now ) {
+			// Cap the upper bound so an absurd/malformed far-future NotOnOrAfter
+			// cannot overflow the replay store's INT UNSIGNED expires_at column.
+			return min( max( $floor, ( $expiry - $now ) + $clock_skew ), self::REPLAY_TTL_MAX );
+		}
+
+		return $floor;
+	}
+
+	/**
 	 * Validate the InResponseTo attribute for replay protection.
 	 *
 	 * Checks that the response's InResponseTo value matches a stored
@@ -2277,11 +2334,16 @@ class SAML_SP {
 		$assertions = $xpath->query( '//saml:Assertion' );
 
 		if ( $assertions->length > 0 ) {
-			$assertion_id = $assertions->item( 0 )->getAttribute( 'ID' );
+			$assertion_node = $assertions->item( 0 );
+			$assertion_id   = $assertion_node->getAttribute( 'ID' );
 
 			if ( ! empty( $assertion_id ) ) {
 				$clock_skew = $this->get_clock_skew();
-				$ttl        = max( $clock_skew * 3, 600 );
+				// Keep the dedupe row alive at least until the assertion's own
+				// validity window closes (CWE-294); a fixed TTL shorter than
+				// NotOnOrAfter would let a captured response be replayed once
+				// the row is cleaned up.
+				$ttl = $this->derive_replay_ttl( $xpath, $assertion_node, $clock_skew, time() );
 
 				if ( ! Replay_Store::consume( 'assertion:' . $assertion_id, $ttl ) ) {
 					throw new \RuntimeException(

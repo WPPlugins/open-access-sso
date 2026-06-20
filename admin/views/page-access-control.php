@@ -40,7 +40,7 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 	<h2><?php esc_html_e( 'Content Access Control', 'open-access-sso' ); ?></h2>
 
 	<p class="description">
-		<?php esc_html_e( 'Configure what happens when a visitor tries to access a restricted page or post. Per-page restrictions are set via the "Open Access SSO — Restrict" meta box in the post/page editor.', 'open-access-sso' ); ?>
+		<?php esc_html_e( 'These settings control what happens when a visitor is blocked from a restricted page or post. Choose which pages are restricted using the "Open Access SSO — Restrict" meta box in the post/page editor; this screen only sets the site-wide blocked-access behaviour. Enforcement requires the Access Control module to be enabled on the Dashboard.', 'open-access-sso' ); ?>
 	</p>
 
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
@@ -114,7 +114,7 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 						placeholder="https://example.com/access-denied"
 					/>
 					<p class="description">
-						<?php esc_html_e( 'Visitors who lack the required role will be redirected to this URL.', 'open-access-sso' ); ?>
+						<?php esc_html_e( 'Logged-in users who lack the required role are sent to this URL (for example, an "access denied" page). Used only when the action above is set to "Redirect to a custom URL".', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -134,7 +134,7 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 						placeholder="<?php esc_attr_e( 'You do not have permission to access this content.', 'open-access-sso' ); ?>"
 					><?php echo esc_textarea( $restrict_message ); ?></textarea>
 					<p class="description">
-						<?php esc_html_e( 'This message is shown to visitors who lack the required role. Basic HTML is supported (links, bold, italic, paragraphs).', 'open-access-sso' ); ?>
+						<?php esc_html_e( 'Shown in place of the restricted content to logged-in users who lack the required role. The same HTML you can use in a post is allowed (links, bold, italic, paragraphs, and so on). Leave blank to use the default message.', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -144,7 +144,7 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 		<h2 style="margin-top: 30px;"><?php esc_html_e( 'Email Domain Restriction', 'open-access-sso' ); ?></h2>
 
 		<p class="description">
-			<?php esc_html_e( 'Restrict SSO login based on the user\'s email domain. This check is applied during SSO login before the user is granted access.', 'open-access-sso' ); ?>
+			<?php esc_html_e( 'Allow or deny SSO login based on the domain of the email address received from the IdP. The check runs during login, before the WordPress account is created or updated, so users whose email domain is not permitted are turned away.', 'open-access-sso' ); ?>
 		</p>
 
 		<table class="form-table" role="presentation">
@@ -207,7 +207,7 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 						placeholder="company.com, partner.org"
 					><?php echo esc_textarea( $allowed_domains ); ?></textarea>
 					<p class="description">
-						<?php esc_html_e( 'Comma-separated list of email domains (e.g., "company.com, partner.org").', 'open-access-sso' ); ?>
+						<?php esc_html_e( 'Comma-separated list of email domains, without the "@" (for example: company.com, partner.org). In allow mode only these domains may sign in; in deny mode these domains are blocked.', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -279,7 +279,7 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 	<h2><?php esc_html_e( 'Media / File Restriction', 'open-access-sso' ); ?></h2>
 
 	<p class="description">
-		<?php esc_html_e( 'Configure which roles may access files placed in the protected uploads directory. Leave all roles unchecked to allow any logged-in user to access protected files.', 'open-access-sso' ); ?>
+		<?php esc_html_e( 'Files placed in the protected uploads directory are served through an authenticated proxy instead of being downloadable by direct URL. Use the roles below to decide who may retrieve them.', 'open-access-sso' ); ?>
 	</p>
 
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
@@ -311,6 +311,25 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 					<?php endforeach; ?>
 					<p class="description">
 						<?php esc_html_e( 'Only users with one of the selected roles may access files from the protected directory. Leave all unchecked to allow any logged-in user.', 'open-access-sso' ); ?>
+					</p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Require SSO', 'open-access-sso' ); ?></th>
+				<td>
+					<?php $require_sso = (bool) oasso_get_setting( 'media_protected_dir_require_sso', false ); ?>
+					<label>
+						<input
+							type="checkbox"
+							name="media_protected_dir_require_sso"
+							value="1"
+							<?php checked( $require_sso, true ); ?>
+						/>
+						<?php esc_html_e( 'Require SSO authentication to access protected files', 'open-access-sso' ); ?>
+					</label>
+					<p class="description">
+						<?php esc_html_e( 'When enabled, only users who logged in through the SAML identity provider may download protected files. Other logged-in WordPress users are denied. Off by default.', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>

@@ -1,42 +1,85 @@
 === Open Access SSO ===
 Contributors: idgold
 Donate link: https://ko-fi.com/idgold
-Tags: sso, saml, single-sign-on, access-control, authentication
+Tags: sso, saml, single-sign-on, login, authentication
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 2.1.4
+Stable tag: 2.1.5
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Open-source SAML 2.0 SSO and access control. Map identity-provider attributes to WordPress roles. Multi-IdP, GPL-licensed.
+Free, privacy-first SAML 2.0 single sign-on for WordPress. Role mapping, access control, multi-IdP. No premium tier, no tracking.
 
 == Description ==
 
-Open Access SSO is a SAML 2.0 Service Provider for WordPress. It lets users sign in to your site through any standard SAML identity provider (Microsoft Entra ID, Okta, OneLogin, Keycloak, ADFS, Shibboleth, NetIQ Access Manager, etc.) instead of (or alongside) the built-in WordPress login form.
+**Let your team sign in to WordPress with the company login they already use — one click, no extra password to manage, reset, or chase down.**
 
-Built from scratch as a clean-room implementation. Fully open-source under GPLv2+. No paid tier, no telemetry. Its only third-party libraries are xmlseclibs (MIT) for XML signature handling and phpseclib (MIT) for RSA-OAEP key unwrapping — both bundled, and neither makes any network call.
+Open Access SSO connects your WordPress site to the identity provider your organisation already runs, so people log in through your trusted corporate sign-in instead of juggling yet another WordPress password. It works with any standard SAML 2.0 identity provider — including Microsoft Entra ID (Azure AD), Okta, OneLogin, Keycloak, ADFS, Shibboleth, and NetIQ Access Manager (now OpenText) — and it's completely free and open-source, with no premium tier, no license key, and no upsell.
 
-= What it does =
+Everything below is included. Nothing is locked, metered, or "Pro."
 
-* **SAML 2.0 SP** with HTTP-Redirect and HTTP-POST bindings, signed AuthnRequests, signed/encrypted assertion handling, SP-initiated and IdP-initiated Single Logout.
-* **Multi-IdP** — configure multiple identity providers, let users choose via a button or URL parameter (`?idp=slug`).
-* **Attribute mapping** — map SAML attributes to WordPress user fields (first name, last name, email, display name, plus arbitrary user_meta).
-* **Role mapping** — assign WordPress roles based on SAML attribute values, with exact / contains / regex match types, per-IdP rule sets, deny-unmapped option, default-role fallback.
-* **Page access control** — restrict pages, posts, and custom post types to specific roles or to "logged in via SSO" users; per-page meta box; `[oasso_restrict]` shortcode.
-* **WooCommerce integration** (optional) — map SAML attributes to WooCommerce customer fields; auto-link SSO users to existing customers.
-* **Audit log** with configurable retention.
-* **Force-SSO mode** with emergency bypass via `OASSO_BYPASS` constant in `wp-config.php`.
+= Why site admins choose it =
 
-= Privacy =
+* **Free, forever.** Every feature ships in the GPLv2-or-later codebase — full role mapping, multi-IdP, access control, and more, at no cost. No paid plan, no per-site license, no feature gates.
+* **Privacy-first by design.** No telemetry, no analytics, no "phone home," and no external CDN. Your configuration never leaves your site.
+* **Works with the identity provider you already have.** Point-and-click setup for any standards-compliant SAML 2.0 IdP — no developer required for normal use.
+* **Emergency admin access.** A built-in bypass lets an admin get back in even if SSO is misconfigured — through a constant in `wp-config.php` or a pre-set bypass key.
+* **Open and original.** A clean-room, from-scratch implementation you can read and audit.
 
-This plugin's only outbound HTTP requests go to the IdP metadata URL you enter: once when an administrator clicks "Fetch IdP Metadata from URL", and — only if you turn on the optional certificate-rotation check for an IdP — on a recurring WP-Cron schedule that re-fetches that same URL. Certificate-rotation checks are disabled by default. No telemetry, no analytics, no calls to any third-party service. All configuration is stored in `wp_options` on your own site.
+= Connect it to your identity provider =
+
+* **One-click sign-in via SSO** — let users log in through your IdP instead of, or alongside, the WordPress login form, with optional single logout that signs them out of both at once.
+* **Multi-IdP support** — connect several identity providers and let users pick with a login button or a simple `?idp=slug` link.
+* **Encrypted logins handled out of the box** — including the encryption that modern providers (such as NetIQ Access Manager) turn on by default and that stock PHP can't unwrap on its own, so encrypted sign-in just works.
+* **Attribute mapping** — map fields from your IdP (name, email, display name, and custom user data) straight onto WordPress profiles.
+
+= Control who gets in, and what they see =
+
+* **Powerful role mapping** — automatically assign WordPress roles based on a user's groups or attributes, with exact, contains, or regex matching, per-IdP rules, a default-role fallback, and an option to deny anyone who doesn't match. A built-in safeguard means SSO won't hand out admin-level roles unless you explicitly allow it.
+* **Account linking** — connect a first SSO login to an existing WordPress account by email (administrators are never auto-linked, for safety).
+* **Page and content access control** — restrict pages, posts, and custom post types to chosen roles or to "logged in via SSO" users, with a per-page editor control, the handy `[oasso_restrict]` shortcode, and category/tag-level rules. The same protection also covers the REST API, feeds, and oEmbed, so restricted content doesn't leak through a side door.
+* **Protected files and blocks** — keep uploaded files behind a role check, and show or hide individual Gutenberg blocks by login status or role.
+* **Email-domain and redirect rules** — limit SSO sign-in to approved email domains and send users to the right place after login, per IdP.
+* **WooCommerce integration** (optional) — map attributes to billing and shipping details and auto-link customers by email; loads only when WooCommerce is active.
+
+= Stay in control after go-live =
+
+* **Certificate monitoring** — track your IdP's signing-certificate expiry, get warned before it changes, detect rotation on a daily or weekly check, and optionally pin a certificate for change control, with manual, auto-trust, grace-period, or require-approval handling.
+* **Searchable audit log** — a database-backed, filterable record of who signed in and when, with CSV export and a retention period you set.
+* **Force-SSO with a safety net** — require SSO across the site while keeping an emergency way back in (a constant in `wp-config.php` or a pre-set bypass key), so a misconfiguration doesn't leave you stranded.
+* **Import / export** — back up or move your entire configuration as a single JSON file.
+
+= Easy setup, no coding =
+
+Add your identity provider three ways — upload its metadata XML, paste a metadata URL, or type the details in by hand — then register your site with the IdP using the SP metadata it generates for you. It's all in the WordPress admin. (Developers also get a documented, stable hook API when they want it.)
+
+= Privacy you can verify =
+
+The plugin keeps to itself. The only time it reaches out to the network is when **you** ask it to fetch your IdP's metadata from a URL, plus an optional, off-by-default certificate-rotation check that re-fetches that same address you entered. It never contacts the author or any third party, and every setting stays in your own site's database. The two bundled libraries it relies on (both MIT-licensed) make no network calls at all.
+
+= Security without the homework =
+
+Incoming logins are fully validated before anyone is signed in — the plugin checks the digital signature, the sender, the intended audience, expiry, and replay protection, and accepts only strong, modern cryptography by default. Your SP private keys are encrypted at rest, and the public endpoints are guarded against common abuse. Sensible, secure defaults are on out of the box; the deeper knobs are documented for the rare cases you need them.
+
+= Free and open-source =
+
+Open Access SSO is licensed GPLv2 or later, with the full source available on Codeberg. There is no premium edition and nothing to buy — what you install is the complete plugin. Its only third-party libraries (xmlseclibs and phpseclib, both MIT-licensed) are bundled and make no network calls.
 
 = Requirements =
 
-* WordPress 6.0+
-* PHP 8.1+
-* A SAML 2.0 identity provider you control or have access to.
+* WordPress 6.0 or newer
+* PHP 8.1 or newer
+* A SAML 2.0 identity provider you control or have access to
+
+== Documentation ==
+
+Full guides, setup walkthroughs, and hardening advice live on Codeberg:
+
+* **Full README / technical reference** — https://codeberg.org/idgold/open-access-sso
+* **Identity-provider setup guide** (Entra ID, Okta, NetIQ Access Manager, and more) — https://codeberg.org/idgold/open-access-sso/src/branch/main/docs/identity-provider-setup.md
+* **Security & hardening guide** — https://codeberg.org/idgold/open-access-sso/src/branch/main/docs/security-and-hardening.md
+* **Troubleshooting guide** — https://codeberg.org/idgold/open-access-sso/src/branch/main/docs/troubleshooting.md
 
 == External Services ==
 
@@ -65,25 +108,67 @@ Because the IdP is a service you select and operate (or that your organisation o
 
 == Frequently Asked Questions ==
 
-= Does this plugin require a paid license? =
+= Is it really free? =
 
-No. There is no paid tier. All features are in the GPLv2+ codebase.
+Yes — completely. There is no premium tier, no license key, and nothing to unlock. Every feature you read about ships in the GPLv2-or-later codebase: role mapping, multi-IdP, access control, the audit log, WooCommerce integration, all of it. The full source is on Codeberg, so you can see exactly what you're installing.
 
-= Does it track my users or call home? =
+= Will it work with my identity provider? =
 
-No. The plugin makes no outbound network requests except to the IdP metadata URL you configure: when an administrator initiates a metadata fetch, and — only if you enable the optional, per-IdP certificate-rotation check (off by default) — on a recurring WP-Cron schedule to that same URL. It never contacts the plugin author or any third party.
+Almost certainly. Open Access SSO speaks standard SAML 2.0, so it works with any standards-compliant identity provider — Microsoft Entra ID (Azure AD), Okta, OneLogin, Keycloak, ADFS, Shibboleth, and NetIQ Access Manager (now OpenText), among others. There's no built-in or default IdP; you bring your own, and you point the plugin at it. The identity-provider setup guide (see Documentation) walks through the common providers step by step.
 
-= How do I enable emergency admin access if SSO breaks? =
+= Do I need to be a developer to set it up? =
 
-Add `define( 'OASSO_BYPASS', 'a-strong-random-secret' );` to `wp-config.php`, then visit `/wp-admin/?oasso_bypass_key=a-strong-random-secret`. The bypass key must be at least 24 characters; per-IP rate limiting prevents brute force.
+No. Setup is point-and-click in the WordPress admin. You add your identity provider one of three easy ways — upload its metadata XML file, paste a metadata URL, or type the details in by hand — then copy the SP metadata the plugin generates and register your site with your IdP. No code required for normal use. (If you *are* a developer, there's a documented, stable hook API waiting for you.)
 
-= Can I use multiple identity providers? =
+= Is my users' data safe, and does it track anyone? =
 
-Yes. Configure each IdP under Tools → Open Access SSO → Identity Providers. Users pick via a button on the login page or via a `?idp=slug` URL parameter.
+Yes, and no tracking whatsoever. The plugin has no telemetry, no analytics, no "phone home," and no external CDN. The only time it ever reaches out to the network is when you ask it to fetch your IdP's metadata from a URL — plus an optional, off-by-default certificate-rotation check that re-fetches that same address you entered. It never contacts the plugin author or any third party, and every setting stays in your own site's database. Sign-ins are validated end to end before anyone is let in, and your SP private keys are encrypted at rest. For the full details, see the security & hardening guide in Documentation.
 
-= Is this related to the OpenSSO product from Sun / Oracle? =
+= What if SSO locks me out? =
 
-No. Open Access SSO is an independent open-source project, not affiliated with Sun Microsystems' or Oracle's discontinued OpenSSO product.
+You have a built-in emergency way back in. You can either add `define( 'OASSO_BYPASS', true );` to `wp-config.php` to switch off forced SSO entirely, or set a Bypass Secret Key on the dashboard ahead of time and visit `/wp-admin/?oasso_bypass_key=YOUR_KEY` to get back in without touching any files. The key route is rate-limited per IP address to frustrate brute-force guessing. The troubleshooting guide (see Documentation) covers recovery in detail.
+
+= Can I use more than one identity provider? =
+
+Yes. Configure as many IdPs as you need under Tools → Open Access SSO → Identity Providers. Your users pick the right one with a button on the login page or via a simple `?idp=slug` link.
+
+= Can I assign WordPress roles automatically from my IdP? =
+
+Yes — that's one of the headline features. Map WordPress roles from the groups or attributes your IdP sends, using exact, contains, or regex matching, with per-IdP rule sets, a default-role fallback, and an option to deny anyone who doesn't match a rule. For safety, SSO won't grant admin-level roles unless you explicitly turn that on, and existing administrator accounts are never auto-linked to an SSO login.
+
+= Does it support encrypted logins? =
+
+Yes, out of the box — including the modern encryption that some providers (such as NetIQ Access Manager) turn on by default and that stock PHP can't unwrap on its own. The plugin bundles a small MIT-licensed library to handle exactly that, so encrypted sign-in just works where a plain PHP setup would fall short. Encrypted user identifiers are supported too.
+
+= Does it work with NetIQ Access Manager? =
+
+Yes. NetIQ Access Manager (now part of OpenText) is a standard SAML 2.0 identity provider and is fully supported, including its default encrypted assertions. One clarification: NetIQ *Identity Manager* (sometimes called "IDM") is a separate user-provisioning product, not a SAML IdP — it's Access Manager that acts as the identity provider here.
+
+= Can I keep an eye on certificates and sign-in activity? =
+
+Yes. The plugin tracks each IdP's signing-certificate expiry and can warn you before it changes, detecting rotation on a daily or weekly check with your choice of manual, auto-trust, grace-period, or require-approval handling — and you can pin a specific certificate if you want strict change control. A searchable, database-backed audit log records who signed in and when, with CSV export and a retention period you set.
+
+= Is this related to the old "OpenSSO" product from Sun or Oracle? =
+
+No. Open Access SSO is an independent open-source project. It is not affiliated with, and is not a continuation of, Sun Microsystems' or Oracle's discontinued "OpenSSO" product — the similar name is coincidental.
+
+== Roadmap ==
+
+Open Access SSO is actively developed. Here's what's planned next.
+
+= Coming next: OpenID Connect (OIDC) =
+
+Single sign-on with OpenID Connect identity providers, alongside the existing SAML 2.0 support — connect to OIDC-based providers using the same role mapping, attribute mapping, and access-control features you already use for SAML.
+
+= Under consideration =
+
+* Automated user provisioning and deprovisioning (SCIM)
+* Scheduled group-to-role synchronisation
+* A branded identity-provider chooser for sites with multiple providers
+* Multi-factor authentication step-up hints
+* Deeper WooCommerce customer field mapping
+
+Have a feature request? Open an issue on the project repository.
 
 == Screenshots ==
 
@@ -94,8 +179,18 @@ No. Open Access SSO is an independent open-source project, not affiliated with S
 
 == Changelog ==
 
+= 2.1.5 =
+* Security (access control): restricted media and posts no longer leak through secondary read paths. The REST media endpoint now hides a restricted attachment's metadata and real file URL, including when the restriction is inherited from the attachment's parent post (CWE-639); and restricted posts are excluded from REST search results and the XML sitemap (`wp-sitemap.xml`) for visitors who are not allowed to see them (CWE-200).
+* Security (media): new optional "Require SSO for the protected directory" setting under Access Control (off by default). When enabled, files in the protected uploads directory may be downloaded only by users who signed in through SSO — enforced on both the `oasso-protected/` and `oasso-file/` delivery routes (CWE-276).
+* Security (SAML replay): the replay-protection record for a consumed assertion now lives at least as long as the assertion's own validity window, closing a small window in which a captured response could otherwise be replayed after the record expired (CWE-294). The record lifetime is capped to a safe maximum.
+* Hardening: SSO attribute mapping can no longer write to WordPress privilege or session storage keys (`wp_capabilities`, `wp_user_level`, `session_tokens`, and their multisite variants), even if such a mapping is configured — refused at both the settings save and the login write.
+* Fix (multi-IdP): when more than one Identity Provider is configured, an SSO response is now matched to the correct IdP by its Issuer before signature verification, instead of assuming the first enabled IdP. This restores sign-in for a non-first IdP whose response would otherwise be verified against the wrong certificate.
+* Change: SSO now auto-creates a WordPress account only when an email address can be resolved from the Identity Provider's attribute mapping. It no longer guesses the email from the NameID or from loose attribute keys, because what a new account's email should be is the administrator's mapping decision. The default SAML email-claim mapping still applies, so conventional IdPs are unaffected; if accounts stop being created after upgrading, map an email attribute to the email field in that IdP's Attribute Mapping.
+* Fix (diagnostics): when a user cannot be created because no email address could be resolved from the assertion (for example, the IdP's email attribute is not mapped to a WordPress field), the debug log now records an actionable reason that names the attributes the IdP sent and points to the Attribute Mapping, instead of a generic "could not create user" message.
+* The new access-control setting is off by default; the bundle also refreshes the plugin documentation and listing.
+
 = 2.1.4 =
-* New: support for IdPs that encrypt the assertion session key with RSA-OAEP using a SHA-256 (or SHA-384/512) digest, via the bundled phpseclib library. PHP's OpenSSL only unwraps RSA-OAEP with SHA-1; the plugin now honours the exact OAEP digest declared in the encrypted assertion, so encrypted-assertion SSO works with NetIQ Identity Manager and other IdPs that default to OAEP-SHA-256. AES-CBC/GCM data decryption is unchanged.
+* New: support for IdPs that encrypt the assertion session key with RSA-OAEP using a SHA-256 (or SHA-384/512) digest, via the bundled phpseclib library. PHP's OpenSSL only unwraps RSA-OAEP with SHA-1; the plugin now honours the exact OAEP digest declared in the encrypted assertion, so encrypted-assertion SSO works with NetIQ Access Manager and other IdPs that default to OAEP-SHA-256. AES-CBC/GCM data decryption is unchanged.
 * Security (DoS): all SAML XML parsers now reject documents carrying a DOCTYPE / inline DTD, closing an unauthenticated XML internal-entity-expansion denial-of-service reachable at the ACS/SLO endpoints before signature verification (CWE-776). Inbound SAML messages are size-capped before decoding and DEFLATE-compressed redirect-binding messages are inflated with a bounded buffer, closing a decompression-bomb DoS (CWE-409). The cap is filterable via `oasso_max_saml_message_bytes`.
 * Security (encryption): encrypted-assertion and EncryptedID decryption now checks the key-transport and data-encryption algorithms against an allowlist before any decryption runs — RSA-OAEP for key transport (RSA-1.5 refused) and AES-CBC/GCM for data (TripleDES refused), mirroring the signature-algorithm allowlist (CWE-780/327). Legacy RSA-1.5 / TripleDES can be re-enabled only via the import-only `allow_legacy_decryption_algorithms` setting (off by default), and any such acceptance is audit-logged.
 * Security (assertions): an assertion must now carry an enforceable expiry boundary (a `Conditions` or bearer `SubjectConfirmationData` `NotOnOrAfter`); one with none is rejected (CWE-613). The new "Require assertion expiry" Service Provider setting (on by default) lets you relax this for a non-conforming IdP.
@@ -144,6 +239,9 @@ No. Open Access SSO is an independent open-source project, not affiliated with S
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 2.1.5 =
+Security hardening (REST media/search/sitemap, replay, privilege-meta) plus a multi-IdP sign-in fix. Behavior change: SSO auto-creates accounts only when the email comes from the IdP attribute mapping (no NameID/loose-key guessing); set your IdP email mapping if needed.
 
 = 2.1.4 =
 Security hardening (XML-DoS, decryption algorithm allowlist, admin XSS, CSV-export injection, assertion-expiry) plus RSA-OAEP-SHA-256 encrypted-assertion support (e.g. NetIQ) via bundled phpseclib. Drop-in from 2.1.x; default-on tighteners are met by conforming IdPs.

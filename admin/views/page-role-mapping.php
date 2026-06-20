@@ -168,7 +168,7 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 						<?php endforeach; ?>
 					</select>
 					<p class="description">
-						<?php esc_html_e( 'Role assigned when no mapping rules match. Falls back to the WordPress default role if not set.', 'open-access-sso' ); ?>
+						<?php esc_html_e( 'Role assigned when no mapping rule matches. Leave unset to use the site-wide WordPress default role. This fallback does not apply when "Deny login" below is enabled.', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>
@@ -202,7 +202,10 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 		<h3><?php esc_html_e( 'Mapping Rules', 'open-access-sso' ); ?></h3>
 
 		<p class="description">
-			<?php esc_html_e( 'Rules are evaluated in priority order (lowest number first). All matching rules contribute their WordPress role. If no rules match, the default role above is used.', 'open-access-sso' ); ?>
+			<?php esc_html_e( 'Rules are evaluated in priority order (lowest number first). Every matching rule contributes its WordPress role, so a user can receive several roles at once. If no rule matches, the default role above is applied (unless "Deny login" is enabled).', 'open-access-sso' ); ?>
+		</p>
+		<p class="description">
+			<?php esc_html_e( 'For safety, SSO cannot grant administrator-level roles unless "Allow privileged roles" is enabled on the General Settings tab. While that option is off, any rule (or default role) that resolves to such a role is downgraded to a non-privileged role at login.', 'open-access-sso' ); ?>
 		</p>
 
 		<table class="widefat striped oasso-rules-table" id="oasso-rules-table">
@@ -328,7 +331,7 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 				</tr>
 				<tr>
 					<td><strong><?php esc_html_e( 'Regex', 'open-access-sso' ); ?></strong></td>
-					<td><?php esc_html_e( 'The SAML attribute value is tested against a regular expression pattern. Include delimiters and flags.', 'open-access-sso' ); ?></td>
+					<td><?php esc_html_e( 'The SAML attribute value is tested against a PCRE regular expression. Provide the full pattern including delimiters and any flags. Patterns that fail to compile are dropped when you save.', 'open-access-sso' ); ?></td>
 					<td>
 						<code><?php esc_html_e( 'Attribute: department | Value: /^(IT|Engineering)$/i', 'open-access-sso' ); ?></code><br>
 						<?php esc_html_e( 'Matches "IT" or "Engineering" (case-insensitive, exact).', 'open-access-sso' ); ?>

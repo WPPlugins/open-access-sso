@@ -27,10 +27,10 @@ if ( ! current_user_can( 'manage_options' ) ) {
 
 	<div class="notice notice-info inline">
 		<p>
-			<?php esc_html_e( 'Exports include global plugin settings, Identity Providers, attribute maps, role rules, access control settings, WooCommerce mappings, and Service Provider settings.', 'open-access-sso' ); ?>
+			<?php esc_html_e( 'Exports include global plugin settings, Identity Providers, attribute maps, role rules, access control settings, WooCommerce mappings, and Service Provider settings. The file is portable JSON.', 'open-access-sso' ); ?>
 		</p>
 		<p>
-			<?php esc_html_e( 'Secret values such as private keys and bypass secrets are excluded by default. You must opt in explicitly if you want them included in the export file.', 'open-access-sso' ); ?>
+			<?php esc_html_e( 'Secret values (the SP private key, the SP encryption private key, and the emergency bypass secret) are excluded by default. They are only written to the file if you opt in below.', 'open-access-sso' ); ?>
 		</p>
 	</div>
 
@@ -48,7 +48,7 @@ if ( ! current_user_can( 'manage_options' ) ) {
 					</label>
 				</p>
 				<p class="description">
-					<?php esc_html_e( 'Leave this unchecked for safer migration files. Secret values can be re-entered manually on the destination site.', 'open-access-sso' ); ?>
+					<?php esc_html_e( 'Leave this unchecked for safer migration files; the resulting export contains no private keys. If you include secrets, treat the file as sensitive: store it encrypted and delete it once the import is done. Secrets can also be re-entered by hand on the destination site.', 'open-access-sso' ); ?>
 				</p>
 
 				<?php submit_button( __( 'Download Configuration Export', 'open-access-sso' ), 'primary', 'submit', false ); ?>
@@ -65,6 +65,9 @@ if ( ! current_user_can( 'manage_options' ) ) {
 					<label for="config_file"><strong><?php esc_html_e( 'Configuration File', 'open-access-sso' ); ?></strong></label><br>
 					<input type="file" id="config_file" name="config_file" accept=".json,application/json" />
 				</p>
+				<p class="description">
+					<?php esc_html_e( 'Choose a JSON file previously exported by Open Access SSO. Files from other plugins or an unsupported schema version are rejected.', 'open-access-sso' ); ?>
+				</p>
 
 				<p>
 					<label>
@@ -73,7 +76,7 @@ if ( ! current_user_can( 'manage_options' ) ) {
 					</label>
 				</p>
 				<p class="description">
-					<?php esc_html_e( 'When the import file does not include secret settings, the current secret values on this site are preserved automatically.', 'open-access-sso' ); ?>
+					<?php esc_html_e( 'This confirmation is required. Importing overwrites the existing settings, Identity Providers, and rules on this site. If the file does not include secrets, the current SP private key and bypass secret on this site are kept.', 'open-access-sso' ); ?>
 				</p>
 
 				<?php submit_button( __( 'Import Configuration', 'open-access-sso' ), 'secondary', 'submit', false ); ?>

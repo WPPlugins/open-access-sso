@@ -105,6 +105,9 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 	<!-- Module Toggles -->
 	<div class="oasso-card" style="margin-top: 20px; flex: none;">
 		<h3><?php esc_html_e( 'Enabled Modules', 'open-access-sso' ); ?></h3>
+		<p class="description">
+			<?php esc_html_e( 'Turn features on or off. Each enabled module adds its own tab and settings. Core SSO is always active and cannot be disabled. WooCommerce Integration only takes effect when WooCommerce is installed and active.', 'open-access-sso' ); ?>
+		</p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
 			<?php wp_nonce_field( 'oasso-save-settings' ); ?>
 			<input type="hidden" name="oasso_action" value="save_settings" />
@@ -149,6 +152,9 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 	<!-- General Settings -->
 	<div class="oasso-card" style="margin-top: 20px; flex: none;">
 		<h3><?php esc_html_e( 'General Settings', 'open-access-sso' ); ?></h3>
+		<p class="description">
+			<?php esc_html_e( 'Site-wide login behaviour and account-handling defaults. The defaults are chosen to be safe; only relax them for IdPs you fully trust.', 'open-access-sso' ); ?>
+		</p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
 			<?php wp_nonce_field( 'oasso-save-settings' ); ?>
 			<input type="hidden" name="oasso_action" value="save_settings" />
@@ -160,10 +166,13 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 					<td>
 						<label>
 							<input type="checkbox" name="force_sso" value="1" <?php checked( oasso_get_setting( 'force_sso', false ) ); ?> />
-							<?php esc_html_e( 'Redirect all unauthenticated users to the IdP', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Redirect all unauthenticated visitors to the IdP for login', 'open-access-sso' ); ?>
 						</label>
 						<p class="description">
-							<?php esc_html_e( 'Emergency bypass options: 1) Add define(\'OASSO_BYPASS\', true) to wp-config.php, or 2) Set a Bypass Secret Key below and visit your site with ?oasso_bypass_key=YOUR_KEY to bypass for the browser session.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Off by default. When on, every front-end and wp-login.php request from a logged-out visitor is sent to the IdP. Configure at least one enabled IdP first, and set up an emergency bypass before enabling so a misconfiguration cannot lock you out.', 'open-access-sso' ); ?>
+						</p>
+						<p class="description">
+							<?php esc_html_e( 'Two bypass paths: (1) add define(\'OASSO_BYPASS\', true); to wp-config.php to disable Force SSO entirely, or (2) set a Bypass Secret Key below and visit your site with ?oasso_bypass_key=YOUR_KEY to bypass for the current browser session.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -174,7 +183,7 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 					<td>
 						<input type="text" id="bypass_secret_key" name="bypass_secret_key" value="<?php echo esc_attr( oasso_get_setting( 'bypass_secret_key', '' ) ); ?>" class="regular-text" />
 						<p class="description">
-							<?php esc_html_e( 'Optional secret key for URL-based emergency bypass. Visit your site with ?oasso_bypass_key=YOUR_KEY to bypass Force SSO for the current browser session without editing wp-config.php.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Optional. A key for URL-based emergency bypass: visit your site with ?oasso_bypass_key=YOUR_KEY to bypass Force SSO for the current browser session without editing wp-config.php. Must be at least 24 characters; use a long, random value, as this key short-circuits SSO. Leave blank to disable URL-based bypass.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -186,7 +195,7 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 						<input type="number" id="clock_skew" name="clock_skew" value="<?php echo esc_attr( oasso_get_setting( 'clock_skew', 120 ) ); ?>" min="0" max="600" class="small-text" />
 						<?php esc_html_e( 'seconds', 'open-access-sso' ); ?>
 						<p class="description">
-							<?php esc_html_e( 'Tolerance for time differences between SP and IdP clocks (default: 120).', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Allowed difference between this site\'s clock and the IdP\'s when validating assertion timestamps (NotBefore / NotOnOrAfter). Range 0-600 seconds; default 120. Increase only if legitimate logins fail with timestamp errors.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -195,8 +204,11 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 					<td>
 						<label>
 							<input type="checkbox" name="auto_create_users" value="1" <?php checked( oasso_get_setting( 'auto_create_users', true ) ); ?> />
-							<?php esc_html_e( 'Automatically create WordPress accounts for new SSO users', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Automatically create a WordPress account for first-time SSO users', 'open-access-sso' ); ?>
 						</label>
+						<p class="description">
+							<?php esc_html_e( 'On by default. When off, only people who already have a matching WordPress account can log in via SSO; everyone else is rejected.', 'open-access-sso' ); ?>
+						</p>
 					</td>
 				</tr>
 				<tr>
@@ -240,8 +252,11 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 					<td>
 						<label>
 							<input type="checkbox" name="hide_admin_bar_subscribers" value="1" <?php checked( oasso_get_setting( 'hide_admin_bar_subscribers', false ) ); ?> />
-							<?php esc_html_e( 'Hide the WordPress admin bar for subscriber-only users', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Hide the front-end admin toolbar for users whose only role is Subscriber', 'open-access-sso' ); ?>
 						</label>
+						<p class="description">
+							<?php esc_html_e( 'Off by default. Affects only the toolbar shown on the front end; it does not change any capabilities.', 'open-access-sso' ); ?>
+						</p>
 					</td>
 				</tr>
 				<tr>
@@ -261,10 +276,10 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 					<td>
 						<label>
 							<input type="checkbox" name="debug_mode" value="1" <?php checked( oasso_get_setting( 'debug_mode', false ) ); ?> />
-							<?php esc_html_e( 'Log SAML events for troubleshooting', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Record SAML request/response events for troubleshooting', 'open-access-sso' ); ?>
 						</label>
 						<p class="description">
-							<?php esc_html_e( 'Disable in production.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Off by default. Logs can contain user identifiers and SAML attribute values, so turn this off again once you have finished diagnosing an issue.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>

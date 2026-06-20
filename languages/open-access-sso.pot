@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Open Access SSO 2.1.4\n"
+"Project-Id-Version: Open Access SSO 2.1.5\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/open-access-sso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-06-18T17:01:31+00:00\n"
+"POT-Creation-Date: 2026-06-20T13:57:20+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: open-access-sso\n"
@@ -58,14 +58,14 @@ msgstr ""
 
 #: admin/class-admin.php:173
 #: admin/views/page-dashboard.php:78
-#: admin/views/page-dashboard.php:120
+#: admin/views/page-dashboard.php:123
 #: admin/views/page-role-mapping.php:83
 msgid "Role Mapping"
 msgstr ""
 
 #: admin/class-admin.php:174
 #: admin/views/page-dashboard.php:79
-#: admin/views/page-dashboard.php:121
+#: admin/views/page-dashboard.php:124
 msgid "Access Control"
 msgstr ""
 
@@ -75,7 +75,7 @@ msgstr ""
 
 #: admin/class-admin.php:182
 #: admin/views/page-dashboard.php:80
-#: admin/views/page-dashboard.php:123
+#: admin/views/page-dashboard.php:126
 msgid "Audit Log"
 msgstr ""
 
@@ -131,21 +131,21 @@ msgstr ""
 #: admin/class-admin.php:700
 #: admin/class-admin.php:773
 #: admin/class-admin.php:887
-#: admin/class-admin.php:944
-#: admin/class-admin.php:1025
-#: admin/class-admin.php:1076
-#: admin/class-admin.php:1146
-#: admin/class-admin.php:1201
-#: admin/class-admin.php:1242
-#: admin/class-admin.php:1270
-#: admin/class-admin.php:1861
-#: admin/class-admin.php:1892
-#: admin/class-admin.php:1919
-#: admin/class-admin.php:1957
-#: admin/class-admin.php:2004
-#: admin/class-admin.php:2046
-#: admin/class-admin.php:2096
-#: admin/class-admin.php:2166
+#: admin/class-admin.php:952
+#: admin/class-admin.php:1033
+#: admin/class-admin.php:1084
+#: admin/class-admin.php:1154
+#: admin/class-admin.php:1209
+#: admin/class-admin.php:1250
+#: admin/class-admin.php:1278
+#: admin/class-admin.php:1870
+#: admin/class-admin.php:1901
+#: admin/class-admin.php:1928
+#: admin/class-admin.php:1966
+#: admin/class-admin.php:2013
+#: admin/class-admin.php:2056
+#: admin/class-admin.php:2106
+#: admin/class-admin.php:2176
 msgid "Security check failed."
 msgstr ""
 
@@ -170,70 +170,70 @@ msgid "Encryption: "
 msgstr ""
 
 #: admin/class-admin.php:893
-#: admin/class-admin.php:950
-#: admin/class-admin.php:1082
-#: admin/class-admin.php:1963
-#: admin/class-admin.php:2091
-#: admin/class-admin.php:2161
+#: admin/class-admin.php:958
+#: admin/class-admin.php:1090
+#: admin/class-admin.php:1972
+#: admin/class-admin.php:2101
+#: admin/class-admin.php:2171
 msgid "No IdP selected."
 msgstr ""
 
-#: admin/class-admin.php:1177
+#: admin/class-admin.php:1185
 msgid "The certificate is not valid PEM-encoded X.509."
 msgstr ""
 
-#: admin/class-admin.php:1182
+#: admin/class-admin.php:1190
 msgid "The private key is not valid PEM format."
 msgstr ""
 
-#: admin/class-admin.php:1186
+#: admin/class-admin.php:1194
 msgid "The certificate and private key do not match."
 msgstr ""
 
-#: admin/class-admin.php:1250
+#: admin/class-admin.php:1258
 msgid "Failed to generate configuration export."
 msgstr ""
 
-#: admin/class-admin.php:1274
+#: admin/class-admin.php:1282
 msgid "Please confirm that the current plugin configuration should be replaced."
 msgstr ""
 
-#: admin/class-admin.php:1279
+#: admin/class-admin.php:1287
 msgid "Please choose a configuration JSON file to import."
 msgstr ""
 
-#: admin/class-admin.php:1292
+#: admin/class-admin.php:1300
 msgid "The selected configuration file is empty or unreadable."
 msgstr ""
 
-#: admin/class-admin.php:1298
+#: admin/class-admin.php:1306
 msgid "The configuration file does not contain valid JSON."
 msgstr ""
 
-#: admin/class-admin.php:1303
+#: admin/class-admin.php:1311
 msgid "This configuration file was not exported by Open Access SSO."
 msgstr ""
 
-#: admin/class-admin.php:1308
+#: admin/class-admin.php:1316
 msgid "Unsupported configuration schema version."
 msgstr ""
 
-#: admin/class-admin.php:1313
+#: admin/class-admin.php:1321
 msgid "The configuration file is missing required Open Access SSO data sections."
 msgstr ""
 
-#: admin/class-admin.php:2042
-#: admin/class-admin.php:2087
-#: admin/class-admin.php:2157
+#: admin/class-admin.php:2052
+#: admin/class-admin.php:2097
+#: admin/class-admin.php:2167
 msgid "Permission denied."
 msgstr ""
 
-#: admin/class-admin.php:2103
-#: admin/class-admin.php:2173
+#: admin/class-admin.php:2113
+#: admin/class-admin.php:2183
 msgid "Identity Provider not found."
 msgstr ""
 
-#: admin/class-admin.php:2120
+#: admin/class-admin.php:2130
 msgid "Pending certificate not found."
 msgstr ""
 
@@ -242,7 +242,7 @@ msgid "Content Access Control"
 msgstr ""
 
 #: admin/views/page-access-control.php:43
-msgid "Configure what happens when a visitor tries to access a restricted page or post. Per-page restrictions are set via the \"Open Access SSO — Restrict\" meta box in the post/page editor."
+msgid "These settings control what happens when a visitor is blocked from a restricted page or post. Choose which pages are restricted using the \"Open Access SSO — Restrict\" meta box in the post/page editor; this screen only sets the site-wide blocked-access behaviour. Enforcement requires the Access Control module to be enabled on the Dashboard."
 msgstr ""
 
 #: admin/views/page-access-control.php:53
@@ -279,7 +279,7 @@ msgid "Custom Redirect URL"
 msgstr ""
 
 #: admin/views/page-access-control.php:117
-msgid "Visitors who lack the required role will be redirected to this URL."
+msgid "Logged-in users who lack the required role are sent to this URL (for example, an \"access denied\" page). Used only when the action above is set to \"Redirect to a custom URL\"."
 msgstr ""
 
 #: admin/views/page-access-control.php:125
@@ -287,12 +287,12 @@ msgid "Restriction Message"
 msgstr ""
 
 #: admin/views/page-access-control.php:134
-#: includes/class-page-restrictor.php:805
+#: includes/class-page-restrictor.php:1005
 msgid "You do not have permission to access this content."
 msgstr ""
 
 #: admin/views/page-access-control.php:137
-msgid "This message is shown to visitors who lack the required role. Basic HTML is supported (links, bold, italic, paragraphs)."
+msgid "Shown in place of the restricted content to logged-in users who lack the required role. The same HTML you can use in a post is allowed (links, bold, italic, paragraphs, and so on). Leave blank to use the default message."
 msgstr ""
 
 #: admin/views/page-access-control.php:144
@@ -300,7 +300,7 @@ msgid "Email Domain Restriction"
 msgstr ""
 
 #: admin/views/page-access-control.php:147
-msgid "Restrict SSO login based on the user's email domain. This check is applied during SSO login before the user is granted access."
+msgid "Allow or deny SSO login based on the domain of the email address received from the IdP. The check runs during login, before the WordPress account is created or updated, so users whose email domain is not permitted are turned away."
 msgstr ""
 
 #: admin/views/page-access-control.php:154
@@ -325,12 +325,12 @@ msgid "Email Domains"
 msgstr ""
 
 #: admin/views/page-access-control.php:210
-msgid "Comma-separated list of email domains (e.g., \"company.com, partner.org\")."
+msgid "Comma-separated list of email domains, without the \"@\" (for example: company.com, partner.org). In allow mode only these domains may sign in; in deny mode these domains are blocked."
 msgstr ""
 
 #: admin/views/page-access-control.php:217
-#: admin/views/page-audit-log.php:244
-#: admin/views/page-dashboard.php:273
+#: admin/views/page-audit-log.php:258
+#: admin/views/page-dashboard.php:288
 #: admin/views/page-service-provider.php:218
 msgid "Save Settings"
 msgstr ""
@@ -369,12 +369,12 @@ msgstr ""
 
 #: admin/views/page-access-control.php:279
 #: admin/views/page-dashboard.php:82
-#: admin/views/page-dashboard.php:125
+#: admin/views/page-dashboard.php:128
 msgid "Media / File Restriction"
 msgstr ""
 
 #: admin/views/page-access-control.php:282
-msgid "Configure which roles may access files placed in the protected uploads directory. Leave all roles unchecked to allow any logged-in user to access protected files."
+msgid "Files placed in the protected uploads directory are served through an authenticated proxy instead of being downloadable by direct URL. Use the roles below to decide who may retrieve them."
 msgstr ""
 
 #: admin/views/page-access-control.php:292
@@ -386,14 +386,26 @@ msgid "Only users with one of the selected roles may access files from the prote
 msgstr ""
 
 #: admin/views/page-access-control.php:319
+msgid "Require SSO"
+msgstr ""
+
+#: admin/views/page-access-control.php:329
+msgid "Require SSO authentication to access protected files"
+msgstr ""
+
+#: admin/views/page-access-control.php:332
+msgid "When enabled, only users who logged in through the SAML identity provider may download protected files. Other logged-in WordPress users are denied. Off by default."
+msgstr ""
+
+#: admin/views/page-access-control.php:338
 msgid "Protected Directory"
 msgstr ""
 
-#: admin/views/page-access-control.php:327
+#: admin/views/page-access-control.php:346
 msgid "Place files you want to restrict in this directory. They will be served through the Open Access SSO file proxy instead of being directly accessible."
 msgstr ""
 
-#: admin/views/page-access-control.php:334
+#: admin/views/page-access-control.php:353
 msgid "Save Media Settings"
 msgstr ""
 
@@ -425,112 +437,132 @@ msgstr ""
 msgid "SSO Audit Log"
 msgstr ""
 
-#: admin/views/page-audit-log.php:88
+#: admin/views/page-audit-log.php:75
+msgid "A record of SSO logins, logouts, denied attempts, and role changes. Use the filters to narrow the list, then export the filtered results to CSV. Times are shown in UTC."
+msgstr ""
+
+#: admin/views/page-audit-log.php:92
 msgid "All IdPs"
 msgstr ""
 
-#: admin/views/page-audit-log.php:96
+#: admin/views/page-audit-log.php:100
 msgid "From"
 msgstr ""
 
-#: admin/views/page-audit-log.php:97
+#: admin/views/page-audit-log.php:101
 msgid "To"
 msgstr ""
 
-#: admin/views/page-audit-log.php:98
+#: admin/views/page-audit-log.php:102
 msgid "Search username or message..."
 msgstr ""
 
-#: admin/views/page-audit-log.php:100
+#: admin/views/page-audit-log.php:104
 msgid "Filter"
 msgstr ""
 
-#: admin/views/page-audit-log.php:112
+#: admin/views/page-audit-log.php:116
 msgid "Export CSV"
 msgstr ""
 
+#: admin/views/page-audit-log.php:120
+msgid "Export downloads every entry that matches the current filters, not just the page shown below."
+msgstr ""
+
 #. translators: %s: total number of log entries (localized number)
-#: admin/views/page-audit-log.php:119
+#: admin/views/page-audit-log.php:127
 #, php-format
 msgid "%s entries found."
 msgstr ""
 
-#: admin/views/page-audit-log.php:129
+#: admin/views/page-audit-log.php:137
 msgid "Date/Time (UTC)"
 msgstr ""
 
-#: admin/views/page-audit-log.php:130
-#: admin/views/page-debug-log.php:52
+#: admin/views/page-audit-log.php:138
+#: admin/views/page-debug-log.php:56
 msgid "Event"
 msgstr ""
 
-#: admin/views/page-audit-log.php:131
+#: admin/views/page-audit-log.php:139
 msgid "User"
 msgstr ""
 
-#: admin/views/page-audit-log.php:132
+#: admin/views/page-audit-log.php:140
 msgid "IdP"
 msgstr ""
 
-#: admin/views/page-audit-log.php:133
+#: admin/views/page-audit-log.php:141
 msgid "IP Address"
 msgstr ""
 
-#: admin/views/page-audit-log.php:134
-#: admin/views/page-debug-log.php:53
+#: admin/views/page-audit-log.php:142
+#: admin/views/page-debug-log.php:57
 msgid "Message"
 msgstr ""
 
-#: admin/views/page-audit-log.php:140
+#: admin/views/page-audit-log.php:148
 msgid "No audit log entries found."
 msgstr ""
 
-#: admin/views/page-audit-log.php:161
+#: admin/views/page-audit-log.php:169
 msgid "Rows per page:"
 msgstr ""
 
-#: admin/views/page-audit-log.php:200
+#: admin/views/page-audit-log.php:208
 msgid "Retention Settings"
 msgstr ""
 
-#: admin/views/page-audit-log.php:208
-msgid "Retention Period"
-msgstr ""
-
-#: admin/views/page-audit-log.php:214
-msgid "30 days"
-msgstr ""
-
-#: admin/views/page-audit-log.php:215
-msgid "60 days"
-msgstr ""
-
-#: admin/views/page-audit-log.php:216
-msgid "90 days"
-msgstr ""
-
-#: admin/views/page-audit-log.php:217
-msgid "180 days"
-msgstr ""
-
-#: admin/views/page-audit-log.php:218
-msgid "365 days"
+#: admin/views/page-audit-log.php:210
+msgid "Control how long audit entries are kept. Old entries are pruned automatically on a daily schedule, or immediately with the \"Prune Now\" button below."
 msgstr ""
 
 #: admin/views/page-audit-log.php:219
+msgid "Retention Period"
+msgstr ""
+
+#: admin/views/page-audit-log.php:225
+msgid "30 days"
+msgstr ""
+
+#: admin/views/page-audit-log.php:226
+msgid "60 days"
+msgstr ""
+
+#: admin/views/page-audit-log.php:227
+msgid "90 days"
+msgstr ""
+
+#: admin/views/page-audit-log.php:228
+msgid "180 days"
+msgstr ""
+
+#: admin/views/page-audit-log.php:229
+msgid "365 days"
+msgstr ""
+
+#: admin/views/page-audit-log.php:230
 msgid "Unlimited"
 msgstr ""
 
-#: admin/views/page-audit-log.php:232
+#: admin/views/page-audit-log.php:240
+msgid "Entries older than this are deleted when the log is pruned. Choose \"Unlimited\" to keep entries until the maximum-entries cap is reached."
+msgstr ""
+
+#: admin/views/page-audit-log.php:246
 msgid "Maximum Entries"
 msgstr ""
 
-#: admin/views/page-audit-log.php:238
-msgid "Safety cap. Oldest entries are pruned when this limit is exceeded."
+#: admin/views/page-audit-log.php:252
+msgid "Hard safety cap, regardless of retention period. When the log grows beyond this many rows, the oldest entries are pruned. Minimum 100."
 msgstr ""
 
-#: admin/views/page-audit-log.php:251
+#: admin/views/page-audit-log.php:265
 msgid "Prune Now"
+msgstr ""
+
+#: admin/views/page-audit-log.php:267
+msgid "Applies the retention period and maximum-entries cap immediately. Save your settings first if you changed them."
 msgstr ""
 
 #. translators: %d: number of configured identity providers
@@ -583,7 +615,7 @@ msgid "Block Visibility"
 msgstr ""
 
 #: admin/views/page-dashboard.php:83
-#: admin/views/page-dashboard.php:122
+#: admin/views/page-dashboard.php:125
 #: admin/views/page-woocommerce.php:28
 #: admin/views/page-woocommerce.php:107
 msgid "WooCommerce Integration"
@@ -593,165 +625,189 @@ msgstr ""
 msgid "No modules enabled."
 msgstr ""
 
-#: admin/views/page-dashboard.php:115
+#: admin/views/page-dashboard.php:109
+msgid "Turn features on or off. Each enabled module adds its own tab and settings. Core SSO is always active and cannot be disabled. WooCommerce Integration only takes effect when WooCommerce is installed and active."
+msgstr ""
+
+#: admin/views/page-dashboard.php:118
 msgid "Modules"
 msgstr ""
 
-#: admin/views/page-dashboard.php:119
+#: admin/views/page-dashboard.php:122
 msgid "Core SSO (includes Attribute Mapping & Redirect Rules)"
 msgstr ""
 
-#: admin/views/page-dashboard.php:124
+#: admin/views/page-dashboard.php:127
 msgid "Block Visibility (Gutenberg)"
 msgstr ""
 
-#: admin/views/page-dashboard.php:145
+#: admin/views/page-dashboard.php:148
 msgid "Save Modules"
 msgstr ""
 
-#: admin/views/page-dashboard.php:151
+#: admin/views/page-dashboard.php:154
 msgid "General Settings"
 msgstr ""
 
-#: admin/views/page-dashboard.php:159
+#: admin/views/page-dashboard.php:156
+msgid "Site-wide login behaviour and account-handling defaults. The defaults are chosen to be safe; only relax them for IdPs you fully trust."
+msgstr ""
+
+#: admin/views/page-dashboard.php:165
 msgid "Force SSO"
 msgstr ""
 
-#: admin/views/page-dashboard.php:163
-msgid "Redirect all unauthenticated users to the IdP"
-msgstr ""
-
-#: admin/views/page-dashboard.php:166
-msgid "Emergency bypass options: 1) Add define('OASSO_BYPASS', true) to wp-config.php, or 2) Set a Bypass Secret Key below and visit your site with ?oasso_bypass_key=YOUR_KEY to bypass for the browser session."
+#: admin/views/page-dashboard.php:169
+msgid "Redirect all unauthenticated visitors to the IdP for login"
 msgstr ""
 
 #: admin/views/page-dashboard.php:172
+msgid "Off by default. When on, every front-end and wp-login.php request from a logged-out visitor is sent to the IdP. Configure at least one enabled IdP first, and set up an emergency bypass before enabling so a misconfiguration cannot lock you out."
+msgstr ""
+
+#: admin/views/page-dashboard.php:175
+msgid "Two bypass paths: (1) add define('OASSO_BYPASS', true); to wp-config.php to disable Force SSO entirely, or (2) set a Bypass Secret Key below and visit your site with ?oasso_bypass_key=YOUR_KEY to bypass for the current browser session."
+msgstr ""
+
+#: admin/views/page-dashboard.php:181
 msgid "Bypass Secret Key"
 msgstr ""
 
-#: admin/views/page-dashboard.php:177
-msgid "Optional secret key for URL-based emergency bypass. Visit your site with ?oasso_bypass_key=YOUR_KEY to bypass Force SSO for the current browser session without editing wp-config.php."
+#: admin/views/page-dashboard.php:186
+msgid "Optional. A key for URL-based emergency bypass: visit your site with ?oasso_bypass_key=YOUR_KEY to bypass Force SSO for the current browser session without editing wp-config.php. Must be at least 24 characters; use a long, random value, as this key short-circuits SSO. Leave blank to disable URL-based bypass."
 msgstr ""
 
-#: admin/views/page-dashboard.php:183
+#: admin/views/page-dashboard.php:192
 msgid "Clock Skew Tolerance"
 msgstr ""
 
-#: admin/views/page-dashboard.php:187
+#: admin/views/page-dashboard.php:196
 msgid "seconds"
 msgstr ""
 
-#: admin/views/page-dashboard.php:189
-msgid "Tolerance for time differences between SP and IdP clocks (default: 120)."
-msgstr ""
-
-#: admin/views/page-dashboard.php:194
-msgid "Auto-Create Users"
-msgstr ""
-
 #: admin/views/page-dashboard.php:198
-msgid "Automatically create WordPress accounts for new SSO users"
+msgid "Allowed difference between this site's clock and the IdP's when validating assertion timestamps (NotBefore / NotOnOrAfter). Range 0-600 seconds; default 120. Increase only if legitimate logins fail with timestamp errors."
 msgstr ""
 
 #: admin/views/page-dashboard.php:203
-msgid "Link Existing Users by Email"
+msgid "Auto-Create Users"
 msgstr ""
 
 #: admin/views/page-dashboard.php:207
-msgid "On first SSO, link to an existing WordPress account if the email matches"
+msgid "Automatically create a WordPress account for first-time SSO users"
 msgstr ""
 
 #: admin/views/page-dashboard.php:210
-msgid "Disabled by default. When enabled, first-time SSO users are matched to existing accounts by email. Never links administrators or accounts already tied to a different IdP. Leave off unless your IdP is fully trusted."
+msgid "On by default. When off, only people who already have a matching WordPress account can log in via SSO; everyone else is rejected."
 msgstr ""
 
 #: admin/views/page-dashboard.php:215
-msgid "Allow IdP to Update User Email"
+msgid "Link Existing Users by Email"
 msgstr ""
 
 #: admin/views/page-dashboard.php:219
-msgid "Let subsequent SSO logins change the user_email attribute"
+msgid "On first SSO, link to an existing WordPress account if the email matches"
 msgstr ""
 
 #: admin/views/page-dashboard.php:222
-msgid "Disabled by default. When disabled, the email captured at account creation is locked. A compromised IdP cannot move an existing user to an attacker-controlled email."
+msgid "Disabled by default. When enabled, first-time SSO users are matched to existing accounts by email. Never links administrators or accounts already tied to a different IdP. Leave off unless your IdP is fully trusted."
 msgstr ""
 
 #: admin/views/page-dashboard.php:227
-msgid "Allow Administrator-Level Roles via SSO"
+msgid "Allow IdP to Update User Email"
 msgstr ""
 
 #: admin/views/page-dashboard.php:231
-msgid "Let role-mapping rules assign administrator-level roles"
+msgid "Let subsequent SSO logins change the user_email attribute"
 msgstr ""
 
 #: admin/views/page-dashboard.php:234
-msgid "Disabled by default. When disabled, SSO will not grant any role that carries administrator-level capabilities (manage_options, edit_users, etc.); such users receive the default role instead. Enable only if you deliberately map an IdP identity or group to an administrator-level role, and your IdP is fully trusted."
+msgid "Disabled by default. When disabled, the email captured at account creation is locked. A compromised IdP cannot move an existing user to an attacker-controlled email."
 msgstr ""
 
 #: admin/views/page-dashboard.php:239
-msgid "Hide Admin Bar for Subscribers"
+msgid "Allow Administrator-Level Roles via SSO"
 msgstr ""
 
 #: admin/views/page-dashboard.php:243
-msgid "Hide the WordPress admin bar for subscriber-only users"
+msgid "Let role-mapping rules assign administrator-level roles"
 msgstr ""
 
-#: admin/views/page-dashboard.php:248
-msgid "Remember SSO Logins"
+#: admin/views/page-dashboard.php:246
+msgid "Disabled by default. When disabled, SSO will not grant any role that carries administrator-level capabilities (manage_options, edit_users, etc.); such users receive the default role instead. Enable only if you deliberately map an IdP identity or group to an administrator-level role, and your IdP is fully trusted."
 msgstr ""
 
-#: admin/views/page-dashboard.php:252
-msgid "Keep SSO users logged in for 14 days (otherwise 2 days)"
+#: admin/views/page-dashboard.php:251
+msgid "Hide Admin Bar for Subscribers"
 msgstr ""
 
 #: admin/views/page-dashboard.php:255
-msgid "Disabled by default. When enabled, the WordPress auth cookie issued after a successful SSO login uses the longer \"Remember Me\" lifetime. Match this to your IdP's session policy — long sessions are convenient but increase the window of exposure if a session cookie is stolen."
+msgid "Hide the front-end admin toolbar for users whose only role is Subscriber"
 msgstr ""
 
-#: admin/views/page-dashboard.php:260
-msgid "Enable Debug Logging"
+#: admin/views/page-dashboard.php:258
+msgid "Off by default. Affects only the toolbar shown on the front end; it does not change any capabilities."
 msgstr ""
 
-#: admin/views/page-dashboard.php:264
-msgid "Log SAML events for troubleshooting"
+#: admin/views/page-dashboard.php:263
+msgid "Remember SSO Logins"
 msgstr ""
 
 #: admin/views/page-dashboard.php:267
-msgid "Disable in production."
+msgid "Keep SSO users logged in for 14 days (otherwise 2 days)"
 msgstr ""
 
-#: admin/views/page-debug-log.php:36
-msgid "Debug logging is disabled. Enable it in Dashboard settings."
+#: admin/views/page-dashboard.php:270
+msgid "Disabled by default. When enabled, the WordPress auth cookie issued after a successful SSO login uses the longer \"Remember Me\" lifetime. Match this to your IdP's session policy — long sessions are convenient but increase the window of exposure if a session cookie is stolen."
 msgstr ""
 
-#: admin/views/page-debug-log.php:45
+#: admin/views/page-dashboard.php:275
+msgid "Enable Debug Logging"
+msgstr ""
+
+#: admin/views/page-dashboard.php:279
+msgid "Record SAML request/response events for troubleshooting"
+msgstr ""
+
+#: admin/views/page-dashboard.php:282
+msgid "Off by default. Logs can contain user identifiers and SAML attribute values, so turn this off again once you have finished diagnosing an issue."
+msgstr ""
+
+#: admin/views/page-debug-log.php:35
+msgid "A short, rolling record of SAML events for troubleshooting failed logins and configuration issues. The log is kept in the database, not in wp-content/debug.log. Times are shown in UTC."
+msgstr ""
+
+#: admin/views/page-debug-log.php:40
+msgid "Debug logging is turned off, so no new events are being recorded. Enable \"Debug Mode\" in the plugin settings to start capturing events. Any entries below are from a previous session."
+msgstr ""
+
+#: admin/views/page-debug-log.php:49
 msgid "Clear Log"
 msgstr ""
 
-#: admin/views/page-debug-log.php:51
+#: admin/views/page-debug-log.php:55
 msgid "Time (UTC)"
 msgstr ""
 
-#: admin/views/page-debug-log.php:54
+#: admin/views/page-debug-log.php:58
 msgid "IP"
 msgstr ""
 
-#: admin/views/page-debug-log.php:55
+#: admin/views/page-debug-log.php:59
 msgid "Context"
 msgstr ""
 
-#: admin/views/page-debug-log.php:68
+#: admin/views/page-debug-log.php:72
 msgid "Show details"
 msgstr ""
 
 #. translators: %d: number of log entries
-#: admin/views/page-debug-log.php:85
+#: admin/views/page-debug-log.php:89
 #, php-format
 msgid "Showing %d log entries (most recent first). Maximum 200 entries are retained."
 msgstr ""
 
-#: admin/views/page-debug-log.php:93
+#: admin/views/page-debug-log.php:97
 msgid "No log entries yet."
 msgstr ""
 
@@ -792,7 +848,7 @@ msgid "Import from Metadata"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:95
-msgid "Upload an IdP metadata XML file or provide a metadata URL to auto-fill the fields below."
+msgid "Upload the IdP metadata XML file or fetch a metadata URL to auto-fill the Entity ID, SSO/SLO URLs, and signing certificate below. Importing overwrites only those metadata-derived fields; your name, bindings, NameID format, and branding are preserved."
 msgstr ""
 
 #: admin/views/page-idp-edit.php:105
@@ -820,386 +876,426 @@ msgid "A friendly name for this Identity Provider (e.g. \"Company Okta\" or \"Az
 msgstr ""
 
 #: admin/views/page-idp-edit.php:159
-#: admin/views/page-idp-list.php:57
+#: admin/views/page-idp-list.php:61
 msgid "Entity ID"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:170
+#: admin/views/page-idp-edit.php:165
+msgid "The IdP's unique SAML identifier (the Issuer value in its responses). It must match what the IdP sends exactly, or assertions are rejected."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:171
 msgid "Metadata URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:177
-msgid "Used for certificate auto-detection. Often different from the Entity ID."
+#: admin/views/page-idp-edit.php:178
+msgid "Optional. The IdP metadata endpoint, used by the Certificate Management checks below to detect a rotated signing certificate. This is usually a different URL from the Entity ID."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:184
+#: admin/views/page-idp-edit.php:185
 msgid "SSO URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:191
-msgid "Single Sign-On service endpoint URL."
+#: admin/views/page-idp-edit.php:192
+msgid "The IdP endpoint that this site sends the AuthnRequest to when starting login. Required for SSO to work."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:198
+#: admin/views/page-idp-edit.php:199
 msgid "SLO URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:205
-msgid "Single Logout service endpoint URL (optional)."
+#: admin/views/page-idp-edit.php:206
+msgid "The IdP endpoint used for Single Logout. Optional; leave blank to log users out of WordPress only without notifying the IdP."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:212
+#: admin/views/page-idp-edit.php:213
 msgid "X.509 Certificate"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:216
+#: admin/views/page-idp-edit.php:217
 msgid "Paste the IdP X.509 certificate here (PEM format or base64 body only)."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:223
+#: admin/views/page-idp-edit.php:218
+msgid "The IdP's public signing certificate, used to verify SAML response signatures. Paste a full PEM block (including the BEGIN/END lines) or just the base64 body. Importing metadata fills this in for you."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:225
 msgid "Certificate Fingerprint"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:227
+#: admin/views/page-idp-edit.php:229
 msgid "SHA-256 fingerprint of the currently stored certificate."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:234
+#: admin/views/page-idp-edit.php:236
 msgid "Certificate Pinning"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:240
+#: admin/views/page-idp-edit.php:242
 msgid "Pin this certificate"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:243
-msgid "When pinned, SAML signature verification will fail if the certificate fingerprint changes. Unpin before rotating the IdP certificate."
+#: admin/views/page-idp-edit.php:245
+msgid "When pinned, signature verification fails if the IdP's certificate fingerprint changes, blocking silent certificate swaps. Pinned IdPs should use the \"Require Approval\" rotation strategy below; \"Auto Trust\" self-updates the stored certificate and defeats pinning. Unpin (or approve the new certificate) before rotating."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:251
+#: admin/views/page-idp-edit.php:253
 msgid "Certificate Management"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:257
+#: admin/views/page-idp-edit.php:259
 msgid "Rotation Strategy"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:262
+#: admin/views/page-idp-edit.php:264
 msgid "Manual"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:265
+#: admin/views/page-idp-edit.php:267
 msgid "Auto Trust"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:268
+#: admin/views/page-idp-edit.php:270
 msgid "Grace Period"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:271
+#: admin/views/page-idp-edit.php:273
 msgid "Require Approval"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:275
-msgid "How to handle a new certificate detected from the IdP metadata."
+#: admin/views/page-idp-edit.php:277
+msgid "What to do when a new signing certificate is detected at the metadata URL. Manual: notify the admin and keep using the current certificate (re-import by hand). Auto Trust: replace the stored certificate immediately (overrides pinning — avoid for pinned IdPs). Grace Period: trust both old and new certificates for the number of days set below, then auto-promote the new one. Require Approval: queue the new certificate for you to approve under Pending Certificates before it is trusted (recommended for pinned IdPs)."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:282
+#: admin/views/page-idp-edit.php:284
 msgid "Grace Period Days"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:289
+#: admin/views/page-idp-edit.php:291
 msgid "Number of days both old and new certificates are trusted simultaneously during rotation (1–90)."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:296
+#: admin/views/page-idp-edit.php:298
 msgid "Automatic Check"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:301
-#: admin/views/page-idp-list.php:82
+#: admin/views/page-idp-edit.php:303
+#: admin/views/page-idp-list.php:86
 msgid "Disabled"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:304
+#: admin/views/page-idp-edit.php:306
 msgid "Daily"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:307
+#: admin/views/page-idp-edit.php:309
 msgid "Weekly"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:311
-msgid "How often to automatically check the IdP metadata URL for a new certificate."
+#: admin/views/page-idp-edit.php:313
+msgid "How often a scheduled background task fetches the Metadata URL above to look for a rotated certificate, applying the rotation strategy when one is found. Requires a Metadata URL to be set."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:319
+#: admin/views/page-idp-edit.php:321
 msgid "Check Now"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:325
+#: admin/views/page-idp-edit.php:327
 msgid "Check Certificate"
 msgstr ""
 
+#: admin/views/page-idp-edit.php:330
+msgid "Fetch the Metadata URL now and run the rotation strategy if a new certificate is found, without waiting for the scheduled check."
+msgstr ""
+
 #. translators: %s: date/time of last check
-#: admin/views/page-idp-edit.php:333
+#: admin/views/page-idp-edit.php:336
 #, php-format
 msgid "Last checked: %s"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:346
+#: admin/views/page-idp-edit.php:349
 msgid "Pending Certificates"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:352
+msgid "New certificates detected at the metadata URL that are awaiting a decision. Approve one to make it the active signing certificate; reject one to discard it and keep the current certificate."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:356
 msgid "Fingerprint"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:353
+#: admin/views/page-idp-edit.php:357
 msgid "Detected"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:354
-#: admin/views/page-idp-list.php:58
+#: admin/views/page-idp-edit.php:358
+#: admin/views/page-idp-list.php:62
 msgid "Status"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:355
-#: admin/views/page-idp-list.php:59
-#: admin/views/page-role-mapping.php:216
+#: admin/views/page-idp-edit.php:359
+#: admin/views/page-idp-list.php:63
+#: admin/views/page-role-mapping.php:219
 #: admin/views/page-woocommerce.php:179
 #: admin/views/partials/attribute-mapping-table.php:32
 msgid "Actions"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:371
+#: admin/views/page-idp-edit.php:375
 msgid "Approve"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:380
+#: admin/views/page-idp-edit.php:384
 msgid "Reject"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:394
+#: admin/views/page-idp-edit.php:398
 msgid "SSO Binding"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:399
-#: admin/views/page-idp-edit.php:415
+#: admin/views/page-idp-edit.php:401
+msgid "How the AuthnRequest is sent to the SSO URL. HTTP-Redirect is the common default; choose HTTP-POST only if your IdP requires it. Match the binding the IdP advertises for its SSO endpoint."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:404
+#: admin/views/page-idp-edit.php:421
 msgid "HTTP-Redirect"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:402
-#: admin/views/page-idp-edit.php:418
+#: admin/views/page-idp-edit.php:407
+#: admin/views/page-idp-edit.php:424
 msgid "HTTP-POST"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:410
+#: admin/views/page-idp-edit.php:415
 msgid "SLO Binding"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:426
-#: admin/views/page-idp-list.php:162
+#: admin/views/page-idp-edit.php:418
+msgid "How logout messages are exchanged with the SLO URL. Only used when an SLO URL is set; match the binding the IdP advertises for its logout endpoint."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:432
+#: admin/views/page-idp-list.php:169
 msgid "NameID Format"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:441
-#: admin/views/page-idp-list.php:80
+#: admin/views/page-idp-edit.php:435
+msgid "The NameID format this site requests for the user identifier in the AuthnRequest. It must be one the IdP supports. Email Address is the most common; persistent or transient formats supply an opaque ID rather than an email."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:448
+#: admin/views/page-idp-list.php:84
 msgid "Enabled"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:447
+#: admin/views/page-idp-edit.php:454
 msgid "Enable this Identity Provider"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:455
+#: admin/views/page-idp-edit.php:462
 msgid "Login Button Appearance"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:460
+#: admin/views/page-idp-edit.php:463
+msgid "Controls how this IdP's sign-in button looks on the WordPress login screen and in the [oasso_login_button] shortcode."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:468
 msgid "Button Text"
 msgstr ""
 
 #. translators: %s: IdP display name (e.g., "Google", "Okta")
 #. translators: %s: IdP display name
 #. translators: %s: IdP display name shown on the chooser button
-#: admin/views/page-idp-edit.php:467
-#: includes/class-login-handler.php:849
-#: includes/class-login-handler.php:1078
+#: admin/views/page-idp-edit.php:475
+#: includes/class-login-handler.php:852
+#: includes/class-login-handler.php:1081
 #, php-format
 msgid "Sign in with %s"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:473
+#: admin/views/page-idp-edit.php:477
+msgid "Label shown on the login button. Leave blank to use the default shown in the field."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:482
 msgid "Background Color"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:483
+#: admin/views/page-idp-edit.php:492
 msgid "Leave empty for default WordPress blue."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:489
+#: admin/views/page-idp-edit.php:498
 msgid "Icon URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:496
+#: admin/views/page-idp-edit.php:504
+msgid "Optional small icon (e.g. the provider logo) shown on the login button. Use Choose Image to pick from the Media Library, or paste a URL. Leave blank for no icon."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:506
 msgid "Choose Image"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:509
+#: admin/views/page-idp-edit.php:519
 msgid "Update IdP"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:510
+#: admin/views/page-idp-edit.php:520
 msgid "Add IdP"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:514
+#: admin/views/page-idp-edit.php:524
 msgid "Cancel"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:525
+#: admin/views/page-idp-edit.php:535
 #: admin/views/page-woocommerce.php:167
 msgid "Attribute Mapping"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:527
-msgid "Map SAML assertion attributes to WordPress user profile fields for this IdP."
+#: admin/views/page-idp-edit.php:537
+msgid "Map SAML assertion attributes from this IdP to WordPress user profile fields. Mapped values are written on each login; changing an existing user's email also requires the \"Allow email overwrite\" setting to be enabled. Run a Test Connection from the IdP list first to populate the attribute dropdowns with the exact names this IdP sends."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:552
+#: admin/views/page-idp-edit.php:562
 msgid "Email (user_email)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:553
+#: admin/views/page-idp-edit.php:563
 msgid "Username (user_login) — new users only"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:554
+#: admin/views/page-idp-edit.php:564
 msgid "User Nicename (user_nicename)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:555
+#: admin/views/page-idp-edit.php:565
 msgid "First Name (first_name)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:556
+#: admin/views/page-idp-edit.php:566
 msgid "Last Name (last_name)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:557
+#: admin/views/page-idp-edit.php:567
 msgid "Display Name (display_name)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:558
+#: admin/views/page-idp-edit.php:568
 msgid "Nickname (nickname)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:559
+#: admin/views/page-idp-edit.php:569
 msgid "Biographical Info (description)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:560
+#: admin/views/page-idp-edit.php:570
 msgid "Website URL (user_url)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:561
+#: admin/views/page-idp-edit.php:571
 msgid "Custom User Meta..."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:567
+#: admin/views/page-idp-edit.php:577
 msgid "No test results found. Run a test connection from the IdP list to populate attribute dropdowns."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:585
+#: admin/views/page-idp-edit.php:595
 msgid "Save Attribute Mapping"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:591
-#: admin/views/page-role-mapping.php:239
-#: admin/views/page-role-mapping.php:354
+#: admin/views/page-idp-edit.php:601
+#: admin/views/page-role-mapping.php:242
+#: admin/views/page-role-mapping.php:357
 #: admin/views/page-woocommerce.php:207
 #: admin/views/page-woocommerce.php:391
 #: admin/views/partials/attribute-mapping-table.php:52
 msgid "-- Select Attribute --"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:595
-#: admin/views/page-idp-edit.php:673
-#: admin/views/page-role-mapping.php:245
-#: admin/views/page-role-mapping.php:358
+#: admin/views/page-idp-edit.php:605
+#: admin/views/page-idp-edit.php:683
+#: admin/views/page-role-mapping.php:248
+#: admin/views/page-role-mapping.php:361
 #: admin/views/page-woocommerce.php:211
 #: admin/views/page-woocommerce.php:395
 #: admin/views/partials/attribute-mapping-table.php:58
 msgid "Custom..."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:597
-#: admin/views/page-idp-edit.php:669
+#: admin/views/page-idp-edit.php:607
+#: admin/views/page-idp-edit.php:679
 #: admin/views/partials/attribute-mapping-table.php:77
 msgid "-- Select --"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:609
-#: admin/views/page-idp-edit.php:675
-#: admin/views/page-role-mapping.php:250
-#: admin/views/page-role-mapping.php:367
+#: admin/views/page-idp-edit.php:619
+#: admin/views/page-idp-edit.php:685
+#: admin/views/page-role-mapping.php:253
+#: admin/views/page-role-mapping.php:370
 #: admin/views/page-woocommerce.php:213
 #: admin/views/page-woocommerce.php:430
 #: admin/views/partials/attribute-mapping-table.php:63
 msgid "Enter attribute name"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:610
+#: admin/views/page-idp-edit.php:620
 msgid "e.g. emailaddress"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:611
+#: admin/views/page-idp-edit.php:621
 #: admin/views/partials/attribute-mapping-table.php:90
 msgid "e.g. department"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:612
+#: admin/views/page-idp-edit.php:622
 #: admin/views/partials/attribute-mapping-table.php:95
 msgid "Remove"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:629
+#: admin/views/page-idp-edit.php:639
 msgid "Post-Login Redirect Rules"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:631
-msgid "Route users to different URLs after SSO login. First matching rule wins."
+#: admin/views/page-idp-edit.php:641
+msgid "Send users to different destinations after a successful SSO login, based on their WordPress role or a SAML attribute value. Rules are evaluated top to bottom and the first match wins; if none match, the Default Redirect URL below is used."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:642
+#: admin/views/page-idp-edit.php:652
 msgid "Match On"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:643
+#: admin/views/page-idp-edit.php:653
 msgid "Attribute Key"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:644
+#: admin/views/page-idp-edit.php:654
 msgid "Condition"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:645
+#: admin/views/page-idp-edit.php:655
 msgid "Value"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:646
+#: admin/views/page-idp-edit.php:656
 msgid "Redirect URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:655
+#: admin/views/page-idp-edit.php:665
 msgid "Role"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:656
-#: admin/views/page-role-mapping.php:212
-#: admin/views/page-role-mapping.php:238
-#: admin/views/page-role-mapping.php:259
+#: admin/views/page-idp-edit.php:666
+#: admin/views/page-role-mapping.php:215
+#: admin/views/page-role-mapping.php:241
+#: admin/views/page-role-mapping.php:262
 #: admin/views/page-woocommerce.php:176
 #: admin/views/page-woocommerce.php:206
 #: admin/views/page-woocommerce.php:215
@@ -1209,138 +1305,146 @@ msgstr ""
 msgid "SAML Attribute"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:677
-#: admin/views/page-role-mapping.php:257
-#: admin/views/page-role-mapping.php:368
+#: admin/views/page-idp-edit.php:687
+#: admin/views/page-role-mapping.php:260
+#: admin/views/page-role-mapping.php:371
 msgid "e.g. groups"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:683
+#: admin/views/page-idp-edit.php:693
 msgid "Equals"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:684
-#: admin/views/page-role-mapping.php:265
-#: admin/views/page-role-mapping.php:322
-#: admin/views/page-role-mapping.php:372
+#: admin/views/page-idp-edit.php:694
+#: admin/views/page-role-mapping.php:268
+#: admin/views/page-role-mapping.php:325
+#: admin/views/page-role-mapping.php:375
 msgid "Contains"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:685
-#: admin/views/page-role-mapping.php:266
-#: admin/views/page-role-mapping.php:330
-#: admin/views/page-role-mapping.php:373
+#: admin/views/page-idp-edit.php:695
+#: admin/views/page-role-mapping.php:269
+#: admin/views/page-role-mapping.php:333
+#: admin/views/page-role-mapping.php:376
 msgid "Regex"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:692
-#: admin/views/page-role-mapping.php:274
-#: admin/views/page-role-mapping.php:349
+#: admin/views/page-idp-edit.php:702
+#: admin/views/page-role-mapping.php:277
+#: admin/views/page-role-mapping.php:352
 msgid "-- Select Role --"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:700
+#: admin/views/page-idp-edit.php:710
 msgid "e.g. group-name"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:706
+#: admin/views/page-idp-edit.php:716
 msgid "/dashboard"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:718
+#: admin/views/page-idp-edit.php:728
 msgid "+ Add Rule"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:725
+#: admin/views/page-idp-edit.php:735
 msgid "Default Redirect URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:730
+#: admin/views/page-idp-edit.php:740
 msgid "Leave empty to use relay state"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:732
-msgid "Used when no redirect rules match. Leave empty to fall back to relay state behavior."
+#: admin/views/page-idp-edit.php:742
+msgid "Where to send users when no rule above matches. Accepts a relative path (e.g. /dashboard) or a full URL. Leave empty to use the original requested page (RelayState), falling back to the site home."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:738
+#: admin/views/page-idp-edit.php:748
 msgid "Save Redirect Rules"
 msgstr ""
 
-#: admin/views/page-idp-list.php:36
+#: admin/views/page-idp-list.php:35
+msgid "Identity Providers your site accepts logins from. Add an IdP by importing its metadata (XML upload, URL fetch, or manual entry), then use Test Connection to verify the round trip before enabling it for real logins. Only enabled IdPs can be used to log in or appear in the login selector."
+msgstr ""
+
+#: admin/views/page-idp-list.php:40
 msgid "Add New IdP"
 msgstr ""
 
-#: admin/views/page-idp-list.php:43
+#: admin/views/page-idp-list.php:47
 msgid "No Identity Providers have been configured yet."
 msgstr ""
 
-#: admin/views/page-idp-list.php:46
+#: admin/views/page-idp-list.php:50
 msgid "Add your first IdP to get started."
 msgstr ""
 
-#: admin/views/page-idp-list.php:56
+#: admin/views/page-idp-list.php:60
 msgid "Name"
 msgstr ""
 
-#: admin/views/page-idp-list.php:91
-#: admin/views/page-idp-list.php:141
+#: admin/views/page-idp-list.php:95
+#: admin/views/page-idp-list.php:145
 msgid "Test Results"
 msgstr ""
 
-#: admin/views/page-idp-list.php:96
+#: admin/views/page-idp-list.php:100
 msgid "Test Connection"
 msgstr ""
 
-#: admin/views/page-idp-list.php:101
+#: admin/views/page-idp-list.php:105
 msgid "Edit"
 msgstr ""
 
 #. translators: %s: IdP name
-#: admin/views/page-idp-list.php:116
+#: admin/views/page-idp-list.php:120
 #, php-format
 msgid "Are you sure you want to delete the IdP \"%s\"? This cannot be undone."
 msgstr ""
 
-#: admin/views/page-idp-list.php:122
+#: admin/views/page-idp-list.php:126
 msgid "Delete"
 msgstr ""
 
 #. translators: %s: date/time string
-#: admin/views/page-idp-list.php:147
+#: admin/views/page-idp-list.php:151
 #, php-format
 msgid "Received: %s"
 msgstr ""
 
-#: admin/views/page-idp-list.php:158
+#: admin/views/page-idp-list.php:159
+msgid "The identity and attributes this IdP returned on the last test login. Use these values to build your attribute and role-mapping rules. This is diagnostic only — no account was created or modified."
+msgstr ""
+
+#: admin/views/page-idp-list.php:165
 msgid "NameID"
 msgstr ""
 
-#: admin/views/page-idp-list.php:167
+#: admin/views/page-idp-list.php:174
 msgid "Session Index"
 msgstr ""
 
-#: admin/views/page-idp-list.php:175
+#: admin/views/page-idp-list.php:182
 msgid "SAML Attributes"
 msgstr ""
 
-#: admin/views/page-idp-list.php:179
+#: admin/views/page-idp-list.php:186
 msgid "Attribute"
 msgstr ""
 
-#: admin/views/page-idp-list.php:180
+#: admin/views/page-idp-list.php:187
 msgid "Value(s)"
 msgstr ""
 
-#: admin/views/page-idp-list.php:220
+#: admin/views/page-idp-list.php:227
 msgid "Copy as JSON"
 msgstr ""
 
-#: admin/views/page-idp-list.php:225
+#: admin/views/page-idp-list.php:232
 msgid "Test Again"
 msgstr ""
 
-#: admin/views/page-idp-list.php:233
+#: admin/views/page-idp-list.php:240
 msgid "Dismiss"
 msgstr ""
 
@@ -1353,11 +1457,11 @@ msgid "Export your Open Access SSO configuration to move it between WordPress si
 msgstr ""
 
 #: admin/views/page-import-export.php:30
-msgid "Exports include global plugin settings, Identity Providers, attribute maps, role rules, access control settings, WooCommerce mappings, and Service Provider settings."
+msgid "Exports include global plugin settings, Identity Providers, attribute maps, role rules, access control settings, WooCommerce mappings, and Service Provider settings. The file is portable JSON."
 msgstr ""
 
 #: admin/views/page-import-export.php:33
-msgid "Secret values such as private keys and bypass secrets are excluded by default. You must opt in explicitly if you want them included in the export file."
+msgid "Secret values (the SP private key, the SP encryption private key, and the emergency bypass secret) are excluded by default. They are only written to the file if you opt in below."
 msgstr ""
 
 #: admin/views/page-import-export.php:39
@@ -1369,7 +1473,7 @@ msgid "Include secrets such as private keys and bypass secret values"
 msgstr ""
 
 #: admin/views/page-import-export.php:51
-msgid "Leave this unchecked for safer migration files. Secret values can be re-entered manually on the destination site."
+msgid "Leave this unchecked for safer migration files; the resulting export contains no private keys. If you include secrets, treat the file as sensitive: store it encrypted and delete it once the import is done. Secrets can also be re-entered by hand on the destination site."
 msgstr ""
 
 #: admin/views/page-import-export.php:54
@@ -1384,15 +1488,19 @@ msgstr ""
 msgid "Configuration File"
 msgstr ""
 
-#: admin/views/page-import-export.php:72
+#: admin/views/page-import-export.php:69
+msgid "Choose a JSON file previously exported by Open Access SSO. Files from other plugins or an unsupported schema version are rejected."
+msgstr ""
+
+#: admin/views/page-import-export.php:75
 msgid "Replace the current Open Access SSO configuration on this site"
 msgstr ""
 
-#: admin/views/page-import-export.php:76
-msgid "When the import file does not include secret settings, the current secret values on this site are preserved automatically."
+#: admin/views/page-import-export.php:79
+msgid "This confirmation is required. Importing overwrites the existing settings, Identity Providers, and rules on this site. If the file does not include secrets, the current SP private key and bypass secret on this site are kept."
 msgstr ""
 
-#: admin/views/page-import-export.php:79
+#: admin/views/page-import-export.php:82
 msgid "Import Configuration"
 msgstr ""
 
@@ -1437,7 +1545,7 @@ msgid "WordPress default (%s)"
 msgstr ""
 
 #: admin/views/page-role-mapping.php:171
-msgid "Role assigned when no mapping rules match. Falls back to the WordPress default role if not set."
+msgid "Role assigned when no mapping rule matches. Leave unset to use the site-wide WordPress default role. This fallback does not apply when \"Deny login\" below is enabled."
 msgstr ""
 
 #: admin/views/page-role-mapping.php:176
@@ -1469,111 +1577,115 @@ msgid "Mapping Rules"
 msgstr ""
 
 #: admin/views/page-role-mapping.php:205
-msgid "Rules are evaluated in priority order (lowest number first). All matching rules contribute their WordPress role. If no rules match, the default role above is used."
+msgid "Rules are evaluated in priority order (lowest number first). Every matching rule contributes its WordPress role, so a user can receive several roles at once. If no rule matches, the default role above is applied (unless \"Deny login\" is enabled)."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:211
-msgid "#"
-msgstr ""
-
-#: admin/views/page-role-mapping.php:213
-#: admin/views/page-role-mapping.php:263
-#: admin/views/page-role-mapping.php:307
-msgid "Match Type"
+#: admin/views/page-role-mapping.php:208
+msgid "For safety, SSO cannot grant administrator-level roles unless \"Allow privileged roles\" is enabled on the General Settings tab. While that option is off, any rule (or default role) that resolves to such a role is downgraded to a non-privileged role at login."
 msgstr ""
 
 #: admin/views/page-role-mapping.php:214
-#: admin/views/page-role-mapping.php:270
+msgid "#"
+msgstr ""
+
+#: admin/views/page-role-mapping.php:216
+#: admin/views/page-role-mapping.php:266
+#: admin/views/page-role-mapping.php:310
+msgid "Match Type"
+msgstr ""
+
+#: admin/views/page-role-mapping.php:217
+#: admin/views/page-role-mapping.php:273
 msgid "Match Value"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:215
-#: admin/views/page-role-mapping.php:273
+#: admin/views/page-role-mapping.php:218
+#: admin/views/page-role-mapping.php:276
 msgid "WordPress Role"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:233
+#: admin/views/page-role-mapping.php:236
 msgid "Priority"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:252
+#: admin/views/page-role-mapping.php:255
 msgid "Custom attribute name"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:264
-#: admin/views/page-role-mapping.php:314
-#: admin/views/page-role-mapping.php:371
+#: admin/views/page-role-mapping.php:267
+#: admin/views/page-role-mapping.php:317
+#: admin/views/page-role-mapping.php:374
 msgid "Exact"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:270
-#: admin/views/page-role-mapping.php:369
+#: admin/views/page-role-mapping.php:273
+#: admin/views/page-role-mapping.php:372
 msgid "e.g. admin"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:283
-#: admin/views/page-role-mapping.php:370
+#: admin/views/page-role-mapping.php:286
+#: admin/views/page-role-mapping.php:373
 msgid "Remove rule"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:293
+#: admin/views/page-role-mapping.php:296
 msgid "Add Rule"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:297
+#: admin/views/page-role-mapping.php:300
 msgid "Save Role Mapping"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:302
+#: admin/views/page-role-mapping.php:305
 msgid "Match Type Reference"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:308
+#: admin/views/page-role-mapping.php:311
 #: admin/views/page-woocommerce.php:268
 msgid "Description"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:309
+#: admin/views/page-role-mapping.php:312
 msgid "Example"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:315
+#: admin/views/page-role-mapping.php:318
 msgid "The SAML attribute value must exactly match the specified value (case-insensitive)."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:317
+#: admin/views/page-role-mapping.php:320
 msgid "Attribute: groups | Value: Staff"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:318
+#: admin/views/page-role-mapping.php:321
 msgid "Matches \"staff\", \"Staff\", \"STAFF\" but not \"Staff-IT\"."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:323
+#: admin/views/page-role-mapping.php:326
 msgid "The SAML attribute value must contain the specified string anywhere within it (case-insensitive)."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:325
+#: admin/views/page-role-mapping.php:328
 msgid "Attribute: groups | Value: admin"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:326
+#: admin/views/page-role-mapping.php:329
 msgid "Matches \"admin\", \"SiteAdmin\", \"admin-team\"."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:331
-msgid "The SAML attribute value is tested against a regular expression pattern. Include delimiters and flags."
+#: admin/views/page-role-mapping.php:334
+msgid "The SAML attribute value is tested against a PCRE regular expression. Provide the full pattern including delimiters and any flags. Patterns that fail to compile are dropped when you save."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:333
+#: admin/views/page-role-mapping.php:336
 msgid "Attribute: department | Value: /^(IT|Engineering)$/i"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:334
+#: admin/views/page-role-mapping.php:337
 msgid "Matches \"IT\" or \"Engineering\" (case-insensitive, exact)."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:341
+#: admin/views/page-role-mapping.php:344
 msgid "If a SAML attribute is multi-valued (e.g. a user belongs to multiple groups), each value is tested individually. A rule matches if any single value passes."
 msgstr ""
 
@@ -1582,7 +1694,7 @@ msgid "SP Metadata"
 msgstr ""
 
 #: admin/views/page-service-provider.php:65
-msgid "Provide these values to your Identity Provider when configuring the SAML trust relationship."
+msgid "These are this site's Service Provider details. Give them to your Identity Provider when configuring the SAML trust relationship. The ACS URL receives SAML responses, and the SLO URL handles Single Logout."
 msgstr ""
 
 #: admin/views/page-service-provider.php:71
@@ -1620,7 +1732,7 @@ msgid "SP Certificate (X.509)"
 msgstr ""
 
 #: admin/views/page-service-provider.php:143
-msgid "Paste your SP's X.509 certificate (PEM format). Used for request signing and included in SP metadata."
+msgid "Paste this site's X.509 certificate in PEM format. It is published in the SP metadata above and used to sign outgoing requests. Required only if you sign AuthnRequests or your IdP encrypts assertions."
 msgstr ""
 
 #: admin/views/page-service-provider.php:149
@@ -1628,7 +1740,7 @@ msgid "SP Private Key"
 msgstr ""
 
 #: admin/views/page-service-provider.php:154
-msgid "Paste the private key matching your SP certificate. Used to sign AuthnRequests and decrypt encrypted assertions. Keep this secret."
+msgid "Paste the private key (PEM format) that matches the SP certificate above. It signs AuthnRequests and decrypts encrypted assertions. The key is encrypted at rest in the database; never share it with anyone, including your IdP."
 msgstr ""
 
 #: admin/views/page-service-provider.php:160
@@ -1636,7 +1748,7 @@ msgid "SP Encryption Certificate (X.509)"
 msgstr ""
 
 #: admin/views/page-service-provider.php:165
-msgid "Optional. Paste a separate X.509 certificate for assertion encryption. If left blank, the signing certificate above will be used for both signing and encryption."
+msgid "Optional. Paste a separate X.509 certificate (PEM format) dedicated to decrypting encrypted assertions. Leave blank to reuse the signing certificate above for both signing and encryption. Set this only if your IdP requires distinct signing and encryption certificates."
 msgstr ""
 
 #: admin/views/page-service-provider.php:171
@@ -1644,7 +1756,7 @@ msgid "SP Encryption Private Key"
 msgstr ""
 
 #: admin/views/page-service-provider.php:176
-msgid "Optional. The private key matching the encryption certificate above. Required only if a separate encryption certificate is set."
+msgid "Optional. The private key (PEM format) matching the encryption certificate above. Required only when a separate encryption certificate is set. Like the signing key, it is encrypted at rest in the database."
 msgstr ""
 
 #: admin/views/page-service-provider.php:181
@@ -1656,7 +1768,7 @@ msgid "Sign outgoing SAML requests"
 msgstr ""
 
 #: admin/views/page-service-provider.php:188
-msgid "When enabled, AuthnRequests and LogoutRequests will be signed with the SP private key."
+msgid "When enabled, outgoing AuthnRequests and LogoutRequests are signed with the SP private key. This requires the SP certificate and private key above to be set, and your IdP must be configured to expect signed requests."
 msgstr ""
 
 #: admin/views/page-service-provider.php:193
@@ -1745,7 +1857,7 @@ msgid "Map SAML attributes from your Identity Provider to WooCommerce customer b
 msgstr ""
 
 #: admin/views/page-woocommerce.php:170
-msgid "For each row, enter the SAML attribute name returned by your IdP and select the WooCommerce field it should map to."
+msgid "For each row, enter the SAML attribute name returned by your IdP and choose the billing field, shipping field, or both that it should populate. Rows with no field selected are ignored."
 msgstr ""
 
 #: admin/views/page-woocommerce.php:177
@@ -1890,7 +2002,7 @@ msgid "Shipping country (ISO 3166-1 alpha-2 code)"
 msgstr ""
 
 #: admin/views/page-woocommerce.php:358
-msgid "If a SAML attribute is multi-valued, only the first value will be used. The SSO user is also automatically linked to any existing WooCommerce guest customer record with a matching email address."
+msgid "If a SAML attribute is multi-valued, only its first value is used. After login, the SSO user is also linked to any existing WooCommerce guest customer record with a matching email address; records already owned by another WordPress account are never re-linked."
 msgstr ""
 
 #: admin/views/partials/attribute-mapping-table.php:30
@@ -1910,7 +2022,7 @@ msgid "+ Add Row"
 msgstr ""
 
 #: includes/class-block-visibility.php:177
-#: includes/class-page-restrictor.php:591
+#: includes/class-page-restrictor.php:791
 msgid "This content is restricted."
 msgstr ""
 
@@ -2058,181 +2170,192 @@ msgstr ""
 msgid "No SAML Response received."
 msgstr ""
 
-#: includes/class-login-handler.php:378
+#: includes/class-login-handler.php:381
 msgid "SSO authentication failed. Please try again or contact your administrator."
 msgstr ""
 
-#: includes/class-login-handler.php:497
-#: includes/class-login-handler.php:507
+#: includes/class-login-handler.php:500
+#: includes/class-login-handler.php:510
 msgid "Test mode requires an active admin session."
 msgstr ""
 
-#: includes/class-login-handler.php:614
+#: includes/class-login-handler.php:617
 msgid "Your email domain is not authorized for SSO access."
 msgstr ""
 
-#: includes/class-login-handler.php:643
+#: includes/class-login-handler.php:646
 msgid "No matching WordPress account found. Account creation is disabled."
 msgstr ""
 
-#: includes/class-login-handler.php:663
+#: includes/class-login-handler.php:666
 msgid "Failed to create or retrieve user account."
 msgstr ""
 
-#: includes/class-login-handler.php:685
+#: includes/class-login-handler.php:688
 msgid "Login denied by site policy."
 msgstr ""
 
-#: includes/class-login-handler.php:830
+#: includes/class-login-handler.php:833
 msgid "— or —"
 msgstr ""
 
-#: includes/class-login-handler.php:900
+#: includes/class-login-handler.php:903
 msgid "SSO Error:"
 msgstr ""
 
 #. translators: %s: WordPress site name (the blog/site title)
-#: includes/class-login-handler.php:1051
+#: includes/class-login-handler.php:1054
 #, php-format
 msgid "Sign In — %s"
 msgstr ""
 
-#: includes/class-login-handler.php:1062
+#: includes/class-login-handler.php:1065
 msgid "Select your identity provider to sign in:"
 msgstr ""
 
-#: includes/class-login-handler.php:1123
+#: includes/class-login-handler.php:1126
 msgid "Sign In"
 msgstr ""
 
-#: includes/class-login-handler.php:1133
+#: includes/class-login-handler.php:1136
 msgid "Click the button below to continue to single sign-on."
 msgstr ""
 
-#: includes/class-login-handler.php:1135
+#: includes/class-login-handler.php:1138
 msgid "Continue to Sign In"
 msgstr ""
 
-#: includes/class-login-handler.php:1748
+#. translators: %s: comma-separated list of SAML attribute names received from the IdP
+#: includes/class-login-handler.php:1674
+#, php-format
+msgid "SSO user creation failed: no email address was found in the SAML assertion. Configure this Identity Provider's Attribute Mapping so an email attribute maps to user_email. Attributes received: %s"
+msgstr ""
+
+#: includes/class-login-handler.php:1675
+msgid "(none)"
+msgstr ""
+
+#: includes/class-login-handler.php:1801
 msgid "Redirecting to Identity Provider..."
 msgstr ""
 
-#: includes/class-login-handler.php:1752
+#: includes/class-login-handler.php:1805
 msgid "JavaScript is disabled. Click the button below to continue."
 msgstr ""
 
-#: includes/class-login-handler.php:1758
-#: includes/class-saml-sp.php:2629
+#: includes/class-login-handler.php:1811
+#: includes/class-saml-sp.php:2691
 msgid "Continue"
 msgstr ""
 
 #: includes/class-media-restriction.php:180
-#: includes/class-media-restriction.php:215
-#: includes/class-media-restriction.php:254
+#: includes/class-media-restriction.php:224
+#: includes/class-media-restriction.php:263
 msgid "File not found."
 msgstr ""
 
 #: includes/class-media-restriction.php:181
-#: includes/class-media-restriction.php:216
-#: includes/class-media-restriction.php:255
+#: includes/class-media-restriction.php:225
+#: includes/class-media-restriction.php:264
 msgid "Not Found"
 msgstr ""
 
-#: includes/class-media-restriction.php:339
+#: includes/class-media-restriction.php:353
 msgid "Access denied. This file requires SSO authentication."
 msgstr ""
 
-#: includes/class-media-restriction.php:340
 #: includes/class-media-restriction.php:354
-#: includes/class-page-restrictor.php:809
+#: includes/class-media-restriction.php:368
+#: includes/class-page-restrictor.php:1009
 msgid "Access Restricted"
 msgstr ""
 
-#: includes/class-media-restriction.php:353
+#: includes/class-media-restriction.php:367
 msgid "You do not have permission to access this file."
 msgstr ""
 
 #. translators: %s: parent post title (linked to edit screen)
-#: includes/class-media-restriction.php:516
+#: includes/class-media-restriction.php:548
 #, php-format
 msgid "Protected via parent: %s"
 msgstr ""
 
-#: includes/class-media-restriction.php:528
+#: includes/class-media-restriction.php:560
 msgid "Protected via directory"
 msgstr ""
 
-#: includes/class-media-restriction.php:534
+#: includes/class-media-restriction.php:566
 msgid "Not protected"
 msgstr ""
 
-#: includes/class-media-restriction.php:538
+#: includes/class-media-restriction.php:570
 msgid "OSSA Protection"
 msgstr ""
 
-#: includes/class-media-restriction.php:541
+#: includes/class-media-restriction.php:573
 msgid "Whether this file is served through the Open Access SSO file proxy."
 msgstr ""
 
-#: includes/class-media-restriction.php:559
+#: includes/class-media-restriction.php:591
 msgid "Open Access SSO: The Media / File Restriction module works best with the Access Control module enabled. Enable it in the plugin dashboard under Enabled Modules."
 msgstr ""
 
-#: includes/class-page-restrictor.php:175
-#: includes/class-page-restrictor.php:182
-#: includes/class-page-restrictor.php:967
+#: includes/class-page-restrictor.php:215
+#: includes/class-page-restrictor.php:222
+#: includes/class-page-restrictor.php:1167
 msgid "Access"
 msgstr ""
 
-#: includes/class-page-restrictor.php:216
-#: includes/class-page-restrictor.php:233
-#: includes/class-page-restrictor.php:309
-#: includes/class-page-restrictor.php:900
-#: includes/class-page-restrictor.php:999
+#: includes/class-page-restrictor.php:256
+#: includes/class-page-restrictor.php:273
+#: includes/class-page-restrictor.php:349
+#: includes/class-page-restrictor.php:1100
+#: includes/class-page-restrictor.php:1199
 msgid "SSO Only"
 msgstr ""
 
-#: includes/class-page-restrictor.php:268
+#: includes/class-page-restrictor.php:308
 msgid "inherited"
 msgstr ""
 
-#: includes/class-page-restrictor.php:294
+#: includes/class-page-restrictor.php:334
 msgid "Access Restriction"
 msgstr ""
 
-#: includes/class-page-restrictor.php:565
+#: includes/class-page-restrictor.php:605
+#: includes/class-page-restrictor.php:648
 msgid "You do not have permission to access this resource."
 msgstr ""
 
-#: includes/class-page-restrictor.php:616
+#: includes/class-page-restrictor.php:816
 msgid "Restricted content"
 msgstr ""
 
-#: includes/class-page-restrictor.php:633
+#: includes/class-page-restrictor.php:833
 msgid "Open Access SSO — Restrict"
 msgstr ""
 
-#: includes/class-page-restrictor.php:668
+#: includes/class-page-restrictor.php:868
 msgid "Select which roles can view this content. Leave all unchecked for no role restriction."
 msgstr ""
 
-#: includes/class-page-restrictor.php:694
+#: includes/class-page-restrictor.php:894
 msgid "Logged in via SSO only"
 msgstr ""
 
-#: includes/class-page-restrictor.php:698
+#: includes/class-page-restrictor.php:898
 msgid "When checked, only users who authenticated via SAML SSO can view this content."
 msgstr ""
 
-#: includes/class-page-restrictor.php:879
+#: includes/class-page-restrictor.php:1079
 msgid "Access Restriction (Roles)"
 msgstr ""
 
-#: includes/class-page-restrictor.php:895
+#: includes/class-page-restrictor.php:1095
 msgid "Restrict all posts in this term to selected roles. Leave unchecked for no role restriction."
 msgstr ""
 
-#: includes/class-page-restrictor.php:909
+#: includes/class-page-restrictor.php:1109
 msgid "Require SSO login for all posts in this term"
 msgstr ""
 
@@ -2413,7 +2536,7 @@ msgstr ""
 
 #: includes/class-saml-sp.php:1690
 #: includes/class-saml-sp.php:1714
-#: includes/class-saml-sp.php:2518
+#: includes/class-saml-sp.php:2580
 msgid "IdP certificate is not configured. Cannot verify SAML Response signature."
 msgstr ""
 
@@ -2510,60 +2633,60 @@ msgstr ""
 msgid "SP entity ID \"%s\" is not in the SAML assertion audience list."
 msgstr ""
 
-#: includes/class-saml-sp.php:2288
+#: includes/class-saml-sp.php:2350
 msgid "SAML Assertion has already been consumed (replay detected)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2326
+#: includes/class-saml-sp.php:2388
 msgid "SAML Response InResponseTo does not match any pending authentication request (possible replay attack or expired request)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2356
+#: includes/class-saml-sp.php:2418
 msgid "LogoutRequest must include a signed root SAML element."
 msgstr ""
 
-#: includes/class-saml-sp.php:2382
+#: includes/class-saml-sp.php:2444
 msgid "Redirect-binding SAML message is missing SigAlg or Signature."
 msgstr ""
 
-#: includes/class-saml-sp.php:2390
+#: includes/class-saml-sp.php:2452
 msgid "Redirect-binding SAML signature is not valid base64."
 msgstr ""
 
-#: includes/class-saml-sp.php:2420
+#: includes/class-saml-sp.php:2482
 msgid "Redirect-binding SAML signature verification failed."
 msgstr ""
 
-#: includes/class-saml-sp.php:2500
+#: includes/class-saml-sp.php:2562
 msgid "Unsupported or insecure Redirect-binding signature algorithm."
 msgstr ""
 
-#: includes/class-saml-sp.php:2578
+#: includes/class-saml-sp.php:2640
 msgid "Failed to DEFLATE-compress the SAML message for redirect binding."
 msgstr ""
 
-#: includes/class-saml-sp.php:2628
+#: includes/class-saml-sp.php:2690
 msgid "Redirecting to your Identity Provider. If you are not redirected, click the button below."
 msgstr ""
 
-#: includes/class-saml-sp.php:2743
+#: includes/class-saml-sp.php:2805
 msgid "Failed to DEFLATE-compress the SAML message for signed redirect binding."
 msgstr ""
 
 #. translators: %s: IdP slug
-#: includes/class-saml-sp.php:2803
+#: includes/class-saml-sp.php:2865
 #, php-format
 msgid "Identity Provider \"%s\" not found."
 msgstr ""
 
 #. translators: %s: IdP slug
-#: includes/class-saml-sp.php:2813
+#: includes/class-saml-sp.php:2875
 #, php-format
 msgid "Identity Provider \"%s\" is disabled."
 msgstr ""
 
 #. translators: %s: invalid timestamp string
-#: includes/class-saml-sp.php:2915
+#: includes/class-saml-sp.php:2977
 #, php-format
 msgid "Invalid SAML timestamp format: %s"
 msgstr ""
@@ -2648,15 +2771,15 @@ msgstr ""
 msgid "Shipping Company"
 msgstr ""
 
-#: includes/helpers.php:371
+#: includes/helpers.php:419
 msgid "Empty XML document."
 msgstr ""
 
-#: includes/helpers.php:377
+#: includes/helpers.php:425
 msgid "XML DOCTYPE declarations are not allowed."
 msgstr ""
 
-#: includes/helpers.php:393
+#: includes/helpers.php:441
 msgid "Failed to parse XML document."
 msgstr ""
 
