@@ -322,13 +322,7 @@ class Role_Mapper implements Module_Interface {
 
 		if ( $deny_unmapped && empty( $resolved_roles ) ) {
 			wp_logout();
-			wp_safe_redirect(
-				add_query_arg(
-					'oasso_error',
-					rawurlencode( __( 'Login denied: no matching role mapping found for your account.', 'open-access-sso' ) ),
-					wp_login_url()
-				)
-			);
+			wp_safe_redirect( oasso_login_error_url( __( 'Login denied: no matching role mapping found for your account.', 'open-access-sso' ) ) );
 			exit;
 		}
 

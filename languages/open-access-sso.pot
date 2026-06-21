@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Open Access SSO 2.1.5\n"
+"Project-Id-Version: Open Access SSO 2.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/open-access-sso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-06-20T13:57:20+00:00\n"
+"POT-Creation-Date: 2026-06-20T21:51:33+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: open-access-sso\n"
@@ -130,22 +130,22 @@ msgstr ""
 #: admin/class-admin.php:670
 #: admin/class-admin.php:700
 #: admin/class-admin.php:773
-#: admin/class-admin.php:887
-#: admin/class-admin.php:952
-#: admin/class-admin.php:1033
-#: admin/class-admin.php:1084
-#: admin/class-admin.php:1154
-#: admin/class-admin.php:1209
-#: admin/class-admin.php:1250
-#: admin/class-admin.php:1278
-#: admin/class-admin.php:1870
-#: admin/class-admin.php:1901
-#: admin/class-admin.php:1928
-#: admin/class-admin.php:1966
-#: admin/class-admin.php:2013
-#: admin/class-admin.php:2056
-#: admin/class-admin.php:2106
-#: admin/class-admin.php:2176
+#: admin/class-admin.php:891
+#: admin/class-admin.php:956
+#: admin/class-admin.php:1037
+#: admin/class-admin.php:1088
+#: admin/class-admin.php:1158
+#: admin/class-admin.php:1213
+#: admin/class-admin.php:1254
+#: admin/class-admin.php:1282
+#: admin/class-admin.php:1876
+#: admin/class-admin.php:1907
+#: admin/class-admin.php:1934
+#: admin/class-admin.php:1972
+#: admin/class-admin.php:2019
+#: admin/class-admin.php:2062
+#: admin/class-admin.php:2112
+#: admin/class-admin.php:2182
 msgid "Security check failed."
 msgstr ""
 
@@ -161,79 +161,79 @@ msgstr ""
 msgid "Please provide a metadata XML file or URL."
 msgstr ""
 
-#: admin/class-admin.php:796
+#: admin/class-admin.php:800
 msgid "The emergency bypass key must be at least 24 characters. Use a long, random value."
 msgstr ""
 
-#: admin/class-admin.php:827
+#: admin/class-admin.php:831
 msgid "Encryption: "
 msgstr ""
 
-#: admin/class-admin.php:893
-#: admin/class-admin.php:958
-#: admin/class-admin.php:1090
-#: admin/class-admin.php:1972
-#: admin/class-admin.php:2101
-#: admin/class-admin.php:2171
+#: admin/class-admin.php:897
+#: admin/class-admin.php:962
+#: admin/class-admin.php:1094
+#: admin/class-admin.php:1978
+#: admin/class-admin.php:2107
+#: admin/class-admin.php:2177
 msgid "No IdP selected."
 msgstr ""
 
-#: admin/class-admin.php:1185
+#: admin/class-admin.php:1189
 msgid "The certificate is not valid PEM-encoded X.509."
 msgstr ""
 
-#: admin/class-admin.php:1190
+#: admin/class-admin.php:1194
 msgid "The private key is not valid PEM format."
 msgstr ""
 
-#: admin/class-admin.php:1194
+#: admin/class-admin.php:1198
 msgid "The certificate and private key do not match."
 msgstr ""
 
-#: admin/class-admin.php:1258
+#: admin/class-admin.php:1262
 msgid "Failed to generate configuration export."
 msgstr ""
 
-#: admin/class-admin.php:1282
+#: admin/class-admin.php:1286
 msgid "Please confirm that the current plugin configuration should be replaced."
 msgstr ""
 
-#: admin/class-admin.php:1287
+#: admin/class-admin.php:1291
 msgid "Please choose a configuration JSON file to import."
 msgstr ""
 
-#: admin/class-admin.php:1300
+#: admin/class-admin.php:1304
 msgid "The selected configuration file is empty or unreadable."
 msgstr ""
 
-#: admin/class-admin.php:1306
+#: admin/class-admin.php:1310
 msgid "The configuration file does not contain valid JSON."
 msgstr ""
 
-#: admin/class-admin.php:1311
+#: admin/class-admin.php:1315
 msgid "This configuration file was not exported by Open Access SSO."
 msgstr ""
 
-#: admin/class-admin.php:1316
+#: admin/class-admin.php:1320
 msgid "Unsupported configuration schema version."
 msgstr ""
 
-#: admin/class-admin.php:1321
+#: admin/class-admin.php:1325
 msgid "The configuration file is missing required Open Access SSO data sections."
 msgstr ""
 
-#: admin/class-admin.php:2052
-#: admin/class-admin.php:2097
-#: admin/class-admin.php:2167
+#: admin/class-admin.php:2058
+#: admin/class-admin.php:2103
+#: admin/class-admin.php:2173
 msgid "Permission denied."
 msgstr ""
 
-#: admin/class-admin.php:2113
-#: admin/class-admin.php:2183
+#: admin/class-admin.php:2119
+#: admin/class-admin.php:2189
 msgid "Identity Provider not found."
 msgstr ""
 
-#: admin/class-admin.php:2130
+#: admin/class-admin.php:2136
 msgid "Pending certificate not found."
 msgstr ""
 
@@ -330,7 +330,7 @@ msgstr ""
 
 #: admin/views/page-access-control.php:217
 #: admin/views/page-audit-log.php:258
-#: admin/views/page-dashboard.php:288
+#: admin/views/page-dashboard.php:315
 #: admin/views/page-service-provider.php:218
 msgid "Save Settings"
 msgstr ""
@@ -669,107 +669,135 @@ msgstr ""
 msgid "Two bypass paths: (1) add define('OASSO_BYPASS', true); to wp-config.php to disable Force SSO entirely, or (2) set a Bypass Secret Key below and visit your site with ?oasso_bypass_key=YOUR_KEY to bypass for the current browser session."
 msgstr ""
 
-#: admin/views/page-dashboard.php:181
+#: admin/views/page-dashboard.php:178
+msgid "While Force SSO is on, native username/password sign-in is rejected (admins included — recover with the bypass key above or define('OASSO_BYPASS', true); in wp-config.php), and XML-RPC and Application Passwords are disabled unless re-enabled below."
+msgstr ""
+
+#: admin/views/page-dashboard.php:183
+msgid "Allow Application Passwords"
+msgstr ""
+
+#: admin/views/page-dashboard.php:187
+msgid "Keep Application Passwords working while Force SSO is on"
+msgstr ""
+
+#: admin/views/page-dashboard.php:190
+msgid "Off by default. Only takes effect when Force SSO is enabled. Application Passwords are per-application tokens for API/mobile integrations that bypass the IdP and any MFA, so enable this only for integrations you trust, and revoke unused passwords (e.g. when offboarding a user)."
+msgstr ""
+
+#: admin/views/page-dashboard.php:195
+msgid "Allow XML-RPC"
+msgstr ""
+
+#: admin/views/page-dashboard.php:199
+msgid "Keep XML-RPC working while Force SSO is on"
+msgstr ""
+
+#: admin/views/page-dashboard.php:202
+msgid "Off by default. Only takes effect when Force SSO is enabled. Re-enabling restores XML-RPC, including username/password (basic) authentication — the classic brute-force surface. Leave off unless a legacy integration requires XML-RPC."
+msgstr ""
+
+#: admin/views/page-dashboard.php:208
 msgid "Bypass Secret Key"
 msgstr ""
 
-#: admin/views/page-dashboard.php:186
+#: admin/views/page-dashboard.php:213
 msgid "Optional. A key for URL-based emergency bypass: visit your site with ?oasso_bypass_key=YOUR_KEY to bypass Force SSO for the current browser session without editing wp-config.php. Must be at least 24 characters; use a long, random value, as this key short-circuits SSO. Leave blank to disable URL-based bypass."
 msgstr ""
 
-#: admin/views/page-dashboard.php:192
+#: admin/views/page-dashboard.php:219
 msgid "Clock Skew Tolerance"
 msgstr ""
 
-#: admin/views/page-dashboard.php:196
+#: admin/views/page-dashboard.php:223
 msgid "seconds"
 msgstr ""
 
-#: admin/views/page-dashboard.php:198
+#: admin/views/page-dashboard.php:225
 msgid "Allowed difference between this site's clock and the IdP's when validating assertion timestamps (NotBefore / NotOnOrAfter). Range 0-600 seconds; default 120. Increase only if legitimate logins fail with timestamp errors."
 msgstr ""
 
-#: admin/views/page-dashboard.php:203
+#: admin/views/page-dashboard.php:230
 msgid "Auto-Create Users"
 msgstr ""
 
-#: admin/views/page-dashboard.php:207
+#: admin/views/page-dashboard.php:234
 msgid "Automatically create a WordPress account for first-time SSO users"
 msgstr ""
 
-#: admin/views/page-dashboard.php:210
+#: admin/views/page-dashboard.php:237
 msgid "On by default. When off, only people who already have a matching WordPress account can log in via SSO; everyone else is rejected."
 msgstr ""
 
-#: admin/views/page-dashboard.php:215
+#: admin/views/page-dashboard.php:242
 msgid "Link Existing Users by Email"
 msgstr ""
 
-#: admin/views/page-dashboard.php:219
+#: admin/views/page-dashboard.php:246
 msgid "On first SSO, link to an existing WordPress account if the email matches"
 msgstr ""
 
-#: admin/views/page-dashboard.php:222
+#: admin/views/page-dashboard.php:249
 msgid "Disabled by default. When enabled, first-time SSO users are matched to existing accounts by email. Never links administrators or accounts already tied to a different IdP. Leave off unless your IdP is fully trusted."
 msgstr ""
 
-#: admin/views/page-dashboard.php:227
+#: admin/views/page-dashboard.php:254
 msgid "Allow IdP to Update User Email"
 msgstr ""
 
-#: admin/views/page-dashboard.php:231
+#: admin/views/page-dashboard.php:258
 msgid "Let subsequent SSO logins change the user_email attribute"
 msgstr ""
 
-#: admin/views/page-dashboard.php:234
+#: admin/views/page-dashboard.php:261
 msgid "Disabled by default. When disabled, the email captured at account creation is locked. A compromised IdP cannot move an existing user to an attacker-controlled email."
 msgstr ""
 
-#: admin/views/page-dashboard.php:239
+#: admin/views/page-dashboard.php:266
 msgid "Allow Administrator-Level Roles via SSO"
 msgstr ""
 
-#: admin/views/page-dashboard.php:243
+#: admin/views/page-dashboard.php:270
 msgid "Let role-mapping rules assign administrator-level roles"
 msgstr ""
 
-#: admin/views/page-dashboard.php:246
+#: admin/views/page-dashboard.php:273
 msgid "Disabled by default. When disabled, SSO will not grant any role that carries administrator-level capabilities (manage_options, edit_users, etc.); such users receive the default role instead. Enable only if you deliberately map an IdP identity or group to an administrator-level role, and your IdP is fully trusted."
 msgstr ""
 
-#: admin/views/page-dashboard.php:251
+#: admin/views/page-dashboard.php:278
 msgid "Hide Admin Bar for Subscribers"
 msgstr ""
 
-#: admin/views/page-dashboard.php:255
+#: admin/views/page-dashboard.php:282
 msgid "Hide the front-end admin toolbar for users whose only role is Subscriber"
 msgstr ""
 
-#: admin/views/page-dashboard.php:258
+#: admin/views/page-dashboard.php:285
 msgid "Off by default. Affects only the toolbar shown on the front end; it does not change any capabilities."
 msgstr ""
 
-#: admin/views/page-dashboard.php:263
+#: admin/views/page-dashboard.php:290
 msgid "Remember SSO Logins"
 msgstr ""
 
-#: admin/views/page-dashboard.php:267
+#: admin/views/page-dashboard.php:294
 msgid "Keep SSO users logged in for 14 days (otherwise 2 days)"
 msgstr ""
 
-#: admin/views/page-dashboard.php:270
+#: admin/views/page-dashboard.php:297
 msgid "Disabled by default. When enabled, the WordPress auth cookie issued after a successful SSO login uses the longer \"Remember Me\" lifetime. Match this to your IdP's session policy — long sessions are convenient but increase the window of exposure if a session cookie is stolen."
 msgstr ""
 
-#: admin/views/page-dashboard.php:275
+#: admin/views/page-dashboard.php:302
 msgid "Enable Debug Logging"
 msgstr ""
 
-#: admin/views/page-dashboard.php:279
+#: admin/views/page-dashboard.php:306
 msgid "Record SAML request/response events for troubleshooting"
 msgstr ""
 
-#: admin/views/page-dashboard.php:282
+#: admin/views/page-dashboard.php:309
 msgid "Off by default. Logs can contain user identifiers and SAML attribute values, so turn this off again once you have finished diagnosing an issue."
 msgstr ""
 
@@ -1112,8 +1140,8 @@ msgstr ""
 #. translators: %s: IdP display name
 #. translators: %s: IdP display name shown on the chooser button
 #: admin/views/page-idp-edit.php:475
-#: includes/class-login-handler.php:852
-#: includes/class-login-handler.php:1081
+#: includes/class-login-handler.php:848
+#: includes/class-login-handler.php:1199
 #, php-format
 msgid "Sign in with %s"
 msgstr ""
@@ -2150,100 +2178,105 @@ msgstr ""
 msgid "Metadata URL returned an empty response."
 msgstr ""
 
-#: includes/class-login-handler.php:236
+#: includes/class-login-handler.php:252
 msgid "You do not have permission to perform this action."
 msgstr ""
 
-#: includes/class-login-handler.php:247
+#: includes/class-login-handler.php:263
 msgid "Security check failed. Please return to the admin and try the test link again."
 msgstr ""
 
-#: includes/class-login-handler.php:256
+#: includes/class-login-handler.php:272
 msgid "No enabled Identity Providers found."
 msgstr ""
 
-#: includes/class-login-handler.php:264
+#: includes/class-login-handler.php:280
 msgid "The selected Identity Provider is not enabled."
 msgstr ""
 
-#: includes/class-login-handler.php:340
+#: includes/class-login-handler.php:355
 msgid "No SAML Response received."
 msgstr ""
 
-#: includes/class-login-handler.php:381
+#: includes/class-login-handler.php:392
 msgid "SSO authentication failed. Please try again or contact your administrator."
 msgstr ""
 
-#: includes/class-login-handler.php:500
-#: includes/class-login-handler.php:510
+#: includes/class-login-handler.php:507
+#: includes/class-login-handler.php:515
 msgid "Test mode requires an active admin session."
 msgstr ""
 
-#: includes/class-login-handler.php:617
+#: includes/class-login-handler.php:621
 msgid "Your email domain is not authorized for SSO access."
 msgstr ""
 
-#: includes/class-login-handler.php:646
+#: includes/class-login-handler.php:647
 msgid "No matching WordPress account found. Account creation is disabled."
 msgstr ""
 
-#: includes/class-login-handler.php:666
+#: includes/class-login-handler.php:660
+#: includes/class-login-handler.php:671
 msgid "Failed to create or retrieve user account."
 msgstr ""
 
-#: includes/class-login-handler.php:688
+#: includes/class-login-handler.php:687
 msgid "Login denied by site policy."
 msgstr ""
 
-#: includes/class-login-handler.php:833
+#: includes/class-login-handler.php:829
 msgid "— or —"
 msgstr ""
 
-#: includes/class-login-handler.php:903
+#: includes/class-login-handler.php:962
+msgid "Password sign-in is disabled. Please sign in through your organization's single sign-on."
+msgstr ""
+
+#: includes/class-login-handler.php:1019
 msgid "SSO Error:"
 msgstr ""
 
 #. translators: %s: WordPress site name (the blog/site title)
-#: includes/class-login-handler.php:1054
+#: includes/class-login-handler.php:1172
 #, php-format
 msgid "Sign In — %s"
 msgstr ""
 
-#: includes/class-login-handler.php:1065
+#: includes/class-login-handler.php:1183
 msgid "Select your identity provider to sign in:"
 msgstr ""
 
-#: includes/class-login-handler.php:1126
+#: includes/class-login-handler.php:1244
 msgid "Sign In"
 msgstr ""
 
-#: includes/class-login-handler.php:1136
+#: includes/class-login-handler.php:1254
 msgid "Click the button below to continue to single sign-on."
 msgstr ""
 
-#: includes/class-login-handler.php:1138
+#: includes/class-login-handler.php:1256
 msgid "Continue to Sign In"
 msgstr ""
 
 #. translators: %s: comma-separated list of SAML attribute names received from the IdP
-#: includes/class-login-handler.php:1674
+#: includes/class-login-handler.php:1793
 #, php-format
 msgid "SSO user creation failed: no email address was found in the SAML assertion. Configure this Identity Provider's Attribute Mapping so an email attribute maps to user_email. Attributes received: %s"
 msgstr ""
 
-#: includes/class-login-handler.php:1675
+#: includes/class-login-handler.php:1794
 msgid "(none)"
 msgstr ""
 
-#: includes/class-login-handler.php:1801
+#: includes/class-login-handler.php:1920
 msgid "Redirecting to Identity Provider..."
 msgstr ""
 
-#: includes/class-login-handler.php:1805
+#: includes/class-login-handler.php:1924
 msgid "JavaScript is disabled. Click the button below to continue."
 msgstr ""
 
-#: includes/class-login-handler.php:1811
+#: includes/class-login-handler.php:1930
 #: includes/class-saml-sp.php:2691
 msgid "Continue"
 msgstr ""
@@ -2365,7 +2398,7 @@ msgstr ""
 msgid "Open Access SSO could not decrypt the stored value of \"%s\". Your WordPress AUTH_KEY may have been rotated. Re-enter this value on the Service Provider settings page to recover."
 msgstr ""
 
-#: includes/class-role-mapper.php:328
+#: includes/class-role-mapper.php:325
 msgid "Login denied: no matching role mapping found for your account."
 msgstr ""
 
@@ -2771,15 +2804,15 @@ msgstr ""
 msgid "Shipping Company"
 msgstr ""
 
-#: includes/helpers.php:419
+#: includes/helpers.php:520
 msgid "Empty XML document."
 msgstr ""
 
-#: includes/helpers.php:425
+#: includes/helpers.php:526
 msgid "XML DOCTYPE declarations are not allowed."
 msgstr ""
 
-#: includes/helpers.php:441
+#: includes/helpers.php:542
 msgid "Failed to parse XML document."
 msgstr ""
 

@@ -787,6 +787,10 @@ class Admin implements Module_Interface {
 			oasso_update_setting( 'allow_privileged_roles', isset( $_POST['allow_privileged_roles'] ) );
 			oasso_update_setting( 'hide_admin_bar_subscribers', isset( $_POST['hide_admin_bar_subscribers'] ) );
 			oasso_update_setting( 'sso_remember_me', isset( $_POST['sso_remember_me'] ) );
+			// Force-SSO API surfaces (default off — secure by default). Only
+			// take effect when force_sso is on; see Login_Handler guards (A1).
+			oasso_update_setting( 'force_sso_allow_app_passwords', isset( $_POST['force_sso_allow_app_passwords'] ) );
+			oasso_update_setting( 'force_sso_allow_xmlrpc', isset( $_POST['force_sso_allow_xmlrpc'] ) );
 			oasso_update_setting( 'debug_mode', isset( $_POST['debug_mode'] ) );
 			$bypass_key_raw = isset( $_POST['bypass_secret_key'] ) ? sanitize_text_field( wp_unslash( $_POST['bypass_secret_key'] ) ) : '';
 			// Reject weak bypass keys. The key short-circuits all SSO, so
@@ -1611,6 +1615,8 @@ class Admin implements Module_Interface {
 			'allow_sha1_fallback',
 			'allow_legacy_decryption_algorithms',
 			'media_protected_dir_require_sso',
+			'force_sso_allow_app_passwords',
+			'force_sso_allow_xmlrpc',
 		);
 
 		foreach ( $bool_keys as $key ) {

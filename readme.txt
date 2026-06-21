@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, single-sign-on, login, authentication
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 2.1.5
+Stable tag: 2.2.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -179,6 +179,12 @@ Have a feature request? Open an issue on the project repository.
 
 == Changelog ==
 
+= 2.2.0 =
+* Security (Force SSO): when Force SSO is enabled it is now enforced at the authentication layer, not just on the login page. Native username/password sign-in (including over XML-RPC) is rejected, and Application Passwords and XML-RPC are disabled, so a leftover local password, an XML-RPC client, or an Application Password can no longer bypass single sign-on and the central deprovisioning and MFA it provides (CWE-287). The emergency bypass still restores local access (the `OASSO_BYPASS` wp-config constant or the bypass secret key), and sign-in is never enforced while no Identity Provider is enabled, so a misconfiguration cannot lock you out.
+* New: two opt-in settings under General Settings, both off by default — "Allow Application Passwords" and "Allow XML-RPC" — re-enable those API surfaces while Force SSO is on, for a site that relies on a trusted integration. Re-enabling XML-RPC also restores its username/password (basic) authentication, the classic brute-force surface, so leave it off unless a legacy integration needs it.
+* Hardening: the SSO error message shown on the login screen after a failed sign-in is now carried by a short-lived signed token, so an arbitrary `?oasso_error=` value can no longer suppress the Force-SSO redirect or render chosen text on the login page.
+* Note: this does not change a site that does not use Force SSO. Real SSO sign-in, the bypass paths, and existing logged-in sessions are unaffected.
+
 = 2.1.5 =
 * Security (access control): restricted media and posts no longer leak through secondary read paths. The REST media endpoint now hides a restricted attachment's metadata and real file URL, including when the restriction is inherited from the attachment's parent post (CWE-639); and restricted posts are excluded from REST search results and the XML sitemap (`wp-sitemap.xml`) for visitors who are not allowed to see them (CWE-200).
 * Security (media): new optional "Require SSO for the protected directory" setting under Access Control (off by default). When enabled, files in the protected uploads directory may be downloaded only by users who signed in through SSO — enforced on both the `oasso-protected/` and `oasso-file/` delivery routes (CWE-276).
@@ -239,6 +245,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 2.2.0 =
+Force SSO now blocks native password sign-in and disables XML-RPC + Application Passwords by default (CWE-287), enforced at the auth layer. Recover via OASSO_BYPASS or the bypass key. For a trusted API integration, re-enable Application Passwords or XML-RPC under General Settings.
 
 = 2.1.5 =
 Security hardening (REST media/search/sitemap, replay, privilege-meta) plus a multi-IdP sign-in fix. Behavior change: SSO auto-creates accounts only when the email comes from the IdP attribute mapping (no NameID/loose-key guessing); set your IdP email mapping if needed.

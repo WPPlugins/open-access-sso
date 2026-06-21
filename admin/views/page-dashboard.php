@@ -174,6 +174,33 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 						<p class="description">
 							<?php esc_html_e( 'Two bypass paths: (1) add define(\'OASSO_BYPASS\', true); to wp-config.php to disable Force SSO entirely, or (2) set a Bypass Secret Key below and visit your site with ?oasso_bypass_key=YOUR_KEY to bypass for the current browser session.', 'open-access-sso' ); ?>
 						</p>
+						<p class="description">
+							<?php esc_html_e( 'While Force SSO is on, native username/password sign-in is rejected (admins included — recover with the bypass key above or define(\'OASSO_BYPASS\', true); in wp-config.php), and XML-RPC and Application Passwords are disabled unless re-enabled below.', 'open-access-sso' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Allow Application Passwords', 'open-access-sso' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="force_sso_allow_app_passwords" value="1" <?php checked( oasso_get_setting( 'force_sso_allow_app_passwords', false ) ); ?> />
+							<?php esc_html_e( 'Keep Application Passwords working while Force SSO is on', 'open-access-sso' ); ?>
+						</label>
+						<p class="description">
+							<?php esc_html_e( 'Off by default. Only takes effect when Force SSO is enabled. Application Passwords are per-application tokens for API/mobile integrations that bypass the IdP and any MFA, so enable this only for integrations you trust, and revoke unused passwords (e.g. when offboarding a user).', 'open-access-sso' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Allow XML-RPC', 'open-access-sso' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="force_sso_allow_xmlrpc" value="1" <?php checked( oasso_get_setting( 'force_sso_allow_xmlrpc', false ) ); ?> />
+							<?php esc_html_e( 'Keep XML-RPC working while Force SSO is on', 'open-access-sso' ); ?>
+						</label>
+						<p class="description">
+							<?php esc_html_e( 'Off by default. Only takes effect when Force SSO is enabled. Re-enabling restores XML-RPC, including username/password (basic) authentication — the classic brute-force surface. Leave off unless a legacy integration requires XML-RPC.', 'open-access-sso' ); ?>
+						</p>
 					</td>
 				</tr>
 				<tr>

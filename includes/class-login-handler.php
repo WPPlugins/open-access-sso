@@ -83,6 +83,11 @@ class Login_Handler implements Module_Interface {
 		// requests, where Admin::is_available() returns false and that
 		// module's init() never runs.
 		add_action( 'after_setup_theme', array( $this, 'maybe_hide_admin_bar' ) );
+
+		// Force-SSO credential guards (reject native password / XML-RPC /
+		// Application-Password auth when Force SSO is on). Registered here so
+		// mixed-mode sites pay no overhead. See A1 (CWE-287).
+		$this->register_force_sso_auth_guards();
 	}
 
 	/**
@@ -347,9 +352,7 @@ class Login_Handler implements Module_Interface {
 	public function handle_acs(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- SAML Response is posted by an external IdP; nonce verification is not possible.
 		if ( empty( $_POST['SAMLResponse'] ) ) {
-			wp_safe_redirect(
-				add_query_arg( 'oasso_error', rawurlencode( __( 'No SAML Response received.', 'open-access-sso' ) ), wp_login_url() )
-			);
+			wp_safe_redirect( oasso_login_error_url( __( 'No SAML Response received.', 'open-access-sso' ) ) );
 			exit;
 		}
 
@@ -386,13 +389,7 @@ class Login_Handler implements Module_Interface {
 				is_array( $idp_config_data ) ? $idp_config_data : array()
 			);
 
-			wp_safe_redirect(
-				add_query_arg(
-					'oasso_error',
-					rawurlencode( __( 'SSO authentication failed. Please try again or contact your administrator.', 'open-access-sso' ) ),
-					wp_login_url()
-				)
-			);
+			wp_safe_redirect( oasso_login_error_url( __( 'SSO authentication failed. Please try again or contact your administrator.', 'open-access-sso' ) ) );
 			exit;
 		}
 
@@ -507,9 +504,7 @@ class Login_Handler implements Module_Interface {
 			$user_id = $admin_user_id;
 
 			if ( ! user_can( $user_id, 'manage_options' ) ) {
-				wp_safe_redirect(
-					add_query_arg( 'oasso_error', rawurlencode( __( 'Test mode requires an active admin session.', 'open-access-sso' ) ), wp_login_url() )
-				);
+				wp_safe_redirect( oasso_login_error_url( __( 'Test mode requires an active admin session.', 'open-access-sso' ) ) );
 				exit;
 			}
 		} else {
@@ -517,9 +512,7 @@ class Login_Handler implements Module_Interface {
 			// on the cross-origin POST. Works in the Lax+POST 2-min carveout
 			// or when no cross-origin POST is involved (IdP-initiated edge).
 			if ( ! is_user_logged_in() || ! current_user_can( 'manage_options' ) ) {
-				wp_safe_redirect(
-					add_query_arg( 'oasso_error', rawurlencode( __( 'Test mode requires an active admin session.', 'open-access-sso' ) ), wp_login_url() )
-				);
+				wp_safe_redirect( oasso_login_error_url( __( 'Test mode requires an active admin session.', 'open-access-sso' ) ) );
 				exit;
 			}
 			$user_id = get_current_user_id();
@@ -625,7 +618,7 @@ class Login_Handler implements Module_Interface {
 
 				if ( ( 'allow' === $mode && ! $domain_match ) || ( 'deny' === $mode && $domain_match ) ) {
 					Debug_Logger::log( 'login_denied', 'Email domain not authorized (pre-create check)', array( 'email' => $pre_email, 'domain' => $email_domain ) );
-					wp_safe_redirect( add_query_arg( 'oasso_error', rawurlencode( __( 'Your email domain is not authorized for SSO access.', 'open-access-sso' ) ), wp_login_url() ) );
+					wp_safe_redirect( oasso_login_error_url( __( 'Your email domain is not authorized for SSO access.', 'open-access-sso' ) ) );
 					exit;
 				}
 			}
@@ -651,13 +644,7 @@ class Login_Handler implements Module_Interface {
 						'name_id'  => $name_id,
 					)
 				);
-				wp_safe_redirect(
-					add_query_arg(
-						'oasso_error',
-						rawurlencode( __( 'No matching WordPress account found. Account creation is disabled.', 'open-access-sso' ) ),
-						wp_login_url()
-					)
-				);
+				wp_safe_redirect( oasso_login_error_url( __( 'No matching WordPress account found. Account creation is disabled.', 'open-access-sso' ) ) );
 				exit;
 			}
 		}
@@ -681,13 +668,7 @@ class Login_Handler implements Module_Interface {
 					'attribute_keys' => array_keys( $attributes ),
 				)
 			);
-			wp_safe_redirect(
-				add_query_arg(
-					'oasso_error',
-					rawurlencode( __( 'Failed to create or retrieve user account.', 'open-access-sso' ) ),
-					wp_login_url()
-				)
-			);
+			wp_safe_redirect( oasso_login_error_url( __( 'Failed to create or retrieve user account.', 'open-access-sso' ) ) );
 			exit;
 		}
 
@@ -703,13 +684,7 @@ class Login_Handler implements Module_Interface {
 					'email'    => $user->user_email,
 				)
 			);
-			wp_safe_redirect(
-				add_query_arg(
-					'oasso_error',
-					rawurlencode( __( 'Login denied by site policy.', 'open-access-sso' ) ),
-					wp_login_url()
-				)
-			);
+			wp_safe_redirect( oasso_login_error_url( __( 'Login denied by site policy.', 'open-access-sso' ) ) );
 			exit;
 		}
 
@@ -899,11 +874,134 @@ class Login_Handler implements Module_Interface {
 		echo '</div>';
 	}
 
+	/*
+	|----------------------------------------------------------------------
+	| Force-SSO Credential Guards (A1 / CWE-287)
+	|----------------------------------------------------------------------
+	*/
+
+	/**
+	 * Register the Force-SSO credential-layer guards.
+	 *
+	 * Only registers when Force SSO is on (a stored, request-stable setting),
+	 * so mixed-mode sites add no filters. The dynamic parts (emergency bypass,
+	 * whether any IdP is enabled) are re-checked per request in
+	 * force_sso_guard_active().
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return void
+	 */
+	private function register_force_sso_auth_guards(): void {
+		if ( ! oasso_get_setting( 'force_sso', false ) ) {
+			return;
+		}
+
+		// Reject native username/password auth (interactive wp-login.php POST
+		// and XML-RPC basic auth). Application Passwords use a different
+		// authenticate hook and are handled by force_sso_disable_app_passwords().
+		add_filter( 'wp_authenticate_user', array( $this, 'force_sso_reject_password_auth' ), 10, 1 );
+
+		// Disable XML-RPC and Application Passwords unless explicitly re-enabled.
+		add_filter( 'xmlrpc_enabled', array( $this, 'force_sso_disable_xmlrpc' ), 10, 1 );
+		add_filter( 'wp_is_application_passwords_available', array( $this, 'force_sso_disable_app_passwords' ), 10, 1 );
+	}
+
+	/**
+	 * Whether the Force-SSO credential guards should block this request.
+	 *
+	 * True when Force SSO is on, at least one IdP is enabled (so toggling
+	 * Force SSO with no IdP configured cannot hard-lock the operator out), and
+	 * no emergency bypass is active (OASSO_BYPASS constant, signed cookie, or
+	 * the secret bypass key — the same predicate the other enforcement sites use).
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return bool
+	 */
+	private function force_sso_guard_active(): bool {
+		if ( ! oasso_get_setting( 'force_sso', false ) ) {
+			return false;
+		}
+		if ( empty( $this->idp_config->get_enabled() ) ) {
+			return false;
+		}
+		if ( oasso_is_bypass_active() ) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * `wp_authenticate_user` filter: reject native username/password auth under
+	 * Force SSO.
+	 *
+	 * Fires only on the username/password path (interactive login + XML-RPC
+	 * basic auth) — never for Application Passwords, cookie auth, or the
+	 * plugin's own SSO (which sets the auth cookie directly). XML-RPC requests
+	 * are exempted when the operator ticked force_sso_allow_xmlrpc.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param \WP_User|\WP_Error|mixed $user User (or error) from earlier filters.
+	 *
+	 * @return \WP_User|\WP_Error|mixed
+	 */
+	public function force_sso_reject_password_auth( $user ) {
+		if ( ! $this->force_sso_guard_active() ) {
+			return $user;
+		}
+
+		// XML-RPC basic auth is allowed only when the operator opted in.
+		if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST && oasso_get_setting( 'force_sso_allow_xmlrpc', false ) ) {
+			return $user;
+		}
+
+		return new \WP_Error(
+			'oasso_force_sso',
+			__( 'Password sign-in is disabled. Please sign in through your organization\'s single sign-on.', 'open-access-sso' )
+		);
+	}
+
+	/**
+	 * `xmlrpc_enabled` filter: disable XML-RPC under Force SSO unless opted in.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param bool $enabled Whether XML-RPC is currently enabled.
+	 *
+	 * @return bool
+	 */
+	public function force_sso_disable_xmlrpc( $enabled ): bool {
+		if ( $this->force_sso_guard_active() && ! oasso_get_setting( 'force_sso_allow_xmlrpc', false ) ) {
+			return false;
+		}
+		return (bool) $enabled;
+	}
+
+	/**
+	 * `wp_is_application_passwords_available` filter: disable Application
+	 * Passwords under Force SSO unless opted in.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param bool $available Whether Application Passwords are currently available.
+	 *
+	 * @return bool
+	 */
+	public function force_sso_disable_app_passwords( $available ): bool {
+		if ( $this->force_sso_guard_active() && ! oasso_get_setting( 'force_sso_allow_app_passwords', false ) ) {
+			return false;
+		}
+		return (bool) $available;
+	}
+
 	/**
 	 * Display SAML SSO error messages on the login page.
 	 *
-	 * Hooked to the `login_message` filter. Checks for the `oasso_error`
-	 * query parameter and renders a styled error message.
+	 * Hooked to the `login_message` filter. Renders a styled error message
+	 * when a valid, plugin-signed `oasso_error` token is present (validated
+	 * via oasso_verify_login_error_token()).
 	 *
 	 * @since 1.0.0
 	 *
@@ -912,13 +1010,10 @@ class Login_Handler implements Module_Interface {
 	 * @return string Modified login message HTML.
 	 */
 	public function render_login_error( string $message ): string {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading a display-only error parameter.
-		if ( empty( $_GET['oasso_error'] ) ) {
+		$error = oasso_verify_login_error_token();
+		if ( null === $error ) {
 			return $message;
 		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$error = sanitize_text_field( wp_unslash( $_GET['oasso_error'] ) );
 
 		$message .= '<div id="login_error" class="notice notice-error">';
 		$message .= '<strong>' . esc_html__( 'SSO Error:', 'open-access-sso' ) . '</strong> ';
@@ -985,9 +1080,11 @@ class Login_Handler implements Module_Interface {
 			return;
 		}
 
-		// Allow error messages to display on wp-login.php.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( isset( $_GET['oasso_error'] ) && '' !== $_GET['oasso_error'] ) {
+		// Allow a plugin-signed, unexpired SSO error to display on wp-login.php
+		// so a real SSO failure does not immediately bounce back to the IdP in a
+		// loop. A raw/forged/expired oasso_error param is ignored — only a token
+		// this plugin signed suppresses the force-redirect.
+		if ( null !== oasso_verify_login_error_token() ) {
 			return;
 		}
 

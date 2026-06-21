@@ -378,6 +378,107 @@ function oasso_is_bypass_active(): bool {
 
 /*
 |--------------------------------------------------------------------------
+| Signed login-error tokens
+|--------------------------------------------------------------------------
+|
+| A failed SSO redirects to wp-login.php to show the reason. The Force-SSO
+| login gate must let that page render (otherwise it would bounce straight
+| back to the IdP in a loop), but it must NOT trust a raw, attacker-supplied
+| ?oasso_error= param to decide "we are legitimately post-failure". So the
+| plugin signs the error param (HMAC keyed on wp_salt('auth'), short TTL);
+| only a token this plugin produced, recently, is honoured.
+|
+*/
+
+if ( ! defined( 'OASSO_LOGIN_ERROR_TTL' ) ) {
+	// Seconds a signed login-error token stays valid. Comfortably covers an
+	// IdP failure round-trip; short enough that a captured URL is not reusable.
+	define( 'OASSO_LOGIN_ERROR_TTL', 120 );
+}
+
+/**
+ * Compute the HMAC signature for a login-error token.
+ *
+ * @since 2.2.0
+ *
+ * @param string $message Raw (un-encoded) error message.
+ * @param int    $expiry  Unix timestamp after which the token is invalid.
+ *
+ * @return string Hex HMAC-SHA256.
+ */
+function oasso_sign_login_error( string $message, int $expiry ): string {
+	return hash_hmac( 'sha256', $message . '|' . $expiry, wp_salt( 'auth' ) );
+}
+
+/**
+ * Build a wp-login.php URL carrying a signed, short-lived error token.
+ *
+ * The query string is assembled explicitly with a single rawurlencode layer on
+ * the message (the signature and expiry are already URL-safe), so the bytes
+ * signed here are exactly the bytes oasso_verify_login_error_token() reads back
+ * after PHP's one-pass $_GET decode. Building the string directly (rather than
+ * via add_query_arg) keeps the producer/verifier round-trip deterministic and
+ * independent of WordPress's query-encoding behaviour.
+ *
+ * @since 2.2.0
+ *
+ * @param string $message Raw error message to display on the login page.
+ *
+ * @return string
+ */
+function oasso_login_error_url( string $message ): string {
+	$expiry = time() + OASSO_LOGIN_ERROR_TTL;
+
+	$query = 'oasso_error=' . rawurlencode( $message )
+		. '&oasso_err_exp=' . $expiry
+		. '&oasso_err_sig=' . oasso_sign_login_error( $message, $expiry );
+
+	$base = wp_login_url();
+	$sep  = ( false !== strpos( $base, '?' ) ) ? '&' : '?';
+
+	return $base . $sep . $query;
+}
+
+/**
+ * Validate the signed login-error token on the current request.
+ *
+ * Returns the sanitized message only when oasso_error, oasso_err_exp and
+ * oasso_err_sig are all present, the signature matches (constant-time), and
+ * the token has not expired. Returns null otherwise — a raw/forged/expired
+ * param is treated as "no error".
+ *
+ * @since 2.2.0
+ *
+ * @return string|null
+ */
+function oasso_verify_login_error_token(): ?string {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- not a nonce flow; integrity is enforced by the HMAC hash_equals() below (a signature is stronger than sanitization) and the message is sanitize_text_field()'d at the point of display (the return). Mirrors oasso_is_bypass_active()'s HMAC-checked reads. The raw bytes MUST feed the HMAC unchanged so the producer/verifier round-trip holds.
+	if ( empty( $_GET['oasso_error'] ) || empty( $_GET['oasso_err_sig'] ) || empty( $_GET['oasso_err_exp'] ) ) {
+		return null;
+	}
+
+	// Sign/verify over the raw decoded bytes ($_GET is URL-decoded once by PHP),
+	// matching what oasso_sign_login_error() signed on the producer side.
+	$message = (string) wp_unslash( $_GET['oasso_error'] );
+	$expiry  = (int) $_GET['oasso_err_exp'];
+	$sig     = (string) wp_unslash( $_GET['oasso_err_sig'] );
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+	if ( $expiry < time() ) {
+		return null;
+	}
+
+	$expected = oasso_sign_login_error( $message, $expiry );
+	if ( ! hash_equals( $expected, $sig ) ) {
+		return null;
+	}
+
+	// Sanitize only for display; the integrity check ran over the raw bytes.
+	return sanitize_text_field( $message );
+}
+
+/*
+|--------------------------------------------------------------------------
 | Safe XML Parsing
 |--------------------------------------------------------------------------
 |
