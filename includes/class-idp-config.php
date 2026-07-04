@@ -42,6 +42,7 @@ class IdP_Config {
 		'certificate'      => '',
 		'cert_fingerprint' => '',
 		'cert_pinned'      => false,
+		'pinned_fingerprint' => '',
 		'sso_binding'      => 'redirect',
 		'slo_binding'      => 'redirect',
 		'nameid_format'    => 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
@@ -475,6 +476,35 @@ class IdP_Config {
 		$sanitized['cert_fingerprint'] = self::compute_cert_fingerprint( $sanitized['certificate'] );
 		$sanitized['cert_pinned']      = (bool) ( $config['cert_pinned'] ?? false );
 
+		// Certificate-pin anchor (CWE-295 fix): an INDEPENDENT fingerprint the
+		// admin explicitly trusted. Unlike cert_fingerprint above it is never
+		// derived from the stored certificate when already set — that derivation
+		// was the bug that let auto-rotation silently move the pin. Empty +
+		// pinned means the anchor predates this field (or an explicit admin
+		// action just cleared it to re-anchor): seed it from the certificate
+		// being saved. Unattended rotation never saves a new certificate for a
+		// pinned IdP (Cert_Checker refuses), so seeding only ever anchors a
+		// cert an admin supplied.
+		$pinned_fp = strtoupper( sanitize_text_field( (string) ( $config['pinned_fingerprint'] ?? '' ) ) );
+		// Exactly 32 colon-separated octets (SHA-256 length) — a shorter hex
+		// string (e.g. a SHA-1 fingerprint) would still "look" colon-hex but
+		// can never be a value compute_cert_fingerprint() produces, so reject
+		// and re-seed rather than anchor to a malformed/foreign value.
+		if ( ! preg_match( '/^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/', $pinned_fp ) ) {
+			$pinned_fp = '';
+		}
+		if ( ! $sanitized['cert_pinned'] ) {
+			// The anchor only has meaning while pinned. Never let a stale anchor
+			// linger on an unpinned IdP, so "non-empty anchor implies pinned"
+			// holds for EVERY save path — not just the form handler that clears
+			// it. (The guard already ignores the anchor when unpinned, so this
+			// is defense in depth against a future reader that forgets to.)
+			$pinned_fp = '';
+		} elseif ( '' === $pinned_fp ) {
+			$pinned_fp = self::compute_cert_fingerprint( $sanitized['certificate'] );
+		}
+		$sanitized['pinned_fingerprint'] = $pinned_fp;
+
 		$sanitized['sso_binding'] = in_array( $config['sso_binding'] ?? '', self::VALID_BINDINGS, true )
 			? $config['sso_binding']
 			: 'redirect';
@@ -561,6 +591,27 @@ class IdP_Config {
 		$hash = hash( 'sha256', $der );
 
 		return strtoupper( implode( ':', str_split( $hash, 2 ) ) );
+	}
+
+	/**
+	 * One-time 2.3.0 migration: re-save every IdP config so sanitize_config()
+	 * seeds the independent pin anchor for IdPs pinned before the anchor
+	 * field existed. Idempotent — an anchor that is already set (even one
+	 * deliberately mismatched with the live cert) is passed through.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @return void
+	 */
+	public static function migrate_pin_anchors(): void {
+		$model = new self();
+
+		foreach ( oasso_get_idp_list() as $slug ) {
+			$config = $model->get( $slug );
+			if ( is_array( $config ) ) {
+				$model->save( $slug, $config );
+			}
+		}
 	}
 
 	/**

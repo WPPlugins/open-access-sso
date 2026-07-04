@@ -61,6 +61,12 @@ class Audit_Log implements Module_Interface {
 		// Log login failures.
 		add_action( 'oasso_login_failed', array( $this, 'on_login_failed' ), 10, 3 );
 
+		// Log rotations vetoed by certificate pinning.
+		add_action( 'oasso_cert_rotation_blocked', array( $this, 'on_cert_rotation_blocked' ), 10, 3 );
+
+		// Log explicit pin-anchor changes (trust transitions).
+		add_action( 'oasso_cert_pin_changed', array( $this, 'on_cert_pin_changed' ), 10, 4 );
+
 		// Observe login denial (filter — returns value unchanged).
 		add_filter( 'oasso_allow_login', array( $this, 'on_allow_login_check' ), 999, 4 );
 
@@ -596,6 +602,52 @@ class Audit_Log implements Module_Interface {
 		);
 
 		self::log( 'login_failed', sprintf( 'SSO login failed: %s', $error_message ), $context );
+	}
+
+	/**
+	 * Log a certificate rotation blocked by pinning.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $idp_slug         Slug of the Identity Provider.
+	 * @param array  $idp_config       Full IdP configuration array (unused; hook-API contract).
+	 * @param array  $new_fingerprints Fingerprints of the blocked certificate(s).
+	 *
+	 * @return void
+	 */
+	public function on_cert_rotation_blocked( string $idp_slug, array $idp_config, array $new_fingerprints ): void {
+		self::log(
+			'cert_rotation_blocked_by_pin',
+			'Certificate rotation blocked: IdP certificate is pinned. New certificate queued for admin approval.',
+			array(
+				'idp_slug'     => $idp_slug,
+				'fingerprints' => $new_fingerprints,
+			)
+		);
+	}
+
+	/**
+	 * Log a certificate-pin anchor change.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $idp_slug        Slug of the Identity Provider.
+	 * @param array  $idp_config      Full IdP configuration array (unused; hook-API contract).
+	 * @param string $old_fingerprint Previous pin anchor ('' if none).
+	 * @param string $new_fingerprint New pin anchor ('' if unpinned).
+	 *
+	 * @return void
+	 */
+	public function on_cert_pin_changed( string $idp_slug, array $idp_config, string $old_fingerprint, string $new_fingerprint ): void {
+		self::log(
+			'' === $new_fingerprint ? 'cert_pin_removed' : 'cert_pin_updated',
+			'' === $new_fingerprint ? 'Certificate pin removed by admin.' : 'Certificate pin anchored by admin action.',
+			array(
+				'idp_slug' => $idp_slug,
+				'old'      => $old_fingerprint,
+				'new'      => $new_fingerprint,
+			)
+		);
 	}
 
 	/**

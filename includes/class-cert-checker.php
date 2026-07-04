@@ -161,6 +161,40 @@ class Cert_Checker {
 
 		$idp_config_model = new IdP_Config();
 
+		// Certificate pinning always wins over the rotation strategy: a pinned
+		// IdP is never rotated unattended (that silent self-update was the
+		// CWE-295 bug). Queue the new cert(s) for explicit admin approval
+		// instead — expires_at=null means "never auto-promoted".
+		if ( ! empty( $config['cert_pinned'] ) ) {
+			$now     = new \DateTimeImmutable( 'now', new \DateTimeZone( 'UTC' ) );
+			$pending = $config['pending_certificates'] ?? array();
+			foreach ( $new_certs as $cert ) {
+				$pending[] = array(
+					'cert'        => $cert['cert'],
+					'fingerprint' => $cert['fingerprint'],
+					'detected_at' => $now->format( 'c' ),
+					'expires_at'  => null,
+				);
+			}
+			$config['pending_certificates'] = $pending;
+			$idp_config_model->save( $idp_slug, $config );
+
+			$fingerprints = array_column( $new_certs, 'fingerprint' );
+			self::record_pin_alert( $idp_slug, $fingerprints );
+			Hook_API::fire_cert_rotation_blocked( $idp_slug, $config, $fingerprints );
+
+			self::send_notification(
+				$name,
+				__( 'A new certificate was detected, but this IdP is pinned so it was NOT rotated. Sign-ins will fail if the IdP has already switched certificates. Review and approve the pending certificate in the IdP settings.', 'open-access-sso' ),
+				$idp_slug
+			);
+
+			return array(
+				'action'  => 'pin_blocked',
+				'message' => __( 'Certificate pinned — new certificate queued for approval; not rotated.', 'open-access-sso' ),
+			);
+		}
+
 		switch ( $strategy ) {
 			case 'auto_trust':
 				$config['certificate'] = $new_certs[0]['cert'];
@@ -279,6 +313,42 @@ class Cert_Checker {
 			$pending = $config['pending_certificates'] ?? array();
 
 			if ( empty( $pending ) || 'grace_period' !== ( $config['cert_rotation_strategy'] ?? 'manual' ) ) {
+				continue;
+			}
+
+			// Pinned IdPs never auto-promote. Convert any timed grace entries
+			// (queued before pinning/upgrade) to approval-required exactly once;
+			// the null expires_at keeps them out of the promotion loop below on
+			// later runs, so alerts/notifications don't repeat.
+			if ( ! empty( $config['cert_pinned'] ) ) {
+				$converted     = array();
+				$changed       = false;
+				$converted_fps = array();
+				foreach ( $pending as $entry ) {
+					if ( ! empty( $entry['expires_at'] ) ) {
+						$entry['expires_at'] = null;
+						$changed             = true;
+						// Only entries actually flipped THIS run are newly-alerted;
+						// entries already null were alerted on a prior run and must
+						// not be re-reported (over-counts "blocked rotation" alerts).
+						$converted_fps[] = $entry['fingerprint'] ?? '';
+					}
+					$converted[] = $entry;
+				}
+
+				if ( $changed ) {
+					$config['pending_certificates'] = $converted;
+					$idp_config_model->save( $slug, $config );
+
+					self::record_pin_alert( $slug, $converted_fps );
+					Hook_API::fire_cert_rotation_blocked( $slug, $config, $converted_fps );
+
+					self::send_notification(
+						$config['name'] ?? $slug,
+						__( 'A certificate was queued for grace-period rotation, but this IdP is pinned so it will NOT be promoted automatically. Review and approve it in the IdP settings.', 'open-access-sso' ),
+						$slug
+					);
+				}
 				continue;
 			}
 
@@ -441,6 +511,58 @@ class Cert_Checker {
 			return $fingerprint;
 		}
 		return implode( ':', array_slice( $parts, 0, 8 ) ) . '...';
+	}
+
+	/**
+	 * Option storing per-IdP "rotation blocked by pin" alerts rendered as
+	 * persistent admin notices (email alone is too easy to miss for a
+	 * change that can take SSO down).
+	 *
+	 * @since 2.3.0
+	 */
+	public const PIN_ALERTS_OPTION = 'oasso_cert_pin_alerts';
+
+	/**
+	 * Record (or extend) the blocked-rotation alert for an IdP.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $idp_slug     The IdP identifier slug.
+	 * @param array  $fingerprints Fingerprints of the blocked certificate(s).
+	 * @return void
+	 */
+	public static function record_pin_alert( string $idp_slug, array $fingerprints ): void {
+		$alerts = get_option( self::PIN_ALERTS_OPTION, array() );
+		if ( ! is_array( $alerts ) ) {
+			$alerts = array();
+		}
+
+		$existing = $alerts[ $idp_slug ]['fingerprints'] ?? array();
+
+		$alerts[ $idp_slug ] = array(
+			'fingerprints' => array_values( array_unique( array_merge( $existing, $fingerprints ) ) ),
+			'detected_at'  => $alerts[ $idp_slug ]['detected_at'] ?? gmdate( 'c' ),
+		);
+
+		update_option( self::PIN_ALERTS_OPTION, $alerts, false );
+	}
+
+	/**
+	 * Clear the blocked-rotation alert for an IdP (admin acted on it).
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $idp_slug The IdP identifier slug.
+	 * @return void
+	 */
+	public static function clear_pin_alert( string $idp_slug ): void {
+		$alerts = get_option( self::PIN_ALERTS_OPTION, array() );
+		if ( ! is_array( $alerts ) || ! isset( $alerts[ $idp_slug ] ) ) {
+			return;
+		}
+
+		unset( $alerts[ $idp_slug ] );
+		update_option( self::PIN_ALERTS_OPTION, $alerts, false );
 	}
 
 	/**

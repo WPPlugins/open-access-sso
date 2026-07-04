@@ -76,6 +76,7 @@ class Admin implements Module_Interface {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_init', array( $this, 'handle_form_submissions' ) );
 		add_action( 'wp_ajax_oasso_check_cert', array( $this, 'ajax_check_cert' ) );
+		add_action( 'admin_notices', array( $this, 'render_cert_pin_alerts' ) );
 		// `hide_admin_bar_subscribers` is wired from Login_Handler — the admin
 		// bar renders on the FRONT-END for logged-in users, but this Admin
 		// module is gated on is_admin() and so its init() never runs on a
@@ -622,6 +623,12 @@ class Admin implements Module_Interface {
 			'cert_grace_days'        => isset( $_POST['cert_grace_days'] ) ? absint( $_POST['cert_grace_days'] ) : 7,
 		);
 
+		// Certificate pinning: an explicit admin save IS the trust act. Clearing
+		// the anchor makes sanitize_config() re-seed it from the certificate on
+		// this form (checkbox on), or leave it empty (checkbox off) — so the pin
+		// always anchors exactly what the admin just reviewed and saved.
+		$data['pinned_fingerprint'] = '';
+
 		// Preserve programmatically-managed cert fields.
 		$existing = $this->idp_config->get( $slug );
 		if ( $existing ) {
@@ -632,6 +639,15 @@ class Admin implements Module_Interface {
 		$result = $this->idp_config->save( $slug, $data );
 
 		if ( $result ) {
+			Cert_Checker::clear_pin_alert( $slug );
+
+			$saved_config = $this->idp_config->get( $slug );
+			$old_anchor   = is_array( $existing ) ? (string) ( $existing['pinned_fingerprint'] ?? '' ) : '';
+			$new_anchor   = (string) ( $saved_config['pinned_fingerprint'] ?? '' );
+			if ( $old_anchor !== $new_anchor ) {
+				Hook_API::fire_cert_pin_changed( $slug, $saved_config, $old_anchor, $new_anchor );
+			}
+
 			wp_safe_redirect(
 				add_query_arg(
 					array(
@@ -671,6 +687,7 @@ class Admin implements Module_Interface {
 		}
 
 		$this->idp_config->delete( $slug );
+		Cert_Checker::clear_pin_alert( $slug );
 
 		wp_safe_redirect(
 			add_query_arg(
@@ -717,8 +734,12 @@ class Admin implements Module_Interface {
 			}
 
 			// Check if an IdP with this entity_id already exists.
-			$slug     = null;
-			$existing = $this->idp_config->list_all();
+			$slug       = null;
+			// Defaults for the new-IdP path, which has no prior anchor to
+			// compare against and must not fire the audit hook below.
+			$old_anchor = '';
+			$repin      = false;
+			$existing   = $this->idp_config->list_all();
 			foreach ( $existing as $existing_slug => $existing_config ) {
 				if ( ! empty( $config['entity_id'] ) && ( $existing_config['entity_id'] ?? '' ) === $config['entity_id'] ) {
 					$slug = $existing_slug;
@@ -738,9 +759,36 @@ class Admin implements Module_Interface {
 					}
 				}
 				$config = $existing_config;
+
+				// Re-importing metadata for an existing, pinned IdP is the third
+				// explicit trust act named in Hook_API::fire_cert_pin_changed()'s
+				// docblock (alongside saving the IdP form and approving a pending
+				// certificate). Capture the pre-clear anchor now so the audit hook
+				// fired after save() below can report the transition.
+				$old_anchor = (string) ( $existing_config['pinned_fingerprint'] ?? '' );
+				$repin      = ! empty( $config['cert_pinned'] );
+
+				// Metadata re-import is an explicit admin act: clear the anchor so
+				// sanitize_config() re-anchors the pin to the imported certificate.
+				if ( ! empty( $config['cert_pinned'] ) ) {
+					$config['pinned_fingerprint'] = '';
+				}
 			}
 
 			$this->idp_config->save( $slug, $config );
+			Cert_Checker::clear_pin_alert( $slug );
+
+			// Audit-log the pin transition for the re-import-of-existing-pinned-IdP
+			// path only, mirroring handle_save_idp() above. New IdPs have no prior
+			// anchor, and a re-import that leaves the anchor unchanged (e.g. the
+			// certificate didn't actually change) doesn't warrant a log entry.
+			if ( $repin ) {
+				$saved_config = $this->idp_config->get( $slug );
+				$new_anchor   = (string) ( $saved_config['pinned_fingerprint'] ?? '' );
+				if ( $old_anchor !== $new_anchor ) {
+					Hook_API::fire_cert_pin_changed( $slug, $saved_config, $old_anchor, $new_anchor );
+				}
+			}
 
 			wp_safe_redirect(
 				add_query_arg(
@@ -1523,6 +1571,11 @@ class Admin implements Module_Interface {
 
 		delete_option( 'oasso_idp_list' );
 		delete_option( 'oasso_settings' );
+
+		// Imported config gets a clean alert slate: stale pin/rotation alerts
+		// would point at pending-certificate queues that no longer exist once
+		// the IdP configs above are wiped.
+		delete_option( Cert_Checker::PIN_ALERTS_OPTION );
 	}
 
 	/**
@@ -2087,6 +2140,59 @@ class Admin implements Module_Interface {
 	}
 
 	/**
+	 * Render persistent error notices for certificate rotations blocked by
+	 * pinning. Email alone is easy to miss for a change that can take SSO
+	 * down; this stays on every admin screen until the operator approves,
+	 * rejects, or re-pins.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @return void
+	 */
+	public function render_cert_pin_alerts(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$alerts = get_option( Cert_Checker::PIN_ALERTS_OPTION, array() );
+		if ( ! is_array( $alerts ) || empty( $alerts ) ) {
+			return;
+		}
+
+		foreach ( $alerts as $slug => $alert ) {
+			$config = $this->idp_config->get( (string) $slug );
+			if ( ! $config ) {
+				continue;
+			}
+
+			$review_url = add_query_arg(
+				array(
+					'page'   => self::MENU_SLUG,
+					'tab'    => 'idp',
+					'action' => 'edit',
+					'idp'    => $slug,
+				),
+				admin_url( 'admin.php' )
+			);
+
+			echo '<div class="notice notice-error"><p>';
+			printf(
+				wp_kses(
+					/* translators: 1: IdP name, 2: URL of the IdP edit screen */
+					__( 'Open Access SSO: a certificate change for IdP "%1$s" was <strong>blocked by certificate pinning</strong>. Single sign-on for this IdP may fail until you approve the new certificate or re-pin. <a href="%2$s">Review the pending certificate</a>.', 'open-access-sso' ),
+					array(
+						'strong' => array(),
+						'a'      => array( 'href' => array() ),
+					)
+				),
+				esc_html( $config['name'] ?? (string) $slug ),
+				esc_url( $review_url )
+			);
+			echo '</p></div>';
+		}
+	}
+
+	/**
 	 * Handle certificate approval form submission.
 	 *
 	 * Moves the matching pending certificate to the active certificate field
@@ -2140,7 +2246,26 @@ class Admin implements Module_Interface {
 		$idp['certificate']          = $approved['cert'] ?? '';
 		$idp['pending_certificates'] = $remaining;
 
+		// Approving IS the explicit trust act for a pinned IdP: clear the
+		// anchor so sanitize_config() re-anchors to the approved certificate.
+		$old_anchor = (string) ( $idp['pinned_fingerprint'] ?? '' );
+		if ( ! empty( $idp['cert_pinned'] ) ) {
+			$idp['pinned_fingerprint'] = '';
+		}
+
 		$this->idp_config->save( $slug, $idp );
+		Cert_Checker::clear_pin_alert( $slug );
+
+		if ( ! empty( $idp['cert_pinned'] ) ) {
+			$saved_config = $this->idp_config->get( $slug );
+			$new_anchor   = (string) ( $saved_config['pinned_fingerprint'] ?? '' );
+			// Mirrors handle_save_idp(): only fire (and audit-log) when the anchor
+			// actually moved, so approving a cert identical to the current anchor
+			// doesn't write a no-op cert_pin_updated row.
+			if ( $old_anchor !== $new_anchor ) {
+				Hook_API::fire_cert_pin_changed( $slug, $saved_config, $old_anchor, $new_anchor );
+			}
+		}
 
 		wp_safe_redirect(
 			add_query_arg(
@@ -2202,6 +2327,11 @@ class Admin implements Module_Interface {
 		$idp['pending_certificates'] = $remaining;
 
 		$this->idp_config->save( $slug, $idp );
+
+		// All pending certs dealt with → the standing alert is resolved.
+		if ( empty( $remaining ) ) {
+			Cert_Checker::clear_pin_alert( $slug );
+		}
 
 		wp_safe_redirect(
 			add_query_arg(

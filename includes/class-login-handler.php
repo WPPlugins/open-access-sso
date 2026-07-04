@@ -191,24 +191,7 @@ class Login_Handler implements Module_Interface {
 		}
 
 		// Determine relay state — where the user wanted to go.
-		// Use wp_validate_redirect() to prevent open redirects to external URLs.
-		$relay_state = '';
-		if ( isset( $_GET['redirect_to'] ) ) {
-			$relay_state = wp_validate_redirect(
-				esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ),
-				''
-			);
-		}
-		if ( empty( $relay_state ) ) {
-			$referer = wp_get_referer();
-			// Don't use wp-login.php as relay state — it would redirect back to login after SSO.
-			if ( $referer && false === strpos( $referer, 'wp-login.php' ) ) {
-				$relay_state = $referer;
-			}
-		}
-		if ( empty( $relay_state ) ) {
-			$relay_state = admin_url();
-		}
+		$relay_state = $this->determine_relay_state();
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		Debug_Logger::log( 'sso_initiated', 'SSO initiation started', array( 'idp_slug' => $idp_slug ) );
@@ -227,6 +210,45 @@ class Login_Handler implements Module_Interface {
 		// Redirect binding (default).
 		wp_redirect( $result['url'] ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirecting to external IdP SSO URL.
 		exit;
+	}
+
+	/**
+	 * Determine the SAML relay state — the URL to return the user to after SSO.
+	 *
+	 * Resolution priority:
+	 *   1. `?redirect_to` GET param (validated against same-site rule).
+	 *   2. HTTP referer, skipping wp-login.php to avoid a redirect loop.
+	 *   3. admin_url() as a safe fallback.
+	 *
+	 * All URL inputs are validated via wp_validate_redirect() to block open
+	 * redirects to external URLs (CWE-601 / BUG-REPORT-2026-04-18 finding M2).
+	 * The referer branch was previously missing this validation — wrapping it
+	 * here mirrors the adjacent redirect_to handling and closes the gap.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return string Validated same-site URL, never an external URL.
+	 */
+	private function determine_relay_state(): string {
+		$relay_state = '';
+		if ( isset( $_GET['redirect_to'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$relay_state = wp_validate_redirect(
+				esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				''
+			);
+		}
+		if ( empty( $relay_state ) ) {
+			$referer = wp_get_referer();
+			// Don't use wp-login.php as relay state — it would redirect back to login after SSO.
+			// Validate the referer via wp_validate_redirect() to prevent open redirects (CWE-601).
+			if ( $referer && false === strpos( $referer, 'wp-login.php' ) ) {
+				$relay_state = wp_validate_redirect( $referer, '' );
+			}
+		}
+		if ( empty( $relay_state ) ) {
+			$relay_state = admin_url();
+		}
+		return $relay_state;
 	}
 
 	/*

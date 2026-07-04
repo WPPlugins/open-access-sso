@@ -100,6 +100,12 @@ class Plugin {
 			$stored_version = get_option( 'oasso_db_version', '0' );
 			if ( version_compare( $stored_version, OASSO_VERSION, '<' ) ) {
 				Audit_Log::create_table();
+
+				// 2.3.0: seed the independent cert-pin anchors (A2, CWE-295).
+				if ( version_compare( $stored_version, '2.3.0', '<' ) ) {
+					IdP_Config::migrate_pin_anchors();
+				}
+
 				update_option( 'oasso_db_version', OASSO_VERSION );
 			}
 		}

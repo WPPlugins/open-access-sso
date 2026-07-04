@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, single-sign-on, login, authentication
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 2.2.0
+Stable tag: 2.3.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -179,6 +179,13 @@ Have a feature request? Open an issue on the project repository.
 
 == Changelog ==
 
+= 2.3.0 =
+* Security (certificate pinning): pinning is now anchored to an independent fingerprint recorded when you pin, instead of being recomputed from the stored certificate. Previously the "Auto Trust" and grace-period rotation strategies silently moved the pin together with the certificate, so pinning could not catch an unauthorized certificate swap, for example after a metadata-host takeover (CWE-295). While an IdP is pinned, automatic rotation never replaces its certificate: a new certificate found at the metadata URL is queued for your approval, an email is sent, and a persistent admin notice is shown until you act. Signature verification — for sign-in and logout alike — fails closed if the stored certificate stops matching the pinned fingerprint.
+* Only explicit administrator actions move the pin anchor: saving the IdP form, approving a pending certificate, or re-importing metadata. Pin changes and blocked rotations are recorded in the audit log (new `oasso_cert_rotation_blocked` and `oasso_cert_pin_changed` hooks).
+* On upgrade, each already-pinned IdP is automatically anchored to the fingerprint of its currently configured certificate, so existing installs keep working with no action needed. Unpinned IdPs rotate exactly as before; nothing changes for them.
+* UI: the Identity Provider screen now shows the pinned anchor fingerprint, warns when the stored certificate no longer matches it, and warns when "Auto Trust" or "Grace Period" is selected for a pinned IdP (while pinned, those strategies queue new certificates for approval instead of rotating).
+* Security (sign-in redirect): the HTTP Referer fallback used for the post-sign-in return URL is now validated with `wp_validate_redirect()`, so a crafted Referer header can no longer place an external redirect target into the SAML RelayState (CWE-601).
+
 = 2.2.0 =
 * Security (Force SSO): when Force SSO is enabled it is now enforced at the authentication layer, not just on the login page. Native username/password sign-in (including over XML-RPC) is rejected, and Application Passwords and XML-RPC are disabled, so a leftover local password, an XML-RPC client, or an Application Password can no longer bypass single sign-on and the central deprovisioning and MFA it provides (CWE-287). The emergency bypass still restores local access (the `OASSO_BYPASS` wp-config constant or the bypass secret key), and sign-in is never enforced while no Identity Provider is enabled, so a misconfiguration cannot lock you out.
 * New: two opt-in settings under General Settings, both off by default — "Allow Application Passwords" and "Allow XML-RPC" — re-enable those API surfaces while Force SSO is on, for a site that relies on a trusted integration. Re-enabling XML-RPC also restores its username/password (basic) authentication, the classic brute-force surface, so leave it off unless a legacy integration needs it.
@@ -245,6 +252,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 2.3.0 =
+Certificate pinning now uses an independent anchor (CWE-295): pinned IdPs never auto-rotate — new certificates queue for your approval with an admin notice, and verification fails closed on a mismatch. Existing pinned IdPs are anchored automatically on upgrade; unpinned IdPs are unaffected.
 
 = 2.2.0 =
 Force SSO now blocks native password sign-in and disables XML-RPC + Application Passwords by default (CWE-287), enforced at the auth layer. Recover via OASSO_BYPASS or the bypass key. For a trusted API integration, re-enable Application Passwords or XML-RPC under General Settings.

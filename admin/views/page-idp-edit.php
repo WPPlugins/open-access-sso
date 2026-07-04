@@ -33,6 +33,7 @@ $defaults = array(
 	'slo_url'                => '',
 	'certificate'            => '',
 	'cert_fingerprint'       => '',
+	'pinned_fingerprint'     => '',
 	'cert_pinned'            => false,
 	'cert_rotation_strategy' => 'manual',
 	'cert_rotation_cron'     => 'disabled',
@@ -242,10 +243,27 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 							<?php esc_html_e( 'Pin this certificate', 'open-access-sso' ); ?>
 						</label>
 						<p class="description">
-							<?php esc_html_e( 'When pinned, signature verification fails if the IdP\'s certificate fingerprint changes, blocking silent certificate swaps. Pinned IdPs should use the "Require Approval" rotation strategy below; "Auto Trust" self-updates the stored certificate and defeats pinning. Unpin (or approve the new certificate) before rotating.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Pinning anchors this IdP to the fingerprint of the certificate on this form at the moment you save. Signature verification fails if the stored certificate ever stops matching that anchor, and automatic rotation (Auto Trust / Grace Period) is disabled — a rotated certificate is queued for your approval instead. Only explicit actions move the anchor: saving this form, approving a pending certificate, or re-importing metadata.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>
+
+				<?php if ( ! empty( $config['cert_pinned'] ) && ! empty( $config['pinned_fingerprint'] ) ) : ?>
+				<tr>
+					<th scope="row">
+						<?php esc_html_e( 'Pinned Fingerprint (anchor)', 'open-access-sso' ); ?>
+					</th>
+					<td>
+						<code style="word-break: break-all;"><?php echo esc_html( $config['pinned_fingerprint'] ); ?></code>
+						<p class="description"><?php esc_html_e( 'The fingerprint this IdP is anchored to. Compare it with the certificate fingerprint above; they match on a healthy install.', 'open-access-sso' ); ?></p>
+						<?php if ( ( $config['cert_fingerprint'] ?? '' ) !== $config['pinned_fingerprint'] ) : ?>
+						<p style="color: #d63638; font-weight: 600;">
+							<?php esc_html_e( 'Warning: the stored certificate does not match the pinned fingerprint. SAML sign-ins for this IdP will fail until you re-save this form (re-pin) or restore the anchored certificate.', 'open-access-sso' ); ?>
+						</p>
+						<?php endif; ?>
+					</td>
+				</tr>
+				<?php endif; ?>
 
 				<!-- Certificate Management -->
 				<tr>
@@ -273,6 +291,9 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 								<?php esc_html_e( 'Require Approval', 'open-access-sso' ); ?>
 							</option>
 						</select>
+						<p id="oasso-pin-strategy-warning" style="color: #d63638; font-weight: 600; <?php echo ( ! empty( $config['cert_pinned'] ) && in_array( $config['cert_rotation_strategy'], array( 'auto_trust', 'grace_period' ), true ) ) ? '' : 'display:none;'; ?>">
+							<?php esc_html_e( 'This IdP is pinned — Auto Trust and Grace Period cannot rotate its certificate. A new certificate will be queued for your approval instead.', 'open-access-sso' ); ?>
+						</p>
 						<p class="description">
 							<?php esc_html_e( 'What to do when a new signing certificate is detected at the metadata URL. Manual: notify the admin and keep using the current certificate (re-import by hand). Auto Trust: replace the stored certificate immediately (overrides pinning — avoid for pinned IdPs). Grace Period: trust both old and new certificates for the number of days set below, then auto-promote the new one. Require Approval: queue the new certificate for you to approve under Pending Certificates before it is trusted (recommended for pinned IdPs).', 'open-access-sso' ); ?>
 						</p>

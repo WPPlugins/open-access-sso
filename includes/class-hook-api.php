@@ -160,6 +160,64 @@ class Hook_API {
 		do_action( 'oasso_login_failed', $error_message, $idp_slug, $idp_config );
 	}
 
+	/**
+	 * Fire the cert-rotation-blocked action.
+	 *
+	 * Triggered when certificate pinning vetoes an unattended rotation
+	 * (auto-trust or grace-period promotion) for a pinned IdP. Use this
+	 * hook for audit logging or external alerting.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $idp_slug         Slug of the Identity Provider.
+	 * @param array  $idp_config       Full IdP configuration array.
+	 * @param array  $new_fingerprints SHA-256 fingerprints of the blocked certificate(s).
+	 *
+	 * @return void
+	 */
+	public static function fire_cert_rotation_blocked( string $idp_slug, array $idp_config, array $new_fingerprints ): void {
+		/**
+		 * Fires when certificate pinning blocks an unattended certificate rotation.
+		 *
+		 * @since 2.3.0
+		 *
+		 * @param string $idp_slug         Slug of the Identity Provider.
+		 * @param array  $idp_config       Full IdP configuration array.
+		 * @param array  $new_fingerprints SHA-256 fingerprints of the blocked certificate(s).
+		 */
+		do_action( 'oasso_cert_rotation_blocked', $idp_slug, $idp_config, $new_fingerprints );
+	}
+
+	/**
+	 * Fire the cert-pin-changed action.
+	 *
+	 * Triggered when an explicit admin action moves the certificate-pin
+	 * anchor: saving the IdP form, approving a pending certificate, or
+	 * re-importing metadata. Use for audit logging of trust changes.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $idp_slug        Slug of the Identity Provider.
+	 * @param array  $idp_config      Full IdP configuration array (post-save).
+	 * @param string $old_fingerprint Previous pin anchor ('' if none).
+	 * @param string $new_fingerprint New pin anchor ('' if unpinned).
+	 *
+	 * @return void
+	 */
+	public static function fire_cert_pin_changed( string $idp_slug, array $idp_config, string $old_fingerprint, string $new_fingerprint ): void {
+		/**
+		 * Fires when an explicit admin action changes the certificate-pin anchor.
+		 *
+		 * @since 2.3.0
+		 *
+		 * @param string $idp_slug        Slug of the Identity Provider.
+		 * @param array  $idp_config      Full IdP configuration array (post-save).
+		 * @param string $old_fingerprint Previous pin anchor ('' if none).
+		 * @param string $new_fingerprint New pin anchor ('' if unpinned).
+		 */
+		do_action( 'oasso_cert_pin_changed', $idp_slug, $idp_config, $old_fingerprint, $new_fingerprint );
+	}
+
 	/*
 	|----------------------------------------------------------------------
 	| Filters

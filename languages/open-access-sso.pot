@@ -2,24 +2,24 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Open Access SSO 2.2.0\n"
+"Project-Id-Version: Open Access SSO 2.3.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/open-access-sso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-06-20T21:51:33+00:00\n"
+"POT-Creation-Date: 2026-07-04T10:35:36+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: open-access-sso\n"
 
 #. Plugin Name of the plugin
 #: open-access-sso.php
-#: admin/class-admin.php:133
 #: admin/class-admin.php:134
-#: admin/class-admin.php:150
-#: admin/class-admin.php:272
+#: admin/class-admin.php:135
+#: admin/class-admin.php:151
+#: admin/class-admin.php:273
 msgid "Open Access SSO"
 msgstr ""
 
@@ -43,197 +43,203 @@ msgstr ""
 msgid "https://codeberg.org/idgold"
 msgstr ""
 
-#: admin/class-admin.php:170
+#: admin/class-admin.php:171
 msgid "Dashboard"
 msgstr ""
 
-#: admin/class-admin.php:171
+#: admin/class-admin.php:172
 #: admin/views/page-dashboard.php:33
 msgid "Identity Providers"
 msgstr ""
 
-#: admin/class-admin.php:172
+#: admin/class-admin.php:173
 msgid "Service Provider"
 msgstr ""
 
-#: admin/class-admin.php:173
+#: admin/class-admin.php:174
 #: admin/views/page-dashboard.php:78
 #: admin/views/page-dashboard.php:123
 #: admin/views/page-role-mapping.php:83
 msgid "Role Mapping"
 msgstr ""
 
-#: admin/class-admin.php:174
+#: admin/class-admin.php:175
 #: admin/views/page-dashboard.php:79
 #: admin/views/page-dashboard.php:124
 msgid "Access Control"
 msgstr ""
 
-#: admin/class-admin.php:178
+#: admin/class-admin.php:179
 msgid "WooCommerce"
 msgstr ""
 
-#: admin/class-admin.php:182
+#: admin/class-admin.php:183
 #: admin/views/page-dashboard.php:80
 #: admin/views/page-dashboard.php:126
 msgid "Audit Log"
 msgstr ""
 
-#: admin/class-admin.php:185
+#: admin/class-admin.php:186
 msgid "Import / Export"
 msgstr ""
 
-#: admin/class-admin.php:188
+#: admin/class-admin.php:189
 #: admin/views/page-debug-log.php:32
 msgid "Debug Log"
 msgstr ""
 
-#: admin/class-admin.php:256
+#: admin/class-admin.php:257
 msgid "You do not have permission to access this page."
 msgstr ""
 
 #. translators: %s: link to the maintainer's Ko-fi page.
-#: admin/class-admin.php:293
+#: admin/class-admin.php:294
 #, php-format
 msgid "Open Access SSO is free and open-source. If it helps you, you can %s."
 msgstr ""
 
-#: admin/class-admin.php:294
+#: admin/class-admin.php:295
 msgid "support its development on Ko-fi"
 msgstr ""
 
-#: admin/class-admin.php:313
+#: admin/class-admin.php:314
 msgid "Settings saved successfully."
 msgstr ""
 
-#: admin/class-admin.php:320
+#: admin/class-admin.php:321
 msgid "Identity Provider deleted."
 msgstr ""
 
-#: admin/class-admin.php:327
+#: admin/class-admin.php:328
 msgid "Configuration imported successfully."
 msgstr ""
 
 #. translators: 1: number of pending certs, 2: IdP name, 3: edit page URL
-#: admin/class-admin.php:364
+#: admin/class-admin.php:365
 #, php-format
 msgid "%1$d pending certificate awaiting approval for IdP \"%2$s\"."
 msgid_plural "%1$d pending certificates awaiting approval for IdP \"%2$s\"."
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/class-admin.php:369
+#: admin/class-admin.php:370
 msgid "Review"
 msgstr ""
 
-#: admin/class-admin.php:590
-#: admin/class-admin.php:670
-#: admin/class-admin.php:700
-#: admin/class-admin.php:773
-#: admin/class-admin.php:891
-#: admin/class-admin.php:956
-#: admin/class-admin.php:1037
-#: admin/class-admin.php:1088
-#: admin/class-admin.php:1158
-#: admin/class-admin.php:1213
-#: admin/class-admin.php:1254
-#: admin/class-admin.php:1282
-#: admin/class-admin.php:1876
-#: admin/class-admin.php:1907
-#: admin/class-admin.php:1934
-#: admin/class-admin.php:1972
-#: admin/class-admin.php:2019
-#: admin/class-admin.php:2062
-#: admin/class-admin.php:2112
-#: admin/class-admin.php:2182
+#: admin/class-admin.php:591
+#: admin/class-admin.php:686
+#: admin/class-admin.php:717
+#: admin/class-admin.php:821
+#: admin/class-admin.php:939
+#: admin/class-admin.php:1004
+#: admin/class-admin.php:1085
+#: admin/class-admin.php:1136
+#: admin/class-admin.php:1206
+#: admin/class-admin.php:1261
+#: admin/class-admin.php:1302
+#: admin/class-admin.php:1330
+#: admin/class-admin.php:1929
+#: admin/class-admin.php:1960
+#: admin/class-admin.php:1987
+#: admin/class-admin.php:2025
+#: admin/class-admin.php:2072
+#: admin/class-admin.php:2115
+#: admin/class-admin.php:2218
+#: admin/class-admin.php:2307
 msgid "Security check failed."
 msgstr ""
 
-#: admin/class-admin.php:599
+#: admin/class-admin.php:600
 msgid "IdP name is required."
 msgstr ""
 
-#: admin/class-admin.php:648
+#: admin/class-admin.php:664
 msgid "Failed to save IdP configuration."
 msgstr ""
 
-#: admin/class-admin.php:715
+#: admin/class-admin.php:732
 msgid "Please provide a metadata XML file or URL."
 msgstr ""
 
-#: admin/class-admin.php:800
+#: admin/class-admin.php:848
 msgid "The emergency bypass key must be at least 24 characters. Use a long, random value."
 msgstr ""
 
-#: admin/class-admin.php:831
+#: admin/class-admin.php:879
 msgid "Encryption: "
 msgstr ""
 
-#: admin/class-admin.php:897
-#: admin/class-admin.php:962
-#: admin/class-admin.php:1094
-#: admin/class-admin.php:1978
-#: admin/class-admin.php:2107
-#: admin/class-admin.php:2177
+#: admin/class-admin.php:945
+#: admin/class-admin.php:1010
+#: admin/class-admin.php:1142
+#: admin/class-admin.php:2031
+#: admin/class-admin.php:2213
+#: admin/class-admin.php:2302
 msgid "No IdP selected."
 msgstr ""
 
-#: admin/class-admin.php:1189
+#: admin/class-admin.php:1237
 msgid "The certificate is not valid PEM-encoded X.509."
 msgstr ""
 
-#: admin/class-admin.php:1194
+#: admin/class-admin.php:1242
 msgid "The private key is not valid PEM format."
 msgstr ""
 
-#: admin/class-admin.php:1198
+#: admin/class-admin.php:1246
 msgid "The certificate and private key do not match."
 msgstr ""
 
-#: admin/class-admin.php:1262
+#: admin/class-admin.php:1310
 msgid "Failed to generate configuration export."
 msgstr ""
 
-#: admin/class-admin.php:1286
+#: admin/class-admin.php:1334
 msgid "Please confirm that the current plugin configuration should be replaced."
 msgstr ""
 
-#: admin/class-admin.php:1291
+#: admin/class-admin.php:1339
 msgid "Please choose a configuration JSON file to import."
 msgstr ""
 
-#: admin/class-admin.php:1304
+#: admin/class-admin.php:1352
 msgid "The selected configuration file is empty or unreadable."
 msgstr ""
 
-#: admin/class-admin.php:1310
+#: admin/class-admin.php:1358
 msgid "The configuration file does not contain valid JSON."
 msgstr ""
 
-#: admin/class-admin.php:1315
+#: admin/class-admin.php:1363
 msgid "This configuration file was not exported by Open Access SSO."
 msgstr ""
 
-#: admin/class-admin.php:1320
+#: admin/class-admin.php:1368
 msgid "Unsupported configuration schema version."
 msgstr ""
 
-#: admin/class-admin.php:1325
+#: admin/class-admin.php:1373
 msgid "The configuration file is missing required Open Access SSO data sections."
 msgstr ""
 
-#: admin/class-admin.php:2058
-#: admin/class-admin.php:2103
-#: admin/class-admin.php:2173
+#: admin/class-admin.php:2111
+#: admin/class-admin.php:2209
+#: admin/class-admin.php:2298
 msgid "Permission denied."
 msgstr ""
 
-#: admin/class-admin.php:2119
-#: admin/class-admin.php:2189
+#. translators: 1: IdP name, 2: URL of the IdP edit screen
+#: admin/class-admin.php:2182
+#, php-format
+msgid "Open Access SSO: a certificate change for IdP \"%1$s\" was <strong>blocked by certificate pinning</strong>. Single sign-on for this IdP may fail until you approve the new certificate or re-pin. <a href=\"%2$s\">Review the pending certificate</a>."
+msgstr ""
+
+#: admin/class-admin.php:2225
+#: admin/class-admin.php:2314
 msgid "Identity Provider not found."
 msgstr ""
 
-#: admin/class-admin.php:2136
+#: admin/class-admin.php:2242
 msgid "Pending certificate not found."
 msgstr ""
 
@@ -847,224 +853,240 @@ msgstr ""
 msgid "Add New Identity Provider"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:73
+#: admin/views/page-idp-edit.php:74
 msgid "Email Address"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:74
+#: admin/views/page-idp-edit.php:75
 msgid "Persistent"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:75
+#: admin/views/page-idp-edit.php:76
 msgid "Transient"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:76
+#: admin/views/page-idp-edit.php:77
 msgid "Unspecified"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:77
+#: admin/views/page-idp-edit.php:78
 msgid "Windows Domain Qualified Name"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:86
+#: admin/views/page-idp-edit.php:87
 msgid "Back to IdP List"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:93
+#: admin/views/page-idp-edit.php:94
 msgid "Import from Metadata"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:95
+#: admin/views/page-idp-edit.php:96
 msgid "Upload the IdP metadata XML file or fetch a metadata URL to auto-fill the Entity ID, SSO/SLO URLs, and signing certificate below. Importing overwrites only those metadata-derived fields; your name, bindings, NameID format, and branding are preserved."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:105
+#: admin/views/page-idp-edit.php:106
 msgid "XML File"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:114
+#: admin/views/page-idp-edit.php:115
 msgid "Or Metadata URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:126
+#: admin/views/page-idp-edit.php:127
 msgid "Import Metadata"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:136
+#: admin/views/page-idp-edit.php:137
 msgid "IdP Configuration"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:146
+#: admin/views/page-idp-edit.php:147
 msgid "IdP Name"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:152
+#: admin/views/page-idp-edit.php:153
 msgid "A friendly name for this Identity Provider (e.g. \"Company Okta\" or \"Azure AD\")."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:159
+#: admin/views/page-idp-edit.php:160
 #: admin/views/page-idp-list.php:61
 msgid "Entity ID"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:165
+#: admin/views/page-idp-edit.php:166
 msgid "The IdP's unique SAML identifier (the Issuer value in its responses). It must match what the IdP sends exactly, or assertions are rejected."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:171
+#: admin/views/page-idp-edit.php:172
 msgid "Metadata URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:178
+#: admin/views/page-idp-edit.php:179
 msgid "Optional. The IdP metadata endpoint, used by the Certificate Management checks below to detect a rotated signing certificate. This is usually a different URL from the Entity ID."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:185
+#: admin/views/page-idp-edit.php:186
 msgid "SSO URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:192
+#: admin/views/page-idp-edit.php:193
 msgid "The IdP endpoint that this site sends the AuthnRequest to when starting login. Required for SSO to work."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:199
+#: admin/views/page-idp-edit.php:200
 msgid "SLO URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:206
+#: admin/views/page-idp-edit.php:207
 msgid "The IdP endpoint used for Single Logout. Optional; leave blank to log users out of WordPress only without notifying the IdP."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:213
+#: admin/views/page-idp-edit.php:214
 msgid "X.509 Certificate"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:217
+#: admin/views/page-idp-edit.php:218
 msgid "Paste the IdP X.509 certificate here (PEM format or base64 body only)."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:218
+#: admin/views/page-idp-edit.php:219
 msgid "The IdP's public signing certificate, used to verify SAML response signatures. Paste a full PEM block (including the BEGIN/END lines) or just the base64 body. Importing metadata fills this in for you."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:225
+#: admin/views/page-idp-edit.php:226
 msgid "Certificate Fingerprint"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:229
+#: admin/views/page-idp-edit.php:230
 msgid "SHA-256 fingerprint of the currently stored certificate."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:236
+#: admin/views/page-idp-edit.php:237
 msgid "Certificate Pinning"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:242
+#: admin/views/page-idp-edit.php:243
 msgid "Pin this certificate"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:245
-msgid "When pinned, signature verification fails if the IdP's certificate fingerprint changes, blocking silent certificate swaps. Pinned IdPs should use the \"Require Approval\" rotation strategy below; \"Auto Trust\" self-updates the stored certificate and defeats pinning. Unpin (or approve the new certificate) before rotating."
+#: admin/views/page-idp-edit.php:246
+msgid "Pinning anchors this IdP to the fingerprint of the certificate on this form at the moment you save. Signature verification fails if the stored certificate ever stops matching that anchor, and automatic rotation (Auto Trust / Grace Period) is disabled — a rotated certificate is queued for your approval instead. Only explicit actions move the anchor: saving this form, approving a pending certificate, or re-importing metadata."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:253
+#: admin/views/page-idp-edit.php:254
+msgid "Pinned Fingerprint (anchor)"
+msgstr ""
+
+#: admin/views/page-idp-edit.php:258
+msgid "The fingerprint this IdP is anchored to. Compare it with the certificate fingerprint above; they match on a healthy install."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:261
+msgid "Warning: the stored certificate does not match the pinned fingerprint. SAML sign-ins for this IdP will fail until you re-save this form (re-pin) or restore the anchored certificate."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:271
 msgid "Certificate Management"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:259
+#: admin/views/page-idp-edit.php:277
 msgid "Rotation Strategy"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:264
+#: admin/views/page-idp-edit.php:282
 msgid "Manual"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:267
+#: admin/views/page-idp-edit.php:285
 msgid "Auto Trust"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:270
+#: admin/views/page-idp-edit.php:288
 msgid "Grace Period"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:273
+#: admin/views/page-idp-edit.php:291
 msgid "Require Approval"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:277
-msgid "What to do when a new signing certificate is detected at the metadata URL. Manual: notify the admin and keep using the current certificate (re-import by hand). Auto Trust: replace the stored certificate immediately (overrides pinning — avoid for pinned IdPs). Grace Period: trust both old and new certificates for the number of days set below, then auto-promote the new one. Require Approval: queue the new certificate for you to approve under Pending Certificates before it is trusted (recommended for pinned IdPs)."
-msgstr ""
-
-#: admin/views/page-idp-edit.php:284
-msgid "Grace Period Days"
-msgstr ""
-
-#: admin/views/page-idp-edit.php:291
-msgid "Number of days both old and new certificates are trusted simultaneously during rotation (1–90)."
+#: admin/views/page-idp-edit.php:295
+msgid "This IdP is pinned — Auto Trust and Grace Period cannot rotate its certificate. A new certificate will be queued for your approval instead."
 msgstr ""
 
 #: admin/views/page-idp-edit.php:298
+msgid "What to do when a new signing certificate is detected at the metadata URL. Manual: notify the admin and keep using the current certificate (re-import by hand). Auto Trust: replace the stored certificate immediately (overrides pinning — avoid for pinned IdPs). Grace Period: trust both old and new certificates for the number of days set below, then auto-promote the new one. Require Approval: queue the new certificate for you to approve under Pending Certificates before it is trusted (recommended for pinned IdPs)."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:305
+msgid "Grace Period Days"
+msgstr ""
+
+#: admin/views/page-idp-edit.php:312
+msgid "Number of days both old and new certificates are trusted simultaneously during rotation (1–90)."
+msgstr ""
+
+#: admin/views/page-idp-edit.php:319
 msgid "Automatic Check"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:303
+#: admin/views/page-idp-edit.php:324
 #: admin/views/page-idp-list.php:86
 msgid "Disabled"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:306
+#: admin/views/page-idp-edit.php:327
 msgid "Daily"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:309
+#: admin/views/page-idp-edit.php:330
 msgid "Weekly"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:313
+#: admin/views/page-idp-edit.php:334
 msgid "How often a scheduled background task fetches the Metadata URL above to look for a rotated certificate, applying the rotation strategy when one is found. Requires a Metadata URL to be set."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:321
+#: admin/views/page-idp-edit.php:342
 msgid "Check Now"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:327
+#: admin/views/page-idp-edit.php:348
 msgid "Check Certificate"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:330
+#: admin/views/page-idp-edit.php:351
 msgid "Fetch the Metadata URL now and run the rotation strategy if a new certificate is found, without waiting for the scheduled check."
 msgstr ""
 
 #. translators: %s: date/time of last check
-#: admin/views/page-idp-edit.php:336
+#: admin/views/page-idp-edit.php:357
 #, php-format
 msgid "Last checked: %s"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:349
+#: admin/views/page-idp-edit.php:370
 msgid "Pending Certificates"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:352
+#: admin/views/page-idp-edit.php:373
 msgid "New certificates detected at the metadata URL that are awaiting a decision. Approve one to make it the active signing certificate; reject one to discard it and keep the current certificate."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:356
+#: admin/views/page-idp-edit.php:377
 msgid "Fingerprint"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:357
+#: admin/views/page-idp-edit.php:378
 msgid "Detected"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:358
+#: admin/views/page-idp-edit.php:379
 #: admin/views/page-idp-list.php:62
 msgid "Status"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:359
+#: admin/views/page-idp-edit.php:380
 #: admin/views/page-idp-list.php:63
 #: admin/views/page-role-mapping.php:219
 #: admin/views/page-woocommerce.php:179
@@ -1072,174 +1094,174 @@ msgstr ""
 msgid "Actions"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:375
+#: admin/views/page-idp-edit.php:396
 msgid "Approve"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:384
+#: admin/views/page-idp-edit.php:405
 msgid "Reject"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:398
+#: admin/views/page-idp-edit.php:419
 msgid "SSO Binding"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:401
+#: admin/views/page-idp-edit.php:422
 msgid "How the AuthnRequest is sent to the SSO URL. HTTP-Redirect is the common default; choose HTTP-POST only if your IdP requires it. Match the binding the IdP advertises for its SSO endpoint."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:404
-#: admin/views/page-idp-edit.php:421
+#: admin/views/page-idp-edit.php:425
+#: admin/views/page-idp-edit.php:442
 msgid "HTTP-Redirect"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:407
-#: admin/views/page-idp-edit.php:424
+#: admin/views/page-idp-edit.php:428
+#: admin/views/page-idp-edit.php:445
 msgid "HTTP-POST"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:415
+#: admin/views/page-idp-edit.php:436
 msgid "SLO Binding"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:418
+#: admin/views/page-idp-edit.php:439
 msgid "How logout messages are exchanged with the SLO URL. Only used when an SLO URL is set; match the binding the IdP advertises for its logout endpoint."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:432
+#: admin/views/page-idp-edit.php:453
 #: admin/views/page-idp-list.php:169
 msgid "NameID Format"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:435
+#: admin/views/page-idp-edit.php:456
 msgid "The NameID format this site requests for the user identifier in the AuthnRequest. It must be one the IdP supports. Email Address is the most common; persistent or transient formats supply an opaque ID rather than an email."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:448
+#: admin/views/page-idp-edit.php:469
 #: admin/views/page-idp-list.php:84
 msgid "Enabled"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:454
+#: admin/views/page-idp-edit.php:475
 msgid "Enable this Identity Provider"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:462
+#: admin/views/page-idp-edit.php:483
 msgid "Login Button Appearance"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:463
+#: admin/views/page-idp-edit.php:484
 msgid "Controls how this IdP's sign-in button looks on the WordPress login screen and in the [oasso_login_button] shortcode."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:468
+#: admin/views/page-idp-edit.php:489
 msgid "Button Text"
 msgstr ""
 
 #. translators: %s: IdP display name (e.g., "Google", "Okta")
 #. translators: %s: IdP display name
 #. translators: %s: IdP display name shown on the chooser button
-#: admin/views/page-idp-edit.php:475
-#: includes/class-login-handler.php:848
-#: includes/class-login-handler.php:1199
+#: admin/views/page-idp-edit.php:496
+#: includes/class-login-handler.php:870
+#: includes/class-login-handler.php:1221
 #, php-format
 msgid "Sign in with %s"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:477
+#: admin/views/page-idp-edit.php:498
 msgid "Label shown on the login button. Leave blank to use the default shown in the field."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:482
+#: admin/views/page-idp-edit.php:503
 msgid "Background Color"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:492
+#: admin/views/page-idp-edit.php:513
 msgid "Leave empty for default WordPress blue."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:498
+#: admin/views/page-idp-edit.php:519
 msgid "Icon URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:504
+#: admin/views/page-idp-edit.php:525
 msgid "Optional small icon (e.g. the provider logo) shown on the login button. Use Choose Image to pick from the Media Library, or paste a URL. Leave blank for no icon."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:506
+#: admin/views/page-idp-edit.php:527
 msgid "Choose Image"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:519
+#: admin/views/page-idp-edit.php:540
 msgid "Update IdP"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:520
+#: admin/views/page-idp-edit.php:541
 msgid "Add IdP"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:524
+#: admin/views/page-idp-edit.php:545
 msgid "Cancel"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:535
+#: admin/views/page-idp-edit.php:556
 #: admin/views/page-woocommerce.php:167
 msgid "Attribute Mapping"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:537
+#: admin/views/page-idp-edit.php:558
 msgid "Map SAML assertion attributes from this IdP to WordPress user profile fields. Mapped values are written on each login; changing an existing user's email also requires the \"Allow email overwrite\" setting to be enabled. Run a Test Connection from the IdP list first to populate the attribute dropdowns with the exact names this IdP sends."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:562
+#: admin/views/page-idp-edit.php:583
 msgid "Email (user_email)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:563
+#: admin/views/page-idp-edit.php:584
 msgid "Username (user_login) — new users only"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:564
+#: admin/views/page-idp-edit.php:585
 msgid "User Nicename (user_nicename)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:565
+#: admin/views/page-idp-edit.php:586
 msgid "First Name (first_name)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:566
+#: admin/views/page-idp-edit.php:587
 msgid "Last Name (last_name)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:567
+#: admin/views/page-idp-edit.php:588
 msgid "Display Name (display_name)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:568
+#: admin/views/page-idp-edit.php:589
 msgid "Nickname (nickname)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:569
+#: admin/views/page-idp-edit.php:590
 msgid "Biographical Info (description)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:570
+#: admin/views/page-idp-edit.php:591
 msgid "Website URL (user_url)"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:571
+#: admin/views/page-idp-edit.php:592
 msgid "Custom User Meta..."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:577
+#: admin/views/page-idp-edit.php:598
 msgid "No test results found. Run a test connection from the IdP list to populate attribute dropdowns."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:595
+#: admin/views/page-idp-edit.php:616
 msgid "Save Attribute Mapping"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:601
+#: admin/views/page-idp-edit.php:622
 #: admin/views/page-role-mapping.php:242
 #: admin/views/page-role-mapping.php:357
 #: admin/views/page-woocommerce.php:207
@@ -1248,8 +1270,8 @@ msgstr ""
 msgid "-- Select Attribute --"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:605
-#: admin/views/page-idp-edit.php:683
+#: admin/views/page-idp-edit.php:626
+#: admin/views/page-idp-edit.php:704
 #: admin/views/page-role-mapping.php:248
 #: admin/views/page-role-mapping.php:361
 #: admin/views/page-woocommerce.php:211
@@ -1258,14 +1280,14 @@ msgstr ""
 msgid "Custom..."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:607
-#: admin/views/page-idp-edit.php:679
+#: admin/views/page-idp-edit.php:628
+#: admin/views/page-idp-edit.php:700
 #: admin/views/partials/attribute-mapping-table.php:77
 msgid "-- Select --"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:619
-#: admin/views/page-idp-edit.php:685
+#: admin/views/page-idp-edit.php:640
+#: admin/views/page-idp-edit.php:706
 #: admin/views/page-role-mapping.php:253
 #: admin/views/page-role-mapping.php:370
 #: admin/views/page-woocommerce.php:213
@@ -1274,53 +1296,53 @@ msgstr ""
 msgid "Enter attribute name"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:620
+#: admin/views/page-idp-edit.php:641
 msgid "e.g. emailaddress"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:621
+#: admin/views/page-idp-edit.php:642
 #: admin/views/partials/attribute-mapping-table.php:90
 msgid "e.g. department"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:622
+#: admin/views/page-idp-edit.php:643
 #: admin/views/partials/attribute-mapping-table.php:95
 msgid "Remove"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:639
+#: admin/views/page-idp-edit.php:660
 msgid "Post-Login Redirect Rules"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:641
+#: admin/views/page-idp-edit.php:662
 msgid "Send users to different destinations after a successful SSO login, based on their WordPress role or a SAML attribute value. Rules are evaluated top to bottom and the first match wins; if none match, the Default Redirect URL below is used."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:652
+#: admin/views/page-idp-edit.php:673
 msgid "Match On"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:653
+#: admin/views/page-idp-edit.php:674
 msgid "Attribute Key"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:654
+#: admin/views/page-idp-edit.php:675
 msgid "Condition"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:655
+#: admin/views/page-idp-edit.php:676
 msgid "Value"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:656
+#: admin/views/page-idp-edit.php:677
 msgid "Redirect URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:665
+#: admin/views/page-idp-edit.php:686
 msgid "Role"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:666
+#: admin/views/page-idp-edit.php:687
 #: admin/views/page-role-mapping.php:215
 #: admin/views/page-role-mapping.php:241
 #: admin/views/page-role-mapping.php:262
@@ -1333,61 +1355,61 @@ msgstr ""
 msgid "SAML Attribute"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:687
+#: admin/views/page-idp-edit.php:708
 #: admin/views/page-role-mapping.php:260
 #: admin/views/page-role-mapping.php:371
 msgid "e.g. groups"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:693
+#: admin/views/page-idp-edit.php:714
 msgid "Equals"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:694
+#: admin/views/page-idp-edit.php:715
 #: admin/views/page-role-mapping.php:268
 #: admin/views/page-role-mapping.php:325
 #: admin/views/page-role-mapping.php:375
 msgid "Contains"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:695
+#: admin/views/page-idp-edit.php:716
 #: admin/views/page-role-mapping.php:269
 #: admin/views/page-role-mapping.php:333
 #: admin/views/page-role-mapping.php:376
 msgid "Regex"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:702
+#: admin/views/page-idp-edit.php:723
 #: admin/views/page-role-mapping.php:277
 #: admin/views/page-role-mapping.php:352
 msgid "-- Select Role --"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:710
+#: admin/views/page-idp-edit.php:731
 msgid "e.g. group-name"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:716
+#: admin/views/page-idp-edit.php:737
 msgid "/dashboard"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:728
+#: admin/views/page-idp-edit.php:749
 msgid "+ Add Rule"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:735
+#: admin/views/page-idp-edit.php:756
 msgid "Default Redirect URL"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:740
+#: admin/views/page-idp-edit.php:761
 msgid "Leave empty to use relay state"
 msgstr ""
 
-#: admin/views/page-idp-edit.php:742
+#: admin/views/page-idp-edit.php:763
 msgid "Where to send users when no rule above matches. Accepts a relative path (e.g. /dashboard) or a full URL. Leave empty to use the original requested page (RelayState), falling back to the site home."
 msgstr ""
 
-#: admin/views/page-idp-edit.php:748
+#: admin/views/page-idp-edit.php:769
 msgid "Save Redirect Rules"
 msgstr ""
 
@@ -2065,7 +2087,7 @@ msgstr ""
 #. translators: %s: HTTP/network error message returned by wp_remote_get
 #. translators: %s: error message from wp_remote_get
 #: includes/class-cert-checker.php:68
-#: includes/class-idp-config.php:386
+#: includes/class-idp-config.php:387
 #, php-format
 msgid "Failed to fetch metadata: %s"
 msgstr ""
@@ -2090,194 +2112,206 @@ msgid_plural "%d new certificates detected."
 msgstr[0] ""
 msgstr[1] ""
 
+#: includes/class-cert-checker.php:188
+msgid "A new certificate was detected, but this IdP is pinned so it was NOT rotated. Sign-ins will fail if the IdP has already switched certificates. Review and approve the pending certificate in the IdP settings."
+msgstr ""
+
+#: includes/class-cert-checker.php:194
+msgid "Certificate pinned — new certificate queued for approval; not rotated."
+msgstr ""
+
 #. translators: %s: truncated SHA-256 certificate fingerprint
-#: includes/class-cert-checker.php:174
+#: includes/class-cert-checker.php:208
 #, php-format
 msgid "Certificate auto-trusted. New fingerprint: %s"
 msgstr ""
 
-#: includes/class-cert-checker.php:182
+#: includes/class-cert-checker.php:216
 msgid "New certificate auto-trusted."
 msgstr ""
 
 #. translators: %d: number of grace-period days during which both old and new certificates are trusted
-#: includes/class-cert-checker.php:206
+#: includes/class-cert-checker.php:240
 #, php-format
 msgid "New certificate detected and placed in grace period (%d days). Both old and new certificates will be trusted."
 msgstr ""
 
 #. translators: %d: number of grace-period days configured for this IdP
-#: includes/class-cert-checker.php:216
+#: includes/class-cert-checker.php:250
 #, php-format
 msgid "Certificate placed in grace period (%d days)."
 msgstr ""
 
-#: includes/class-cert-checker.php:237
+#: includes/class-cert-checker.php:271
 msgid "New certificate detected and requires your approval. Please review it in the IdP settings."
 msgstr ""
 
-#: includes/class-cert-checker.php:243
+#: includes/class-cert-checker.php:277
 msgid "Certificate queued for admin approval."
 msgstr ""
 
-#: includes/class-cert-checker.php:250
+#: includes/class-cert-checker.php:284
 msgid "A new certificate was detected. Manual re-import is required."
 msgstr ""
 
-#: includes/class-cert-checker.php:256
+#: includes/class-cert-checker.php:290
 msgid "Admin notified. Manual re-import required."
 msgstr ""
 
+#: includes/class-cert-checker.php:348
+msgid "A certificate was queued for grace-period rotation, but this IdP is pinned so it will NOT be promoted automatically. Review and approve it in the IdP settings."
+msgstr ""
+
 #. translators: %s: truncated SHA-256 fingerprint of the certificate that was just promoted to active
-#: includes/class-cert-checker.php:304
+#: includes/class-cert-checker.php:374
 #, php-format
 msgid "Grace period expired. Certificate promoted: %s"
 msgstr ""
 
 #. translators: %s: error message describing why the certificate check failed
-#: includes/class-cert-checker.php:365
+#: includes/class-cert-checker.php:435
 #, php-format
 msgid "Certificate check failed: %s"
 msgstr ""
 
 #. translators: %s: human-readable name of the IdP whose certificate changed
-#: includes/class-cert-checker.php:460
+#: includes/class-cert-checker.php:582
 #, php-format
 msgid "[Open Access SSO] Certificate update for %s"
 msgstr ""
 
 #. translators: %s: admin URL to manage this IdP's settings
-#: includes/class-cert-checker.php:468
+#: includes/class-cert-checker.php:590
 #, php-format
 msgid "Manage this IdP: %s"
 msgstr ""
 
-#: includes/class-idp-config.php:229
+#: includes/class-idp-config.php:230
 msgid "Invalid XML in SAML metadata."
 msgstr ""
 
-#: includes/class-idp-config.php:242
+#: includes/class-idp-config.php:243
 msgid "No EntityDescriptor found in SAML metadata."
 msgstr ""
 
-#: includes/class-idp-config.php:254
+#: includes/class-idp-config.php:255
 msgid "No IDPSSODescriptor found in SAML metadata."
 msgstr ""
 
-#: includes/class-idp-config.php:368
+#: includes/class-idp-config.php:369
 msgid "Metadata URL must use http:// or https://."
 msgstr ""
 
 #. translators: %d: HTTP status code
-#: includes/class-idp-config.php:398
+#: includes/class-idp-config.php:399
 #, php-format
 msgid "Metadata URL returned HTTP %d."
 msgstr ""
 
-#: includes/class-idp-config.php:408
+#: includes/class-idp-config.php:409
 msgid "Metadata URL returned an empty response."
 msgstr ""
 
-#: includes/class-login-handler.php:252
+#: includes/class-login-handler.php:274
 msgid "You do not have permission to perform this action."
 msgstr ""
 
-#: includes/class-login-handler.php:263
+#: includes/class-login-handler.php:285
 msgid "Security check failed. Please return to the admin and try the test link again."
 msgstr ""
 
-#: includes/class-login-handler.php:272
+#: includes/class-login-handler.php:294
 msgid "No enabled Identity Providers found."
 msgstr ""
 
-#: includes/class-login-handler.php:280
+#: includes/class-login-handler.php:302
 msgid "The selected Identity Provider is not enabled."
 msgstr ""
 
-#: includes/class-login-handler.php:355
+#: includes/class-login-handler.php:377
 msgid "No SAML Response received."
 msgstr ""
 
-#: includes/class-login-handler.php:392
+#: includes/class-login-handler.php:414
 msgid "SSO authentication failed. Please try again or contact your administrator."
 msgstr ""
 
-#: includes/class-login-handler.php:507
-#: includes/class-login-handler.php:515
+#: includes/class-login-handler.php:529
+#: includes/class-login-handler.php:537
 msgid "Test mode requires an active admin session."
 msgstr ""
 
-#: includes/class-login-handler.php:621
+#: includes/class-login-handler.php:643
 msgid "Your email domain is not authorized for SSO access."
 msgstr ""
 
-#: includes/class-login-handler.php:647
+#: includes/class-login-handler.php:669
 msgid "No matching WordPress account found. Account creation is disabled."
 msgstr ""
 
-#: includes/class-login-handler.php:660
-#: includes/class-login-handler.php:671
+#: includes/class-login-handler.php:682
+#: includes/class-login-handler.php:693
 msgid "Failed to create or retrieve user account."
 msgstr ""
 
-#: includes/class-login-handler.php:687
+#: includes/class-login-handler.php:709
 msgid "Login denied by site policy."
 msgstr ""
 
-#: includes/class-login-handler.php:829
+#: includes/class-login-handler.php:851
 msgid "— or —"
 msgstr ""
 
-#: includes/class-login-handler.php:962
+#: includes/class-login-handler.php:984
 msgid "Password sign-in is disabled. Please sign in through your organization's single sign-on."
 msgstr ""
 
-#: includes/class-login-handler.php:1019
+#: includes/class-login-handler.php:1041
 msgid "SSO Error:"
 msgstr ""
 
 #. translators: %s: WordPress site name (the blog/site title)
-#: includes/class-login-handler.php:1172
+#: includes/class-login-handler.php:1194
 #, php-format
 msgid "Sign In — %s"
 msgstr ""
 
-#: includes/class-login-handler.php:1183
+#: includes/class-login-handler.php:1205
 msgid "Select your identity provider to sign in:"
 msgstr ""
 
-#: includes/class-login-handler.php:1244
+#: includes/class-login-handler.php:1266
 msgid "Sign In"
 msgstr ""
 
-#: includes/class-login-handler.php:1254
+#: includes/class-login-handler.php:1276
 msgid "Click the button below to continue to single sign-on."
 msgstr ""
 
-#: includes/class-login-handler.php:1256
+#: includes/class-login-handler.php:1278
 msgid "Continue to Sign In"
 msgstr ""
 
 #. translators: %s: comma-separated list of SAML attribute names received from the IdP
-#: includes/class-login-handler.php:1793
+#: includes/class-login-handler.php:1815
 #, php-format
 msgid "SSO user creation failed: no email address was found in the SAML assertion. Configure this Identity Provider's Attribute Mapping so an email attribute maps to user_email. Attributes received: %s"
 msgstr ""
 
-#: includes/class-login-handler.php:1794
+#: includes/class-login-handler.php:1816
 msgid "(none)"
 msgstr ""
 
-#: includes/class-login-handler.php:1920
+#: includes/class-login-handler.php:1942
 msgid "Redirecting to Identity Provider..."
 msgstr ""
 
-#: includes/class-login-handler.php:1924
+#: includes/class-login-handler.php:1946
 msgid "JavaScript is disabled. Click the button below to continue."
 msgstr ""
 
-#: includes/class-login-handler.php:1930
-#: includes/class-saml-sp.php:2691
+#: includes/class-login-handler.php:1952
+#: includes/class-saml-sp.php:2721
 msgid "Continue"
 msgstr ""
 
@@ -2393,7 +2427,7 @@ msgid "Require SSO login for all posts in this term"
 msgstr ""
 
 #. translators: %s: settings key name
-#: includes/class-plugin.php:429
+#: includes/class-plugin.php:435
 #, php-format
 msgid "Open Access SSO could not decrypt the stored value of \"%s\". Your WordPress AUTH_KEY may have been rotated. Re-enter this value on the Service Provider settings page to recover."
 msgstr ""
@@ -2567,159 +2601,158 @@ msgstr ""
 msgid "SAML Response status is not Success. StatusCode: %1$s. %2$s"
 msgstr ""
 
-#: includes/class-saml-sp.php:1690
-#: includes/class-saml-sp.php:1714
-#: includes/class-saml-sp.php:2580
-msgid "IdP certificate is not configured. Cannot verify SAML Response signature."
-msgstr ""
-
-#: includes/class-saml-sp.php:1698
-#: includes/class-saml-sp.php:1724
+#: includes/class-saml-sp.php:1688
 msgid "Certificate pinning validation failed. The IdP certificate does not match the pinned fingerprint. This may indicate an unauthorized certificate change."
 msgstr ""
 
-#: includes/class-saml-sp.php:1761
+#: includes/class-saml-sp.php:1727
+#: includes/class-saml-sp.php:1744
+#: includes/class-saml-sp.php:2610
+msgid "IdP certificate is not configured. Cannot verify SAML Response signature."
+msgstr ""
+
+#: includes/class-saml-sp.php:1784
 msgid "No signature found on either the SAML Response or Assertion."
 msgstr ""
 
-#: includes/class-saml-sp.php:1793
+#: includes/class-saml-sp.php:1816
 msgid "Signature element not found within the signed element."
 msgstr ""
 
-#: includes/class-saml-sp.php:1816
+#: includes/class-saml-sp.php:1839
 msgid "SAML signature digest validation failed."
 msgstr ""
 
-#: includes/class-saml-sp.php:1838
+#: includes/class-saml-sp.php:1861
 msgid "The signed element does not match the expected SAML element (possible signature wrapping attack)."
 msgstr ""
 
-#: includes/class-saml-sp.php:1848
+#: includes/class-saml-sp.php:1871
 msgid "SAML signature verification failed."
 msgstr ""
 
 #. translators: %s: the rejected SignatureMethod algorithm URI
-#: includes/class-saml-sp.php:1916
+#: includes/class-saml-sp.php:1939
 #, php-format
 msgid "Unsupported or insecure SAML signature algorithm: %s."
 msgstr ""
 
 #. translators: 1: received Destination URL, 2: expected ACS URL
-#: includes/class-saml-sp.php:1954
+#: includes/class-saml-sp.php:1977
 #, php-format
 msgid "SAML Response Destination (%1$s) does not match the ACS URL (%2$s)."
 msgstr ""
 
 #. translators: 1: received Issuer, 2: expected entity ID
-#: includes/class-saml-sp.php:1996
+#: includes/class-saml-sp.php:2019
 #, php-format
 msgid "SAML Response Issuer (%1$s) does not match expected IdP entity ID (%2$s)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2009
+#: includes/class-saml-sp.php:2032
 msgid "SAML assertion is missing the required Issuer element."
 msgstr ""
 
 #. translators: 1: received assertion Issuer, 2: expected entity ID
-#: includes/class-saml-sp.php:2019
+#: includes/class-saml-sp.php:2042
 #, php-format
 msgid "SAML assertion Issuer (%1$s) does not match expected IdP entity ID (%2$s)."
 msgstr ""
 
 #. translators: 1: NotBefore timestamp, 2: current server time
-#: includes/class-saml-sp.php:2059
+#: includes/class-saml-sp.php:2082
 #, php-format
 msgid "SAML assertion is not yet valid. NotBefore: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: 1: NotOnOrAfter timestamp, 2: current server time
-#: includes/class-saml-sp.php:2075
+#: includes/class-saml-sp.php:2098
 #, php-format
 msgid "SAML assertion has expired. NotOnOrAfter: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: %s: the SubjectConfirmation Method URI
-#: includes/class-saml-sp.php:2110
+#: includes/class-saml-sp.php:2133
 #, php-format
 msgid "Unsupported SubjectConfirmation Method: %s. Only bearer is supported."
 msgstr ""
 
-#: includes/class-saml-sp.php:2135
+#: includes/class-saml-sp.php:2158
 msgid "SAML SubjectConfirmationData has expired (NotOnOrAfter exceeded)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2150
+#: includes/class-saml-sp.php:2173
 msgid "SAML SubjectConfirmationData Recipient does not match the ACS URL."
 msgstr ""
 
-#: includes/class-saml-sp.php:2195
+#: includes/class-saml-sp.php:2218
 msgid "SAML assertion has no expiry boundary (neither a Conditions NotOnOrAfter nor a SubjectConfirmationData NotOnOrAfter), so it cannot be safely time-limited. If your IdP genuinely omits both, disable \"Require assertion expiry\" in the Service Provider settings."
 msgstr ""
 
-#: includes/class-saml-sp.php:2225
+#: includes/class-saml-sp.php:2248
 msgid "SAML assertion has no AudienceRestriction, so it cannot be confirmed as issued for this Service Provider. If your IdP does not send an audience, disable \"Require audience restriction\" in the Service Provider settings."
 msgstr ""
 
 #. translators: %s: SP entity ID
-#: includes/class-saml-sp.php:2248
+#: includes/class-saml-sp.php:2271
 #, php-format
 msgid "SP entity ID \"%s\" is not in the SAML assertion audience list."
 msgstr ""
 
-#: includes/class-saml-sp.php:2350
+#: includes/class-saml-sp.php:2373
 msgid "SAML Assertion has already been consumed (replay detected)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2388
+#: includes/class-saml-sp.php:2411
 msgid "SAML Response InResponseTo does not match any pending authentication request (possible replay attack or expired request)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2418
+#: includes/class-saml-sp.php:2441
 msgid "LogoutRequest must include a signed root SAML element."
 msgstr ""
 
-#: includes/class-saml-sp.php:2444
+#: includes/class-saml-sp.php:2467
 msgid "Redirect-binding SAML message is missing SigAlg or Signature."
 msgstr ""
 
-#: includes/class-saml-sp.php:2452
+#: includes/class-saml-sp.php:2475
 msgid "Redirect-binding SAML signature is not valid base64."
 msgstr ""
 
-#: includes/class-saml-sp.php:2482
+#: includes/class-saml-sp.php:2505
 msgid "Redirect-binding SAML signature verification failed."
 msgstr ""
 
-#: includes/class-saml-sp.php:2562
+#: includes/class-saml-sp.php:2585
 msgid "Unsupported or insecure Redirect-binding signature algorithm."
 msgstr ""
 
-#: includes/class-saml-sp.php:2640
+#: includes/class-saml-sp.php:2670
 msgid "Failed to DEFLATE-compress the SAML message for redirect binding."
 msgstr ""
 
-#: includes/class-saml-sp.php:2690
+#: includes/class-saml-sp.php:2720
 msgid "Redirecting to your Identity Provider. If you are not redirected, click the button below."
 msgstr ""
 
-#: includes/class-saml-sp.php:2805
+#: includes/class-saml-sp.php:2835
 msgid "Failed to DEFLATE-compress the SAML message for signed redirect binding."
 msgstr ""
 
 #. translators: %s: IdP slug
-#: includes/class-saml-sp.php:2865
+#: includes/class-saml-sp.php:2895
 #, php-format
 msgid "Identity Provider \"%s\" not found."
 msgstr ""
 
 #. translators: %s: IdP slug
-#: includes/class-saml-sp.php:2875
+#: includes/class-saml-sp.php:2905
 #, php-format
 msgid "Identity Provider \"%s\" is disabled."
 msgstr ""
 
 #. translators: %s: invalid timestamp string
-#: includes/class-saml-sp.php:2977
+#: includes/class-saml-sp.php:3007
 #, php-format
 msgid "Invalid SAML timestamp format: %s"
 msgstr ""

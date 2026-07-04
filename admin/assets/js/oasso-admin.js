@@ -445,6 +445,8 @@
 	function initCertStrategyToggle() {
 		var strategySelect = document.getElementById( 'cert_rotation_strategy' );
 		var graceDaysRow   = document.getElementById( 'oasso-cert-grace-days-row' );
+		var pinCheckbox    = document.getElementById( 'idp_cert_pinned' );
+		var pinWarning     = document.getElementById( 'oasso-pin-strategy-warning' );
 
 		if ( ! strategySelect || ! graceDaysRow ) {
 			return;
@@ -454,8 +456,24 @@
 			graceDaysRow.style.display = ( strategySelect.value === 'grace_period' ) ? '' : 'none';
 		}
 
+		// Pinning disables unattended rotation server-side; surface that the
+		// moment the admin creates the (otherwise silently ineffective) combo.
+		function togglePinWarning() {
+			if ( ! pinWarning ) {
+				return;
+			}
+			var pinned    = !! ( pinCheckbox && pinCheckbox.checked );
+			var unattended = ( 'auto_trust' === strategySelect.value || 'grace_period' === strategySelect.value );
+			pinWarning.style.display = ( pinned && unattended ) ? '' : 'none';
+		}
+
 		strategySelect.addEventListener( 'change', toggleGraceDays );
+		strategySelect.addEventListener( 'change', togglePinWarning );
+		if ( pinCheckbox ) {
+			pinCheckbox.addEventListener( 'change', togglePinWarning );
+		}
 		toggleGraceDays();
+		togglePinWarning();
 	}
 
 	/* -----------------------------------------------------------------------

@@ -1654,6 +1654,43 @@ class SAML_SP {
 	 * @throws \RuntimeException If no valid signature is found or verification fails.
 	 */
 	/**
+	 * Enforce certificate pinning for an IdP.
+	 *
+	 * Compares the stored certificate against the independent pin anchor
+	 * (`pinned_fingerprint`). The anchor is only ever written by explicit
+	 * admin actions, so a certificate swapped by unattended rotation (or a
+	 * tampered option) fails closed here. Configs saved before v2.3.0 may
+	 * be pinned without an anchor yet (the migration runs admin-side); for
+	 * those we keep the legacy `cert_fingerprint` comparison so behavior
+	 * never regresses during the upgrade window.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array $idp The IdP configuration.
+	 *
+	 * @throws \RuntimeException If the certificate does not match the pin.
+	 */
+	private function assert_certificate_pin( array $idp ): void {
+		if ( empty( $idp['cert_pinned'] ) ) {
+			return;
+		}
+
+		$anchor = (string) ( $idp['pinned_fingerprint'] ?? '' );
+		if ( '' === $anchor ) {
+			$anchor = (string) ( $idp['cert_fingerprint'] ?? '' );
+		}
+		if ( '' === $anchor ) {
+			return;
+		}
+
+		if ( IdP_Config::compute_cert_fingerprint( $idp['certificate'] ?? '' ) !== $anchor ) {
+			throw new \RuntimeException(
+				__( 'Certificate pinning validation failed. The IdP certificate does not match the pinned fingerprint. This may indicate an unauthorized certificate change.', 'open-access-sso' )
+			);
+		}
+	}
+
+	/**
 	 * Verify a Response-level XML signature before any decryption.
 	 *
 	 * Called from {@see process_response()} as step 2b. If the SAML Response
@@ -1691,14 +1728,7 @@ class SAML_SP {
 			);
 		}
 
-		if ( ! empty( $idp['cert_pinned'] ) && ! empty( $idp['cert_fingerprint'] ) ) {
-			$current_fp = IdP_Config::compute_cert_fingerprint( $idp['certificate'] );
-			if ( $current_fp !== $idp['cert_fingerprint'] ) {
-				throw new \RuntimeException(
-					__( 'Certificate pinning validation failed. The IdP certificate does not match the pinned fingerprint. This may indicate an unauthorized certificate change.', 'open-access-sso' )
-				);
-			}
-		}
+		$this->assert_certificate_pin( $idp );
 
 		$pem_cert = "-----BEGIN CERTIFICATE-----\n"
 			. chunk_split( $idp['certificate'], 64, "\n" )
@@ -1715,16 +1745,9 @@ class SAML_SP {
 			);
 		}
 
-		// Certificate pinning: if enabled, verify the stored cert fingerprint still matches.
-		if ( ! empty( $idp['cert_pinned'] ) && ! empty( $idp['cert_fingerprint'] ) ) {
-			$current_fp = IdP_Config::compute_cert_fingerprint( $idp['certificate'] );
-
-			if ( $current_fp !== $idp['cert_fingerprint'] ) {
-				throw new \RuntimeException(
-					__( 'Certificate pinning validation failed. The IdP certificate does not match the pinned fingerprint. This may indicate an unauthorized certificate change.', 'open-access-sso' )
-				);
-			}
-		}
+		// Certificate pinning: fail closed if the stored cert no longer matches
+		// the admin-anchored fingerprint.
+		$this->assert_certificate_pin( $idp );
 
 		// Build PEM certificate from the stored base64 body.
 		$pem_cert = "-----BEGIN CERTIFICATE-----\n"
@@ -2573,8 +2596,15 @@ class SAML_SP {
 	 * @return string PEM certificate string.
 	 *
 	 * @throws \RuntimeException If the IdP certificate is missing.
+	 * @throws \RuntimeException If certificate pinning validation fails.
 	 */
 	private function get_idp_pem_certificate( array $idp ): string {
+		// Single choke point: this method backs LogoutResponse validation,
+		// validate_root_signature() (LogoutRequest), and redirect-binding
+		// query verification — without the pin check here, a forged logout
+		// with a swapped certificate would pass while login stays protected.
+		$this->assert_certificate_pin( $idp );
+
 		if ( empty( $idp['certificate'] ) ) {
 			throw new \RuntimeException(
 				__( 'IdP certificate is not configured. Cannot verify SAML Response signature.', 'open-access-sso' )
