@@ -67,6 +67,23 @@ class Audit_Log implements Module_Interface {
 		// Log explicit pin-anchor changes (trust transitions).
 		add_action( 'oasso_cert_pin_changed', array( $this, 'on_cert_pin_changed' ), 10, 4 );
 
+		// Log private paths stripped during attachment-meta normalization.
+		add_action( 'oasso_media_meta_normalization_failed', array( $this, 'on_media_meta_normalization_failed' ), 10, 1 );
+
+		// Log automatic relocation/restore failures surfaced by recompute() (A3 task 4).
+		add_action( 'oasso_media_relocation_failed', array( $this, 'on_media_relocation_failed' ), 10, 2 );
+		add_action( 'oasso_media_restore_failed', array( $this, 'on_media_restore_failed' ), 10, 2 );
+
+		// A3 task 7: every relocation mutation and admin migration action
+		// leaves an audit trail (thin producers → subscriber pattern, same as
+		// the task 3/4 events above; tokens themselves are never logged).
+		add_action( 'oasso_media_relocated', array( $this, 'on_media_relocated' ), 10, 1 );
+		add_action( 'oasso_media_restored', array( $this, 'on_media_restored' ), 10, 1 );
+		add_action( 'oasso_media_source_residue', array( $this, 'on_media_source_residue' ), 10, 2 );
+		add_action( 'oasso_media_source_residue_cleaned', array( $this, 'on_media_source_residue_cleaned' ), 10, 2 );
+		add_action( 'oasso_media_orphans_swept', array( $this, 'on_media_orphans_swept' ), 10, 1 );
+		add_action( 'oasso_media_bulk_relocation_completed', array( $this, 'on_media_bulk_relocation_completed' ), 10, 1 );
+
 		// Observe login denial (filter — returns value unchanged).
 		add_filter( 'oasso_allow_login', array( $this, 'on_allow_login_check' ), 999, 4 );
 
@@ -647,6 +664,187 @@ class Audit_Log implements Module_Interface {
 				'old'      => $old_fingerprint,
 				'new'      => $new_fingerprint,
 			)
+		);
+	}
+
+	/**
+	 * Log a private path stripped during attachment-meta normalization.
+	 *
+	 * Fired by the Media_Relocator write-back normalizers when a token-dir
+	 * path had to be stripped because the canonical path was unresolvable.
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int $attachment_id The attachment post ID.
+	 *
+	 * @return void
+	 */
+	public function on_media_meta_normalization_failed( int $attachment_id ): void {
+		self::log(
+			'media_meta_normalization_failed',
+			'Could not restore the canonical path while sanitizing attachment metadata; the private path was stripped.',
+			array( 'attachment_id' => $attachment_id )
+		);
+	}
+
+	/**
+	 * Log an automatic relocation failure surfaced by Media_Relocator::recompute().
+	 *
+	 * Fired only for real failures (copy/verify or insufficient disk space) —
+	 * the file remains at its public URL despite looking protected in the UI.
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int    $attachment_id The attachment post ID.
+	 * @param string $code          WP_Error code from Media_Relocator::relocate().
+	 *
+	 * @return void
+	 */
+	public function on_media_relocation_failed( int $attachment_id, string $code ): void {
+		self::log(
+			'media_relocation_failed',
+			'Automatic relocation of a protected media file failed — the file is still at its public URL.',
+			array(
+				'attachment_id' => $attachment_id,
+				'code'          => $code,
+			)
+		);
+	}
+
+	/**
+	 * Log an automatic restore failure surfaced by Media_Relocator::recompute().
+	 *
+	 * Fired only when a self-heal restore's copy/verify phase fails — the
+	 * file remains served through the gateway instead of its canonical path.
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int    $attachment_id The attachment post ID.
+	 * @param string $code          WP_Error code from Media_Relocator::restore().
+	 *
+	 * @return void
+	 */
+	public function on_media_restore_failed( int $attachment_id, string $code ): void {
+		self::log(
+			'media_restore_failed',
+			'Restoring a media file to its original path failed; it remains served through the gateway.',
+			array(
+				'attachment_id' => $attachment_id,
+				'code'          => $code,
+			)
+		);
+	}
+
+	/**
+	 * Log a media file relocation off the public uploads path.
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int $attachment_id The attachment post ID.
+	 *
+	 * @return void
+	 */
+	public function on_media_relocated( int $attachment_id ): void {
+		self::log(
+			'media_relocated',
+			'Protected media file moved off the public uploads path.',
+			array( 'attachment_id' => $attachment_id )
+		);
+	}
+
+	/**
+	 * Log a media file restore back to its original uploads path.
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int $attachment_id The attachment post ID.
+	 *
+	 * @return void
+	 */
+	public function on_media_restored( int $attachment_id ): void {
+		self::log(
+			'media_restored',
+			'Media file restored to its original uploads path.',
+			array( 'attachment_id' => $attachment_id )
+		);
+	}
+
+	/**
+	 * Log detected source residue — a relocated file whose canonical copy
+	 * could not be removed and is therefore still publicly accessible.
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int      $attachment_id The attachment post ID.
+	 * @param string[] $residue       Uploads-relative leftover paths.
+	 *
+	 * @return void
+	 */
+	public function on_media_source_residue( int $attachment_id, array $residue ): void {
+		self::log(
+			'media_source_residue_detected',
+			'Relocated media source could not be removed — file(s) still publicly accessible.',
+			array(
+				'attachment_id' => $attachment_id,
+				'paths'         => $residue,
+			)
+		);
+	}
+
+	/**
+	 * Log a confirmed-safe source-residue cleanup (final-review finding B) —
+	 * leftover canonical-path copies removed after verifying they matched
+	 * the surviving token-dir copy byte-for-byte.
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int      $attachment_id The attachment post ID.
+	 * @param string[] $paths         Uploads-relative paths removed.
+	 *
+	 * @return void
+	 */
+	public function on_media_source_residue_cleaned( int $attachment_id, array $paths ): void {
+		self::log(
+			'media_source_residue_cleaned',
+			'Leftover public copies of relocated media were removed.',
+			array(
+				'attachment_id' => $attachment_id,
+				'paths'         => $paths,
+			)
+		);
+	}
+
+	/**
+	 * Log an orphan relocation-directory sweep.
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int $count Number of orphan directories removed.
+	 *
+	 * @return void
+	 */
+	public function on_media_orphans_swept( int $count ): void {
+		self::log(
+			'media_orphan_dirs_swept',
+			'Orphan relocation directories removed.',
+			array( 'count' => $count )
+		);
+	}
+
+	/**
+	 * Log the completion of a bulk media relocation migration (queue drained).
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int $processed Number of attachments processed in the final batch.
+	 *
+	 * @return void
+	 */
+	public function on_media_bulk_relocation_completed( int $processed ): void {
+		self::log(
+			'media_bulk_relocation_completed',
+			'Bulk media relocation completed.',
+			array( 'last_batch' => $processed )
 		);
 	}
 

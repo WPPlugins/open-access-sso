@@ -201,7 +201,20 @@ These are content-restriction behaviors that surprise admins. Here is the **curr
 
 - **REST API, feeds, oEmbed — gated.** When the Access Control (page restriction) module is on, restricted posts/pages are filtered out of REST responses, RSS/Atom feeds, and oEmbed output for users who lack access. Restricting a post does protect its content on those delivery paths.
 - **XML sitemaps — NOT gated.** The plugin does not filter the core WordPress XML sitemaps. A restricted post's **URL** may still appear in `wp-sitemap.xml` even though its **content** is protected everywhere above. If a URL must be entirely hidden, exclude it from the sitemap separately (via a sitemap/SEO plugin or `wp_sitemaps_*` filters) — restriction controls access to the content, not its listing in the sitemap.
-- **Media / file restriction — proxy model, with a caveat.** With the Media/File Restriction module on, the plugin rewrites protected attachment URLs to a proxy endpoint (`/oasso-file/{id}`) that enforces access (admins always pass; bypass methods and bypass URLs are honored; otherwise the user must be logged in, meet the SSO-only requirement if set, and hold an allowed role). **However**, an attachment's *original* file under `wp-content/uploads/` is not moved, so a visitor who already knows or guesses the direct upload URL can still fetch the raw file — the proxy only governs the URLs WordPress generates. To truly protect files:
+- **Media / file restriction — proxy model.** With the Media/File Restriction module on, the plugin rewrites protected attachment URLs to a proxy endpoint (`/oasso-file/{id}`) that enforces access (admins always pass; bypass methods and bypass URLs are honored; otherwise the user must be logged in, meet the SSO-only requirement if set, and hold an allowed role).
+
+  Since 2.4.0, files attached to a restricted page are physically moved out of the
+  public uploads folder ("relocation"), so the old direct URL returns 404 for
+  everyone and the bytes are only reachable through the access-checked
+  `/oasso-file/` gateway. Two things to know: (1) files that were already
+  protected before 2.4.0 stay at their public URLs until you run "Relocate
+  existing protected media" on the Access Control page; (2) after relocating or
+  restoring, purge your page cache/CDN — cached HTML still references the old
+  URLs and will show broken images until it refreshes. If the plugin is
+  deactivated (or the Media module is turned off), relocated files are
+  unreachable — but not exposed — until you re-enable it or restore them first.
+
+  For defense in depth:
   - Put the files in the **protected directory** (`wp-content/uploads/oasso-protected/`). Files there are served only through the proxy. Set the **Allowed Roles (Protected Directory)** (`media_protected_dir_roles`) on the Access Control tab (empty = any logged-in user). Saving (re)creates the directory.
   - At the web-server level, deny direct HTTP access to the protected directory (and to any uploads you want gated) so only the PHP proxy can read them. The plugin enforces access in PHP; it cannot prevent the web server from serving a file it is configured to serve.
   - Note: the Media/File Restriction module expects the **Access Control** (page restriction) module to also be enabled; an admin notice reminds you if it is not.

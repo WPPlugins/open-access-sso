@@ -34,11 +34,15 @@ class Debug_Logger {
 	 * @param string $event   Event type (e.g., 'authn_request', 'response_received', 'login_success').
 	 * @param string $message Human-readable description.
 	 * @param array  $context Additional data (IdP slug, attributes, errors, etc.).
+	 * @param bool   $force   Record even when debug_mode is off. Reserved for
+	 *                        rare, bounded events (caught exceptions) whose
+	 *                        detail would otherwise be lost on managed hosts
+	 *                        where this log is the only observability.
 	 *
 	 * @return void
 	 */
-	public static function log( string $event, string $message, array $context = array() ): void {
-		if ( ! oasso_get_setting( 'debug_mode', false ) ) {
+	public static function log( string $event, string $message, array $context = array(), bool $force = false ): void {
+		if ( ! $force && ! oasso_get_setting( 'debug_mode', false ) ) {
 			return;
 		}
 

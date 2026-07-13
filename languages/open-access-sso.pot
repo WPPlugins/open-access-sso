@@ -2,24 +2,24 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Open Access SSO 2.3.0\n"
+"Project-Id-Version: Open Access SSO 2.4.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/open-access-sso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-07-04T10:35:36+00:00\n"
+"POT-Creation-Date: 2026-07-12T18:16:25+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: open-access-sso\n"
 
 #. Plugin Name of the plugin
 #: open-access-sso.php
-#: admin/class-admin.php:134
-#: admin/class-admin.php:135
-#: admin/class-admin.php:151
-#: admin/class-admin.php:273
+#: admin/class-admin.php:144
+#: admin/class-admin.php:145
+#: admin/class-admin.php:161
+#: admin/class-admin.php:309
 msgid "Open Access SSO"
 msgstr ""
 
@@ -43,203 +43,289 @@ msgstr ""
 msgid "https://codeberg.org/idgold"
 msgstr ""
 
-#: admin/class-admin.php:171
+#: admin/class-admin.php:181
 msgid "Dashboard"
 msgstr ""
 
-#: admin/class-admin.php:172
+#: admin/class-admin.php:182
 #: admin/views/page-dashboard.php:33
 msgid "Identity Providers"
 msgstr ""
 
-#: admin/class-admin.php:173
+#: admin/class-admin.php:183
 msgid "Service Provider"
 msgstr ""
 
-#: admin/class-admin.php:174
+#: admin/class-admin.php:184
 #: admin/views/page-dashboard.php:78
 #: admin/views/page-dashboard.php:123
 #: admin/views/page-role-mapping.php:83
 msgid "Role Mapping"
 msgstr ""
 
-#: admin/class-admin.php:175
+#: admin/class-admin.php:185
 #: admin/views/page-dashboard.php:79
 #: admin/views/page-dashboard.php:124
 msgid "Access Control"
 msgstr ""
 
-#: admin/class-admin.php:179
+#: admin/class-admin.php:189
 msgid "WooCommerce"
 msgstr ""
 
-#: admin/class-admin.php:183
+#: admin/class-admin.php:193
 #: admin/views/page-dashboard.php:80
 #: admin/views/page-dashboard.php:126
 msgid "Audit Log"
 msgstr ""
 
-#: admin/class-admin.php:186
+#: admin/class-admin.php:196
 msgid "Import / Export"
 msgstr ""
 
-#: admin/class-admin.php:189
+#: admin/class-admin.php:199
 #: admin/views/page-debug-log.php:32
 msgid "Debug Log"
 msgstr ""
 
-#: admin/class-admin.php:257
+#: admin/class-admin.php:249
+msgid "Restore ALL relocated media to their public locations? Protected files will be downloadable by anyone with the direct URL."
+msgstr ""
+
+#: admin/class-admin.php:250
+msgid " remaining"
+msgstr ""
+
+#: admin/class-admin.php:251
+msgid "Done. "
+msgstr ""
+
+#: admin/class-admin.php:252
+msgid "Stopped. "
+msgstr ""
+
+#: admin/class-admin.php:253
+msgid "Network error — click the button to resume."
+msgstr ""
+
+#: admin/class-admin.php:254
+msgid "Remember to purge your page cache / CDN."
+msgstr ""
+
+#. translators: %d: number of files that failed this batch.
+#: admin/class-admin.php:256
+#, php-format
+msgid "%d file(s) failed — see the audit log. "
+msgstr ""
+
+#. translators: %d: number of orphan directories removed.
+#: admin/class-admin.php:258
+#, php-format
+msgid "%d orphan director(y/ies) removed."
+msgstr ""
+
+#. translators: %d: number of files whose public copy was removed.
+#: admin/class-admin.php:260
+#, php-format
+msgid "%d file(s) had their public copy removed."
+msgstr ""
+
+#: admin/class-admin.php:293
 msgid "You do not have permission to access this page."
 msgstr ""
 
 #. translators: %s: link to the maintainer's Ko-fi page.
-#: admin/class-admin.php:294
+#: admin/class-admin.php:330
 #, php-format
 msgid "Open Access SSO is free and open-source. If it helps you, you can %s."
 msgstr ""
 
-#: admin/class-admin.php:295
+#: admin/class-admin.php:331
 msgid "support its development on Ko-fi"
 msgstr ""
 
-#: admin/class-admin.php:314
+#: admin/class-admin.php:350
 msgid "Settings saved successfully."
 msgstr ""
 
-#: admin/class-admin.php:321
+#: admin/class-admin.php:357
 msgid "Identity Provider deleted."
 msgstr ""
 
-#: admin/class-admin.php:328
+#: admin/class-admin.php:364
 msgid "Configuration imported successfully."
 msgstr ""
 
 #. translators: 1: number of pending certs, 2: IdP name, 3: edit page URL
-#: admin/class-admin.php:365
+#: admin/class-admin.php:401
 #, php-format
 msgid "%1$d pending certificate awaiting approval for IdP \"%2$s\"."
 msgid_plural "%1$d pending certificates awaiting approval for IdP \"%2$s\"."
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/class-admin.php:370
+#: admin/class-admin.php:406
 msgid "Review"
 msgstr ""
 
-#: admin/class-admin.php:591
-#: admin/class-admin.php:686
-#: admin/class-admin.php:717
-#: admin/class-admin.php:821
-#: admin/class-admin.php:939
-#: admin/class-admin.php:1004
-#: admin/class-admin.php:1085
+#: admin/class-admin.php:627
+#: admin/class-admin.php:722
+#: admin/class-admin.php:753
+#: admin/class-admin.php:857
+#: admin/class-admin.php:990
+#: admin/class-admin.php:1055
 #: admin/class-admin.php:1136
-#: admin/class-admin.php:1206
-#: admin/class-admin.php:1261
-#: admin/class-admin.php:1302
-#: admin/class-admin.php:1330
-#: admin/class-admin.php:1929
-#: admin/class-admin.php:1960
-#: admin/class-admin.php:1987
-#: admin/class-admin.php:2025
-#: admin/class-admin.php:2072
-#: admin/class-admin.php:2115
-#: admin/class-admin.php:2218
-#: admin/class-admin.php:2307
+#: admin/class-admin.php:1187
+#: admin/class-admin.php:1257
+#: admin/class-admin.php:1312
+#: admin/class-admin.php:1353
+#: admin/class-admin.php:1381
+#: admin/class-admin.php:1981
+#: admin/class-admin.php:2012
+#: admin/class-admin.php:2039
+#: admin/class-admin.php:2077
+#: admin/class-admin.php:2124
+#: admin/class-admin.php:2170
+#: admin/class-admin.php:2698
+#: admin/class-admin.php:2787
 msgid "Security check failed."
 msgstr ""
 
-#: admin/class-admin.php:600
+#: admin/class-admin.php:636
 msgid "IdP name is required."
 msgstr ""
 
-#: admin/class-admin.php:664
+#: admin/class-admin.php:700
 msgid "Failed to save IdP configuration."
 msgstr ""
 
-#: admin/class-admin.php:732
+#: admin/class-admin.php:768
 msgid "Please provide a metadata XML file or URL."
 msgstr ""
 
-#: admin/class-admin.php:848
+#: admin/class-admin.php:884
 msgid "The emergency bypass key must be at least 24 characters. Use a long, random value."
 msgstr ""
 
-#: admin/class-admin.php:879
+#: admin/class-admin.php:915
 msgid "Encryption: "
 msgstr ""
 
-#: admin/class-admin.php:945
-#: admin/class-admin.php:1010
-#: admin/class-admin.php:1142
-#: admin/class-admin.php:2031
-#: admin/class-admin.php:2213
-#: admin/class-admin.php:2302
+#: admin/class-admin.php:996
+#: admin/class-admin.php:1061
+#: admin/class-admin.php:1193
+#: admin/class-admin.php:2083
+#: admin/class-admin.php:2693
+#: admin/class-admin.php:2782
 msgid "No IdP selected."
 msgstr ""
 
-#: admin/class-admin.php:1237
+#: admin/class-admin.php:1288
 msgid "The certificate is not valid PEM-encoded X.509."
 msgstr ""
 
-#: admin/class-admin.php:1242
+#: admin/class-admin.php:1293
 msgid "The private key is not valid PEM format."
 msgstr ""
 
-#: admin/class-admin.php:1246
+#: admin/class-admin.php:1297
 msgid "The certificate and private key do not match."
 msgstr ""
 
-#: admin/class-admin.php:1310
+#: admin/class-admin.php:1361
 msgid "Failed to generate configuration export."
 msgstr ""
 
-#: admin/class-admin.php:1334
+#: admin/class-admin.php:1385
 msgid "Please confirm that the current plugin configuration should be replaced."
 msgstr ""
 
-#: admin/class-admin.php:1339
+#: admin/class-admin.php:1390
 msgid "Please choose a configuration JSON file to import."
 msgstr ""
 
-#: admin/class-admin.php:1352
+#: admin/class-admin.php:1403
 msgid "The selected configuration file is empty or unreadable."
 msgstr ""
 
-#: admin/class-admin.php:1358
+#: admin/class-admin.php:1409
 msgid "The configuration file does not contain valid JSON."
 msgstr ""
 
-#: admin/class-admin.php:1363
+#: admin/class-admin.php:1414
 msgid "This configuration file was not exported by Open Access SSO."
 msgstr ""
 
-#: admin/class-admin.php:1368
+#: admin/class-admin.php:1419
 msgid "Unsupported configuration schema version."
 msgstr ""
 
-#: admin/class-admin.php:1373
+#: admin/class-admin.php:1424
 msgid "The configuration file is missing required Open Access SSO data sections."
 msgstr ""
 
-#: admin/class-admin.php:2111
-#: admin/class-admin.php:2209
-#: admin/class-admin.php:2298
+#: admin/class-admin.php:2166
+#: admin/class-admin.php:2689
+#: admin/class-admin.php:2778
 msgid "Permission denied."
 msgstr ""
 
+#: admin/class-admin.php:2236
+#: admin/class-admin.php:2322
+#: admin/class-admin.php:2399
+#: admin/class-admin.php:2453
+#: admin/class-admin.php:2603
+msgid "Insufficient permissions."
+msgstr ""
+
+#: admin/class-admin.php:2241
+#: admin/class-admin.php:2327
+#: admin/class-admin.php:2404
+#: admin/class-admin.php:2458
+msgid "The Media Restriction module is disabled."
+msgstr ""
+
+#: admin/class-admin.php:2245
+#: admin/class-admin.php:2334
+#: admin/class-admin.php:2416
+#: admin/class-admin.php:2462
+msgid "Another migration batch is already running."
+msgstr ""
+
+#. translators: %s: URL of the plugin dashboard (module toggles)
+#: admin/class-admin.php:2508
+#, php-format
+msgid "Open Access SSO: the Media / File Restriction module was turned off while some protected files remain relocated to the private area. Those files will not be reachable at their original URLs until you <a href=\"%s\">re-enable the module</a>."
+msgstr ""
+
+#. translators: 1: attachment ID, 2: uploads-relative file path, 3: PHP error class name, 4: URL of the plugin debug log
+#: admin/class-admin.php:2554
+#, php-format
+msgid "Open Access SSO: restoring media file #%1$s (%2$s) to its public location <strong>failed with a server error</strong> (%3$s). The file remains protected and served through the gateway — nothing is exposed. Full details are in the <a href=\"%4$s\">plugin debug log</a>; once the server issue is resolved, retry via the &#8220;Restore&#8221; health actions on the Access Control page."
+msgstr ""
+
+#. translators: 1: attachment ID, 2: uploads-relative file path, 3: PHP error class name, 4: URL of the plugin debug log
+#: admin/class-admin.php:2557
+#, php-format
+msgid "Open Access SSO: protecting media file #%1$s (%2$s) <strong>failed with a server error</strong> (%3$s) — the file is still at its public URL. The page save itself was not affected. Full details are in the <a href=\"%4$s\">plugin debug log</a>; once the server issue is resolved, retry via the &#8220;Relocate existing protected media&#8221; button on the Access Control page."
+msgstr ""
+
+#: admin/class-admin.php:2585
+msgid "Dismiss this alert"
+msgstr ""
+
 #. translators: 1: IdP name, 2: URL of the IdP edit screen
-#: admin/class-admin.php:2182
+#: admin/class-admin.php:2662
 #, php-format
 msgid "Open Access SSO: a certificate change for IdP \"%1$s\" was <strong>blocked by certificate pinning</strong>. Single sign-on for this IdP may fail until you approve the new certificate or re-pin. <a href=\"%2$s\">Review the pending certificate</a>."
 msgstr ""
 
-#: admin/class-admin.php:2225
-#: admin/class-admin.php:2314
+#: admin/class-admin.php:2705
+#: admin/class-admin.php:2794
 msgid "Identity Provider not found."
 msgstr ""
 
-#: admin/class-admin.php:2242
+#: admin/class-admin.php:2722
 msgid "Pending certificate not found."
 msgstr ""
 
@@ -293,7 +379,7 @@ msgid "Restriction Message"
 msgstr ""
 
 #: admin/views/page-access-control.php:134
-#: includes/class-page-restrictor.php:1005
+#: includes/class-page-restrictor.php:1023
 msgid "You do not have permission to access this content."
 msgstr ""
 
@@ -403,15 +489,87 @@ msgstr ""
 msgid "When enabled, only users who logged in through the SAML identity provider may download protected files. Other logged-in WordPress users are denied. Off by default."
 msgstr ""
 
-#: admin/views/page-access-control.php:338
+#: admin/views/page-access-control.php:361
+msgid "Protected file relocation"
+msgstr ""
+
+#: admin/views/page-access-control.php:365
+msgid "Web server: Apache — the private directory is additionally shielded by .htaccess."
+msgstr ""
+
+#: admin/views/page-access-control.php:367
+msgid "Web server: nginx — .htaccess rules do not apply here. Protection relies on the private relocation path and the file gateway (active). Files placed manually in the protected directory are NOT shielded from direct URL access on this server."
+msgstr ""
+
+#: admin/views/page-access-control.php:369
+msgid "Web server: unknown — protection relies on the private relocation path and the file gateway (active)."
+msgstr ""
+
+#: admin/views/page-access-control.php:375
+msgid "Physically relocate protected files out of the public uploads path (recommended)"
+msgstr ""
+
+#: admin/views/page-access-control.php:378
+msgid "Warning: with relocation off, protection for non-relocated files is URL-rewriting only — anyone who knows a direct uploads URL can fetch the file bytes."
+msgstr ""
+
+#. translators: 1: relocated count, 2: pending count
+#: admin/views/page-access-control.php:384
+#, php-format
+msgid "Relocated: %1$d. Still at public URLs (pending): %2$d."
+msgstr ""
+
+#. translators: %d: pending count
+#: admin/views/page-access-control.php:399
+#, php-format
+msgid "Relocate existing protected media (%d)"
+msgstr ""
+
+#: admin/views/page-access-control.php:404
+msgid "Restore all relocated media"
+msgstr ""
+
+#. translators: 1: relocated-but-unprotected count, 2: source-residue count, 3: orphan directory count
+#: admin/views/page-access-control.php:413
+#, php-format
+msgid "Health: %1$d relocated file(s) are no longer protected, %2$d relocated file(s) still have a public copy, %3$d orphan dir(s) left from an interrupted operation. Use the buttons below to clean these up — they are excluded from the pending count and will not be touched by re-running the migration."
+msgstr ""
+
+#. translators: %d: relocated-but-unprotected count
+#: admin/views/page-access-control.php:422
+#, php-format
+msgid "Restore these unprotected files (%d)"
+msgstr ""
+
+#. translators: %d: source-residue count
+#: admin/views/page-access-control.php:427
+#, php-format
+msgid "Remove public copies (%d)"
+msgstr ""
+
+#. translators: %d: orphan directory count
+#: admin/views/page-access-control.php:432
+#, php-format
+msgid "Sweep orphan directories (%d)"
+msgstr ""
+
+#: admin/views/page-access-control.php:437
+msgid "Relocation follows the page's own restriction settings (the meta box on the page). Category/tag-based restriction gates page access but does not relocate attached files."
+msgstr ""
+
+#: admin/views/page-access-control.php:438
+msgid "After relocating or restoring, purge your page cache / CDN — cached HTML may still reference the old URLs."
+msgstr ""
+
+#: admin/views/page-access-control.php:443
 msgid "Protected Directory"
 msgstr ""
 
-#: admin/views/page-access-control.php:346
+#: admin/views/page-access-control.php:451
 msgid "Place files you want to restrict in this directory. They will be served through the Open Access SSO file proxy instead of being directly accessible."
 msgstr ""
 
-#: admin/views/page-access-control.php:353
+#: admin/views/page-access-control.php:458
 msgid "Save Media Settings"
 msgstr ""
 
@@ -2315,69 +2473,83 @@ msgstr ""
 msgid "Continue"
 msgstr ""
 
-#: includes/class-media-restriction.php:180
-#: includes/class-media-restriction.php:224
-#: includes/class-media-restriction.php:263
+#: includes/class-media-restriction.php:228
+#: includes/class-media-restriction.php:291
+#: includes/class-media-restriction.php:330
+#: includes/class-media-restriction.php:527
 msgid "File not found."
 msgstr ""
 
-#: includes/class-media-restriction.php:181
-#: includes/class-media-restriction.php:225
-#: includes/class-media-restriction.php:264
+#: includes/class-media-restriction.php:229
+#: includes/class-media-restriction.php:292
+#: includes/class-media-restriction.php:331
+#: includes/class-media-restriction.php:528
 msgid "Not Found"
 msgstr ""
 
-#: includes/class-media-restriction.php:353
+#: includes/class-media-restriction.php:420
 msgid "Access denied. This file requires SSO authentication."
 msgstr ""
 
-#: includes/class-media-restriction.php:354
-#: includes/class-media-restriction.php:368
-#: includes/class-page-restrictor.php:1009
+#: includes/class-media-restriction.php:421
+#: includes/class-media-restriction.php:435
+#: includes/class-page-restrictor.php:1027
 msgid "Access Restricted"
 msgstr ""
 
-#: includes/class-media-restriction.php:367
+#: includes/class-media-restriction.php:434
 msgid "You do not have permission to access this file."
 msgstr ""
 
 #. translators: %s: parent post title (linked to edit screen)
-#: includes/class-media-restriction.php:548
+#: includes/class-media-restriction.php:777
 #, php-format
 msgid "Protected via parent: %s"
 msgstr ""
 
-#: includes/class-media-restriction.php:560
+#: includes/class-media-restriction.php:789
 msgid "Protected via directory"
 msgstr ""
 
-#: includes/class-media-restriction.php:566
+#: includes/class-media-restriction.php:795
 msgid "Not protected"
 msgstr ""
 
-#: includes/class-media-restriction.php:570
+#: includes/class-media-restriction.php:802
+msgid "file relocated to the private area"
+msgstr ""
+
+#: includes/class-media-restriction.php:804
+msgid "(file missing!)"
+msgstr ""
+
+#: includes/class-media-restriction.php:809
 msgid "OSSA Protection"
 msgstr ""
 
-#: includes/class-media-restriction.php:573
+#: includes/class-media-restriction.php:812
 msgid "Whether this file is served through the Open Access SSO file proxy."
 msgstr ""
 
-#: includes/class-media-restriction.php:591
+#: includes/class-media-restriction.php:830
 msgid "Open Access SSO: The Media / File Restriction module works best with the Access Control module enabled. Enable it in the plugin dashboard under Enabled Modules."
+msgstr ""
+
+#: includes/class-media-restriction.php:864
+msgid "Open Access SSO: some protected media files are still at their public uploads URLs. Open Access Control → Media settings and run \"Relocate existing protected media\"."
 msgstr ""
 
 #: includes/class-page-restrictor.php:215
 #: includes/class-page-restrictor.php:222
-#: includes/class-page-restrictor.php:1167
+#: includes/class-page-restrictor.php:1185
 msgid "Access"
 msgstr ""
 
 #: includes/class-page-restrictor.php:256
 #: includes/class-page-restrictor.php:273
 #: includes/class-page-restrictor.php:349
-#: includes/class-page-restrictor.php:1100
-#: includes/class-page-restrictor.php:1199
+#: includes/class-page-restrictor.php:1118
+#: includes/class-page-restrictor.php:1217
 msgid "SSO Only"
 msgstr ""
 
@@ -2414,20 +2586,20 @@ msgstr ""
 msgid "When checked, only users who authenticated via SAML SSO can view this content."
 msgstr ""
 
-#: includes/class-page-restrictor.php:1079
+#: includes/class-page-restrictor.php:1097
 msgid "Access Restriction (Roles)"
 msgstr ""
 
-#: includes/class-page-restrictor.php:1095
+#: includes/class-page-restrictor.php:1113
 msgid "Restrict all posts in this term to selected roles. Leave unchecked for no role restriction."
 msgstr ""
 
-#: includes/class-page-restrictor.php:1109
+#: includes/class-page-restrictor.php:1127
 msgid "Require SSO login for all posts in this term"
 msgstr ""
 
 #. translators: %s: settings key name
-#: includes/class-plugin.php:435
+#: includes/class-plugin.php:467
 #, php-format
 msgid "Open Access SSO could not decrypt the stored value of \"%s\". Your WordPress AUTH_KEY may have been rotated. Re-enter this value on the Service Provider settings page to recover."
 msgstr ""

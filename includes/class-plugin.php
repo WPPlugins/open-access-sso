@@ -19,6 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once OASSO_PLUGIN_DIR . 'includes/class-cert-checker.php';
 require_once OASSO_PLUGIN_DIR . 'includes/class-block-visibility.php';
 require_once OASSO_PLUGIN_DIR . 'includes/class-media-restriction.php';
+require_once OASSO_PLUGIN_DIR . 'includes/class-media-relocator.php';
 
 /**
  * Class Plugin
@@ -104,6 +105,37 @@ class Plugin {
 				// 2.3.0: seed the independent cert-pin anchors (A2, CWE-295).
 				if ( version_compare( $stored_version, '2.3.0', '<' ) ) {
 					IdP_Config::migrate_pin_anchors();
+				}
+
+				// 2.4.0: A3 media relocation (CWE-284) — provision the private
+				// root, refresh the protected dir's .htaccess to dual syntax,
+				// and flush rewrite rules for the size-aware gateway route.
+				// NEVER moves files: migration is the admin's button (spec §8).
+				// Guarded: a Throwable here (host-disabled FS function on
+				// PHP 8) would otherwise WSOD EVERY admin request until the
+				// version option updates — an upgrade must never brick
+				// wp-admin. Provisioning re-runs on demand (module save,
+				// first relocate), so skipping is safe degradation.
+				if ( version_compare( $stored_version, '2.4.0', '<' )
+					&& oasso_is_module_enabled( 'media_restriction' ) ) {
+					try {
+						Media_Relocator::ensure_private_root();
+						Media_Restriction::create_protected_directory();
+					} catch ( \Throwable $e ) {
+						Debug_Logger::log(
+							'media_exception',
+							sprintf(
+								'2.4.0 upgrade provisioning caught %1$s: %2$s at %3$s:%4$d',
+								get_class( $e ),
+								$e->getMessage(),
+								$e->getFile(),
+								$e->getLine()
+							),
+							array( 'code' => 'oasso_upgrade_exception' )
+						);
+					}
+					set_transient( 'oasso_media_flush_needed', true, HOUR_IN_SECONDS );
+					delete_transient( 'oasso_media_counts' );
 				}
 
 				update_option( 'oasso_db_version', OASSO_VERSION );

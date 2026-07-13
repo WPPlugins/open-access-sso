@@ -134,6 +134,23 @@ If Force SSO or "Require Login for All Pages" is on and your IdP becomes unreach
 
 ---
 
+## Protected media relocation (2.4.0+)
+
+When a page with attached media is restricted, the plugin moves each
+attachment's files (original, every resized variant, and image-editor backups)
+into `uploads/oasso-private/<random-128-bit-directory>/`. WordPress's own
+records keep the file's ORIGINAL path — the private location is resolved only
+while the plugin is active. This is deliberate: if the plugin is off, pages
+emit the old (now dead) URL rather than the secret one, so a deactivation can
+never expose the private path. On Apache the private directory is additionally
+denied by `.htaccess`; on servers that ignore `.htaccess` (nginx), the
+unguessable directory name plus the gateway is the control — and note that
+files placed MANUALLY in `uploads/oasso-protected/` are NOT shielded from
+direct URL access on such servers (use the Media Library + page restriction
+instead). Every relocation, restore, and failure is recorded in the audit log.
+
+---
+
 ## Reference
 
 - Plugin slug / text domain: `open-access-sso` · Option prefix: `oasso_` · Constant prefix: `OASSO_`

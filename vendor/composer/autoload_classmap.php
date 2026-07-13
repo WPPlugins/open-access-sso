@@ -17,6 +17,7 @@ return array(
     'OpenAccessSSO\\Hook_API' => $baseDir . '/includes/class-hook-api.php',
     'OpenAccessSSO\\IdP_Config' => $baseDir . '/includes/class-idp-config.php',
     'OpenAccessSSO\\Login_Handler' => $baseDir . '/includes/class-login-handler.php',
+    'OpenAccessSSO\\Media_Relocator' => $baseDir . '/includes/class-media-relocator.php',
     'OpenAccessSSO\\Media_Restriction' => $baseDir . '/includes/class-media-restriction.php',
     'OpenAccessSSO\\Module_Interface' => $baseDir . '/includes/interface-module.php',
     'OpenAccessSSO\\Page_Restrictor' => $baseDir . '/includes/class-page-restrictor.php',

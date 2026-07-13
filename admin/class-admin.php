@@ -77,6 +77,16 @@ class Admin implements Module_Interface {
 		add_action( 'admin_init', array( $this, 'handle_form_submissions' ) );
 		add_action( 'wp_ajax_oasso_check_cert', array( $this, 'ajax_check_cert' ) );
 		add_action( 'admin_notices', array( $this, 'render_cert_pin_alerts' ) );
+
+		// A3 task 7: batched media relocation admin UX (spec §7).
+		add_action( 'wp_ajax_oasso_media_relocate_batch', array( $this, 'ajax_media_relocate_batch' ) );
+		add_action( 'admin_post_oasso_dismiss_media_alert', array( $this, 'handle_dismiss_media_alert' ) );
+		add_action( 'wp_ajax_oasso_media_restore_batch', array( $this, 'ajax_media_restore_batch' ) );
+		add_action( 'wp_ajax_oasso_media_sweep', array( $this, 'ajax_media_sweep' ) );
+		// Final-review finding B: the source-residue cleanup health action.
+		add_action( 'wp_ajax_oasso_media_residue_cleanup', array( $this, 'ajax_media_residue_cleanup' ) );
+		add_action( 'admin_notices', array( $this, 'notice_media_module_off_warning' ) );
+		add_action( 'admin_notices', array( $this, 'render_media_relocation_alerts' ) );
 		// `hide_admin_bar_subscribers` is wired from Login_Handler — the admin
 		// bar renders on the FRONT-END for logged-in users, but this Admin
 		// module is gated on is_admin() and so its init() never runs on a
@@ -224,6 +234,32 @@ class Admin implements Module_Interface {
 			array(),
 			OASSO_VERSION,
 			true
+		);
+
+		// A3: strings the batched media-migration JS needs (confirm dialog +
+		// batch-loop progress copy — final-review finding E2 moved the latter
+		// out of the JS file so they're translatable; the JS keeps literal
+		// fallbacks for the (practically impossible) case this object is
+		// missing, so a stale-cache / localization failure degrades gracefully).
+		wp_localize_script(
+			'oasso-admin',
+			'oassoAdmin',
+			array(
+				'i18n' => array(
+					'restoreAllConfirm' => __( 'Restore ALL relocated media to their public locations? Protected files will be downloadable by anyone with the direct URL.', 'open-access-sso' ),
+					'remaining'         => __( ' remaining', 'open-access-sso' ),
+					'done'              => __( 'Done. ', 'open-access-sso' ),
+					'stopped'           => __( 'Stopped. ', 'open-access-sso' ),
+					'networkError'      => __( 'Network error — click the button to resume.', 'open-access-sso' ),
+					'purgeCacheNotice'  => __( 'Remember to purge your page cache / CDN.', 'open-access-sso' ),
+					/* translators: %d: number of files that failed this batch. */
+					'failedCount'       => __( '%d file(s) failed — see the audit log. ', 'open-access-sso' ),
+					/* translators: %d: number of orphan directories removed. */
+					'orphansSwept'      => __( '%d orphan director(y/ies) removed.', 'open-access-sso' ),
+					/* translators: %d: number of files whose public copy was removed. */
+					'residueCleaned'    => __( '%d file(s) had their public copy removed.', 'open-access-sso' ),
+				),
+			)
 		);
 
 		// Enqueue WordPress media library on IdP edit page.
@@ -903,10 +939,25 @@ class Admin implements Module_Interface {
 				array_unshift( $modules, 'core' );
 			}
 
+			// A3 task 7: capture the PRE-save state so we can tell whether
+			// media_restriction is being turned OFF while files are still
+			// relocated — those files are unreachable at their original URLs
+			// until the module runs again (spec §7).
+			$media_was_enabled = oasso_is_module_enabled( 'media_restriction' );
+			$media_now_enabled = in_array( 'media_restriction', $modules, true );
+
 			oasso_update_setting( 'enabled_modules', $modules );
 
+			if ( $media_was_enabled && ! $media_now_enabled
+				&& count( Media_Relocator::query_relocated_ids() ) > 0 ) {
+				update_option( 'oasso_media_module_off_warning', true );
+			} elseif ( $media_now_enabled ) {
+				// Module is back on: the warning no longer applies.
+				delete_option( 'oasso_media_module_off_warning' );
+			}
+
 			// Create the protected directory when media_restriction is enabled.
-			if ( in_array( 'media_restriction', $modules, true ) ) {
+			if ( $media_now_enabled ) {
 				Media_Restriction::create_protected_directory();
 			}
 
@@ -1668,6 +1719,7 @@ class Admin implements Module_Interface {
 			'allow_sha1_fallback',
 			'allow_legacy_decryption_algorithms',
 			'media_protected_dir_require_sso',
+			'media_relocate_files',
 			'force_sso_allow_app_passwords',
 			'force_sso_allow_xmlrpc',
 		);
@@ -2078,6 +2130,9 @@ class Admin implements Module_Interface {
 
 		oasso_update_setting( 'media_protected_dir_roles', $roles );
 		oasso_update_setting( 'media_protected_dir_require_sso', ! empty( $_POST['media_protected_dir_require_sso'] ) );
+		// A3 kill switch: physically relocate protected files out of the
+		// public uploads path (default on — spec §7).
+		oasso_update_setting( 'media_relocate_files', ! empty( $_POST['media_relocate_files'] ) );
 
 		Media_Restriction::create_protected_directory();
 
@@ -2137,6 +2192,431 @@ class Admin implements Module_Interface {
 				'message' => $result['message'],
 			) );
 		}
+	}
+
+	/**
+	 * Acquire the bulk-migration mutex, reclaiming a stale one if needed.
+	 *
+	 * add_option()'s UNIQUE key on option_name is the arbiter: only the
+	 * request whose INSERT succeeds owns the lock. The stale-reclaim path
+	 * must therefore WIN the delete+re-INSERT race, not assume it — two
+	 * requests can observe the same stale timestamp and both delete, but
+	 * only one add_option() succeeds; the loser is a lock contender like
+	 * any other (same pattern as Media_Relocator::acquire_lock()).
+	 *
+	 * @since 2.4.0
+	 * @return bool True when this request owns the lock; false when another
+	 *              batch holds it (caller responds 409).
+	 */
+	private function acquire_media_bulk_lock(): bool {
+		if ( add_option( 'oasso_media_bulk_lock', time(), '', 'no' ) ) {
+			return true;
+		}
+
+		$stamp = (int) get_option( 'oasso_media_bulk_lock', 0 );
+		if ( ( time() - $stamp ) <= 300 ) {
+			return false; // Live lock — another batch is running.
+		}
+
+		// Stale lock (crashed holder): reclaim, but only the add_option()
+		// winner proceeds.
+		delete_option( 'oasso_media_bulk_lock' );
+		return add_option( 'oasso_media_bulk_lock', time(), '', 'no' );
+	}
+
+	/**
+	 * AJAX: relocate the next batch of pending protected media (A3 spec §7).
+	 * Time-budgeted and bulk-locked; the client loops until remaining = 0.
+	 *
+	 * @since 2.4.0
+	 * @return void
+	 */
+	public function ajax_media_relocate_batch(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Insufficient permissions.', 'open-access-sso' ) ), 403 );
+		}
+		check_ajax_referer( 'oasso-media-batch' );
+
+		if ( ! oasso_is_module_enabled( 'media_restriction' ) ) {
+			wp_send_json_error( array( 'message' => __( 'The Media Restriction module is disabled.', 'open-access-sso' ) ), 400 );
+		}
+
+		if ( ! $this->acquire_media_bulk_lock() ) {
+			wp_send_json_error( array( 'message' => __( 'Another migration batch is already running.', 'open-access-sso' ) ), 409 );
+		}
+
+		$processed  = 0;
+		$failed     = array();
+		$failed_ids = array(); // IDs already tried (and failed) THIS request.
+		$deadline   = microtime( true ) + 10; // Per-request time budget (spec §7).
+
+		try {
+			// Final-review finding A: query_pending_ids() has no OFFSET/cursor,
+			// so a naive fixed "first 10" selection lets persistent per-file
+			// failures occupy the head of the queue forever — once those 10
+			// fail, processed stays 0 and the JS loop (which only continues
+			// while `remaining > 0 && processed > 0`) stops, stranding every
+			// pending file behind them. Widen the fetch by the number of
+			// failures seen so far and skip IDs already failed this request,
+			// so each pass reaches past a stuck run instead of retrying
+			// (and re-failing) the same IDs until the time budget runs out.
+			do {
+				$failed_before = count( $failed_ids );
+				$batch         = array_diff( Media_Relocator::query_pending_ids( 10 + $failed_before ), $failed_ids );
+				foreach ( $batch as $id ) {
+					if ( $processed >= 10 || microtime( true ) > $deadline ) {
+						break 2;
+					}
+					$result = Media_Relocator::relocate( $id );
+					if ( true === $result ) {
+						$processed++;
+					} else {
+						$code         = is_wp_error( $result ) ? $result->get_error_code() : 'unknown';
+						$failed[]     = array(
+							'id'      => $id,
+							'message' => $code,
+						);
+						$failed_ids[] = $id;
+						// Minor #6: lock races and precondition no-ops (e.g. another
+						// process mid-relocate, or the attachment already changed
+						// state) are transient, not faults — they still surface in
+						// the JSON `failed` array for the UI but are not audited.
+						// Only genuine failures are. Event-driven (adjudicated
+						// deviation from the brief's direct Audit_Log::log() call):
+						// Audit_Log::init() already subscribes to this action for
+						// the recompute() auto-relocate path (task 4); reusing it
+						// here keeps a single audit source of truth for the event.
+						if ( in_array( $code, array( 'oasso_relocate_copy_failed', 'oasso_relocate_no_space', 'oasso_relocate_exception' ), true ) ) {
+							do_action( 'oasso_media_relocation_failed', $id, $code );
+						}
+					}
+				}
+				// Loop again only if this pass taught us about new failures
+				// (i.e. there's a reason to widen the fetch further); an
+				// unchanged failure count means the batch is exhausted.
+			} while ( count( $failed_ids ) > $failed_before && $processed < 10 && microtime( true ) <= $deadline );
+		} finally {
+			delete_option( 'oasso_media_bulk_lock' );
+		}
+
+		$remaining = count( Media_Relocator::query_pending_ids() );
+		if ( 0 === $remaining && $processed > 0 ) {
+			do_action( 'oasso_media_bulk_relocation_completed', $processed );
+		}
+		Media_Restriction::reset_url_caches();
+		delete_transient( 'oasso_media_counts' );
+		wp_send_json_success( array( 'processed' => $processed, 'failed' => $failed, 'remaining' => $remaining ) );
+	}
+
+	/**
+	 * AJAX: restore a batch of relocated media (A3 spec §7). scope=all is the
+	 * bulk rollback lever; scope=unprotected heals ONLY relocated-but-
+	 * unprotected files (restoring protected files would republish them, so
+	 * the health action must never use scope=all).
+	 *
+	 * @since 2.4.0
+	 * @return void
+	 */
+	public function ajax_media_restore_batch(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Insufficient permissions.', 'open-access-sso' ) ), 403 );
+		}
+		check_ajax_referer( 'oasso-media-batch' );
+
+		if ( ! oasso_is_module_enabled( 'media_restriction' ) ) {
+			wp_send_json_error( array( 'message' => __( 'The Media Restriction module is disabled.', 'open-access-sso' ) ), 400 );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above.
+		$scope = isset( $_POST['scope'] ) && 'unprotected' === sanitize_key( wp_unslash( $_POST['scope'] ) ) ? 'unprotected' : 'all';
+
+		if ( ! $this->acquire_media_bulk_lock() ) {
+			wp_send_json_error( array( 'message' => __( 'Another migration batch is already running.', 'open-access-sso' ) ), 409 );
+		}
+
+		$select = static function () use ( $scope ): array {
+			$relocated = Media_Relocator::query_relocated_ids();
+			return 'unprotected' === $scope
+				? Media_Relocator::find_relocated_unprotected( $relocated )
+				: $relocated;
+		};
+
+		$processed  = 0;
+		$failed     = array();
+		$failed_ids = array(); // IDs already tried (and failed) THIS request.
+		$deadline   = microtime( true ) + 10;
+
+		try {
+			// Final-review finding A (restore side): $select() already returns
+			// the FULL candidate set (unlike query_pending_ids(), no SQL LIMIT),
+			// so "widen the slice" just means slicing further into that same
+			// list — skip IDs already failed this request and keep going past
+			// a persistently-failing head instead of stalling at processed=0
+			// (see the longer note in ajax_media_relocate_batch()).
+			do {
+				$failed_before = count( $failed_ids );
+				$batch         = array_diff( array_slice( $select(), 0, 10 + $failed_before ), $failed_ids );
+				foreach ( $batch as $id ) {
+					if ( $processed >= 10 || microtime( true ) > $deadline ) {
+						break 2;
+					}
+					$result = Media_Relocator::restore( $id );
+					if ( true === $result ) {
+						$processed++;
+					} else {
+						$code         = is_wp_error( $result ) ? $result->get_error_code() : 'unknown';
+						$failed[]     = array(
+							'id'      => $id,
+							'message' => $code,
+						);
+						$failed_ids[] = $id;
+						// Minor #6: lock races/preconditions are transient, not
+						// faults — surfaced in the JSON `failed` array for the UI
+						// but not audited. See the note in ajax_media_relocate_batch().
+						if ( in_array( $code, array( 'oasso_restore_copy_failed', 'oasso_restore_exception' ), true ) ) {
+							do_action( 'oasso_media_restore_failed', $id, $code );
+						}
+					}
+				}
+			} while ( count( $failed_ids ) > $failed_before && $processed < 10 && microtime( true ) <= $deadline );
+		} finally {
+			delete_option( 'oasso_media_bulk_lock' );
+		}
+
+		Media_Restriction::reset_url_caches();
+		delete_transient( 'oasso_media_counts' );
+		wp_send_json_success( array( 'processed' => $processed, 'failed' => $failed, 'remaining' => count( $select() ) ) );
+	}
+
+	/**
+	 * AJAX: sweep orphan token directories (A3 spec §7 health action).
+	 *
+	 * @since 2.4.0
+	 * @return void
+	 */
+	public function ajax_media_sweep(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Insufficient permissions.', 'open-access-sso' ) ), 403 );
+		}
+		check_ajax_referer( 'oasso-media-batch' );
+
+		if ( ! oasso_is_module_enabled( 'media_restriction' ) ) {
+			wp_send_json_error( array( 'message' => __( 'The Media Restriction module is disabled.', 'open-access-sso' ) ), 400 );
+		}
+
+		// Bulk-migration mutex (final-review wave 2): a bulk relocate batch
+		// running concurrently produces token dirs that are pre-commit for a
+		// moment (dir + copies exist, _oasso_token not yet in the DB) — the
+		// sweep would classify them as orphans and delete the fresh copies;
+		// the relocate then commits and unlinks the sources, destroying BOTH
+		// copies. Holding the same lock as the batch endpoints serializes
+		// against bulk runs; the age gate inside find_orphan_token_dirs()
+		// covers non-bulk trigger-path relocations this lock cannot see.
+		if ( ! $this->acquire_media_bulk_lock() ) {
+			wp_send_json_error( array( 'message' => __( 'Another migration batch is already running.', 'open-access-sso' ) ), 409 );
+		}
+
+		try {
+			$tokens = array();
+			foreach ( Media_Relocator::query_relocated_ids() as $id ) {
+				$token = Media_Relocator::get_token( $id );
+				if ( '' !== $token ) {
+					$tokens[] = $token;
+				}
+			}
+			$swept = Media_Relocator::sweep_orphan_dirs( $tokens );
+		} finally {
+			delete_option( 'oasso_media_bulk_lock' );
+		}
+
+		// The orphan count is part of the cached card counts (wave 1) —
+		// invalidate so the card reflects the sweep immediately.
+		delete_transient( 'oasso_media_counts' );
+		wp_send_json_success( array( 'swept' => $swept ) );
+	}
+
+	/**
+	 * AJAX: remove confirmed-safe source residue — leftover public copies of
+	 * relocated media whose bytes are proven identical to the surviving
+	 * token-dir copy (final-review finding B, spec §7 health action).
+	 *
+	 * Runs under the bulk-migration mutex (serializes against batch runs);
+	 * remove_source_residue() additionally takes the per-attachment mutex
+	 * for each file it touches, covering non-bulk trigger-path restores the
+	 * bulk lock cannot see (final-review wave 2).
+	 *
+	 * @since 2.4.0
+	 * @return void
+	 */
+	public function ajax_media_residue_cleanup(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Insufficient permissions.', 'open-access-sso' ) ), 403 );
+		}
+		check_ajax_referer( 'oasso-media-batch' );
+
+		if ( ! oasso_is_module_enabled( 'media_restriction' ) ) {
+			wp_send_json_error( array( 'message' => __( 'The Media Restriction module is disabled.', 'open-access-sso' ) ), 400 );
+		}
+
+		if ( ! $this->acquire_media_bulk_lock() ) {
+			wp_send_json_error( array( 'message' => __( 'Another migration batch is already running.', 'open-access-sso' ) ), 409 );
+		}
+
+		try {
+			$cleaned = Media_Relocator::remove_source_residue( Media_Relocator::query_relocated_ids() );
+		} finally {
+			delete_option( 'oasso_media_bulk_lock' );
+		}
+
+		delete_transient( 'oasso_media_counts' );
+		wp_send_json_success( array( 'cleaned' => count( $cleaned ) ) );
+	}
+
+	/**
+	 * Persistent admin notice: media_restriction was disabled while files
+	 * were still relocated to the private area — they are unreachable at
+	 * their original URLs until the module runs again (A3 spec §7).
+	 *
+	 * @since 2.4.0
+	 * @return void
+	 */
+	public function notice_media_module_off_warning(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		if ( ! get_option( 'oasso_media_module_off_warning', false ) ) {
+			return;
+		}
+
+		// The warning exists to flag STRANDED relocated files. If none remain
+		// (all restored out-of-band, or deleted), the state it describes is
+		// gone — self-clear instead of nagging until the module save runs.
+		if ( 0 === count( Media_Relocator::query_relocated_ids() ) ) {
+			delete_option( 'oasso_media_module_off_warning' );
+			return;
+		}
+
+		$dashboard_url = add_query_arg(
+			array( 'page' => self::MENU_SLUG ),
+			admin_url( 'admin.php' )
+		);
+
+		echo '<div class="notice notice-warning"><p>';
+		printf(
+			wp_kses(
+				/* translators: %s: URL of the plugin dashboard (module toggles) */
+				__( 'Open Access SSO: the Media / File Restriction module was turned off while some protected files remain relocated to the private area. Those files will not be reachable at their original URLs until you <a href="%s">re-enable the module</a>.', 'open-access-sso' ),
+				array( 'a' => array( 'href' => array() ) )
+			),
+			esc_url( $dashboard_url )
+		);
+		echo '</p></div>';
+	}
+
+	/**
+	 * Render persistent error notices for media relocation/restore failures
+	 * caught by the fail-safe boundaries (host-disabled functions and other
+	 * environment surprises). The alert body is deliberately token-free
+	 * (spec AC2): attachment ID, canonical path, error class/code only —
+	 * the full Throwable detail lives in the plugin debug log, which is the
+	 * only observability channel on managed hosts without server logs.
+	 * Alerts self-clear when a later relocate/restore of the same
+	 * attachment succeeds.
+	 *
+	 * @since 2.4.0
+	 * @return void
+	 */
+	public function render_media_relocation_alerts(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$alerts = get_option( Media_Relocator::ALERTS_OPTION, array() );
+		if ( ! is_array( $alerts ) || empty( $alerts ) ) {
+			return;
+		}
+
+		$log_url = add_query_arg(
+			array(
+				'page' => self::MENU_SLUG,
+				'tab'  => 'debug',
+			),
+			admin_url( 'admin.php' )
+		);
+
+		foreach ( $alerts as $attachment_id => $alert ) {
+			// The two failure directions are OPPOSITES — reporting a failed
+			// restore as "still at its public URL" would tell the operator a
+			// security problem exists that doesn't (the file stays private,
+			// served via the gateway; only un-protecting it failed).
+			if ( 'oasso_restore_exception' === ( $alert['code'] ?? '' ) ) {
+				/* translators: 1: attachment ID, 2: uploads-relative file path, 3: PHP error class name, 4: URL of the plugin debug log */
+				$text = __( 'Open Access SSO: restoring media file #%1$s (%2$s) to its public location <strong>failed with a server error</strong> (%3$s). The file remains protected and served through the gateway — nothing is exposed. Full details are in the <a href="%4$s">plugin debug log</a>; once the server issue is resolved, retry via the &#8220;Restore&#8221; health actions on the Access Control page.', 'open-access-sso' );
+			} else {
+				/* translators: 1: attachment ID, 2: uploads-relative file path, 3: PHP error class name, 4: URL of the plugin debug log */
+				$text = __( 'Open Access SSO: protecting media file #%1$s (%2$s) <strong>failed with a server error</strong> (%3$s) — the file is still at its public URL. The page save itself was not affected. Full details are in the <a href="%4$s">plugin debug log</a>; once the server issue is resolved, retry via the &#8220;Relocate existing protected media&#8221; button on the Access Control page.', 'open-access-sso' );
+			}
+
+			$dismiss_url = wp_nonce_url(
+				add_query_arg(
+					array(
+						'action'        => 'oasso_dismiss_media_alert',
+						'attachment_id' => (int) $attachment_id,
+					),
+					admin_url( 'admin-post.php' )
+				),
+				'oasso-dismiss-media-alert-' . (int) $attachment_id
+			);
+
+			echo '<div class="notice notice-error"><p>';
+			printf(
+				wp_kses(
+					$text,
+					array(
+						'strong' => array(),
+						'a'      => array( 'href' => array() ),
+					)
+				),
+				esc_html( (string) $attachment_id ),
+				esc_html( (string) ( $alert['path'] ?? '' ) ),
+				esc_html( (string) ( $alert['class'] ?? '' ) ),
+				esc_url( $log_url )
+			);
+			echo ' <a href="' . esc_url( $dismiss_url ) . '">' . esc_html__( 'Dismiss this alert', 'open-access-sso' ) . '</a>';
+			echo '</p></div>';
+		}
+	}
+
+	/**
+	 * admin-post handler: dismiss a media relocation-failure alert.
+	 *
+	 * Alerts self-clear when a later relocate/restore of the same attachment
+	 * succeeds, but an alert for a since-deleted attachment (or an accepted
+	 * degraded state) would otherwise strand forever — and on managed hosts
+	 * there is no DB access to remove the option by hand.
+	 *
+	 * @since 2.4.0
+	 * @return void
+	 */
+	public function handle_dismiss_media_alert(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Insufficient permissions.', 'open-access-sso' ) );
+		}
+		$attachment_id = isset( $_GET['attachment_id'] ) ? (int) $_GET['attachment_id'] : 0;
+		check_admin_referer( 'oasso-dismiss-media-alert-' . $attachment_id );
+
+		$alerts = get_option( Media_Relocator::ALERTS_OPTION, array() );
+		if ( is_array( $alerts ) && isset( $alerts[ $attachment_id ] ) ) {
+			unset( $alerts[ $attachment_id ] );
+			if ( array() === $alerts ) {
+				delete_option( Media_Relocator::ALERTS_OPTION );
+			} else {
+				update_option( Media_Relocator::ALERTS_OPTION, $alerts, false );
+			}
+		}
+
+		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : admin_url() );
+		exit;
 	}
 
 	/**

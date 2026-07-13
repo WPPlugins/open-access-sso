@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, single-sign-on, login, authentication
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -148,6 +148,10 @@ Yes. NetIQ Access Manager (now part of OpenText) is a standard SAML 2.0 identity
 
 Yes. The plugin tracks each IdP's signing-certificate expiry and can warn you before it changes, detecting rotation on a daily or weekly check with your choice of manual, auto-trust, grace-period, or require-approval handling — and you can pin a specific certificate if you want strict change control. A searchable, database-backed audit log records who signed in and when, with CSV export and a retention period you set.
 
+= Where do protected media files go? =
+
+When a page with attached media is restricted, the plugin physically moves those files out of the public uploads folder into a private directory (`uploads/oasso-private/`) with an unguessable name, and serves them through an access-checked gateway URL. Direct links to the old file location stop working for everyone — that is the point. Unprotecting the page (or uninstalling the plugin) moves the files back. Files uploaded before version 2.4.0 are moved only when you click "Relocate existing protected media" under Access Control. After relocating, purge your page cache/CDN. If you deactivate the plugin, relocated files are unreachable (but not exposed) until you reactivate or restore them first.
+
 = Is this related to the old "OpenSSO" product from Sun or Oracle? =
 
 No. Open Access SSO is an independent open-source project. It is not affiliated with, and is not a continuation of, Sun Microsystems' or Oracle's discontinued "OpenSSO" product — the similar name is coincidental.
@@ -178,6 +182,17 @@ Have a feature request? Open an issue on the project repository.
 4. Per-page access control in the editor - restrict by role or require SSO login.
 
 == Changelog ==
+
+= 2.4.0 =
+* Security (media relocation): protected media files are no longer left in the public uploads directory. The moment a page or post carrying attached media becomes restricted, its files are physically moved into a private, unguessable directory outside the public web path and served only through the access-checked media gateway, closing direct-URL access to a protected file's original public path even if the URL is bookmarked or cached elsewhere (CWE-284). Unprotecting the content, or uninstalling the plugin, moves the files back to their original locations.
+* New: files that were already protected before upgrading to 2.4.0 are left in place until you act. A "Relocate existing protected media (N)" button under Access Control migrates them in batches, without interrupting the site.
+* New: the media gateway now serves resized image variants (not just the original file), streams video with HTTP Range support for seeking, and honours conditional requests (`If-None-Match` / `If-Modified-Since`) so browsers and caches skip re-downloading unchanged files.
+* New: two health checks under Access Control — a relocated file's leftover public copy ("source residue") and orphaned working directories left by an interrupted relocation — each with a one-click cleanup action. Health items are excluded from the pending-migration count and are left untouched when the migration is re-run.
+* New: a "Relocate protected media files" setting (Access Control, on by default) turns off automatic relocation for newly-protected content if needed; a server-type readout flags nginx, where `.htaccess`-based protection of the legacy public path does not apply.
+* Fail-secure by design: deactivating the plugin makes relocated files unreachable through the gateway, but it never moves them back to a public path or otherwise exposes their new location.
+* New `oasso_media_relocated` and `oasso_media_restored` hooks fire when a file moves into or out of the private directory; both are recorded in the audit log.
+* Hardened for restrictive managed hosts: on PHP 8 a function listed in the host's `disable_functions` is undefined and calling it is fatal — on one such host this crashed the page save ("There has been a critical error on this website") the moment a restriction change triggered media relocation. All relocation, restore, health-check, and uninstall paths now run inside fail-safe boundaries: a server error can no longer break the page save (or the uninstall), it is recorded in the plugin debug log with the exact cause even when Debug Mode is off, and a persistent, dismissible admin notice names the affected file with retry instructions. The disk-space preflight and the regex rule matchers (role mapping, login redirects) also detect disabled `disk_free_space`/`ini_set` and degrade gracefully instead of crashing the save or the SSO login.
+* Editors keep showing protected images: URLs baked into existing content (the classic editor, the block editor, and page builders render these directly) stop resolving once a file moves to the private area. Requests to such a stale URL from anyone who passes the file's access rules are now redirected to the media gateway, so editor previews and old bookmarks keep working for authorized users — while unauthorized visitors still get the same plain "not found" response as before, revealing nothing.
 
 = 2.3.0 =
 * Security (certificate pinning): pinning is now anchored to an independent fingerprint recorded when you pin, instead of being recomputed from the stored certificate. Previously the "Auto Trust" and grace-period rotation strategies silently moved the pin together with the certificate, so pinning could not catch an unauthorized certificate swap, for example after a metadata-host takeover (CWE-295). While an IdP is pinned, automatic rotation never replaces its certificate: a new certificate found at the metadata URL is queued for your approval, an email is sent, and a persistent admin notice is shown until you act. Signature verification — for sign-in and logout alike — fails closed if the stored certificate stops matching the pinned fingerprint.
@@ -252,6 +267,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 2.4.0 =
+Behavior change: media on a restricted page now moves out of the public uploads path into a private directory (CWE-284). Pre-existing protected files move only via the new admin button (Access Control). Deactivating the plugin makes relocated files unreachable — restore first if needed.
 
 = 2.3.0 =
 Certificate pinning now uses an independent anchor (CWE-295): pinned IdPs never auto-rotate — new certificates queue for your approval with an admin notice, and verification fails closed on a mismatch. Existing pinned IdPs are anchored automatically on upgrade; unpinned IdPs are unaffected.

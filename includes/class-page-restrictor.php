@@ -938,20 +938,38 @@ JS;
 				return;
 		}
 
+		// Snapshot before writing so the A3 media recompute only fires on a
+		// REAL restriction change (a no-change re-save must not move files —
+		// operator decision, A3 spec §2.2).
+		$old_roles    = get_post_meta( $post_id, self::META_ROLES, true );
+		$old_sso_only = get_post_meta( $post_id, self::META_SSO_ONLY, true );
+
 		// Save allowed roles.
 		if ( isset( $_POST['oasso_restrict_roles'] ) && is_array( $_POST['oasso_restrict_roles'] ) ) {
 			$roles = array_map( 'sanitize_key', wp_unslash( $_POST['oasso_restrict_roles'] ) );
 			update_post_meta( $post_id, self::META_ROLES, $roles );
 		} else {
+			$roles = '';
 			delete_post_meta( $post_id, self::META_ROLES );
 		}
 
 		// Save SSO-only flag.
-		$sso_only = ! empty( $_POST['oasso_restrict_sso_only'] );
-		if ( $sso_only ) {
+		$sso_only = ! empty( $_POST['oasso_restrict_sso_only'] ) ? '1' : '';
+		if ( '1' === $sso_only ) {
 			update_post_meta( $post_id, self::META_SSO_ONLY, '1' );
 		} else {
 			delete_post_meta( $post_id, self::META_SSO_ONLY );
+		}
+
+		$restriction_changed = ( $old_roles !== $roles ) || ( (string) $old_sso_only !== $sso_only );
+		if ( $restriction_changed ) {
+			/**
+			 * Fires when a post's restriction meta actually changed.
+			 *
+			 * @since 2.4.0
+			 * @param int $post_id The post whose restriction changed.
+			 */
+			do_action( 'oasso_post_restriction_changed', $post_id );
 		}
 	}
 

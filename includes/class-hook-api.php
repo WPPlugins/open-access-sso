@@ -218,6 +218,56 @@ class Hook_API {
 		do_action( 'oasso_cert_pin_changed', $idp_slug, $idp_config, $old_fingerprint, $new_fingerprint );
 	}
 
+	/**
+	 * Fire the media-relocated action.
+	 *
+	 * Triggered after a protected attachment's files were physically
+	 * relocated off the public uploads path into the plugin's private
+	 * directory. Use this hook for audit logging or cache invalidation.
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int $attachment_id The attachment post ID.
+	 *
+	 * @return void
+	 */
+	public static function fire_media_relocated( int $attachment_id ): void {
+		/**
+		 * Fires after a protected attachment's files were physically relocated
+		 * off the public uploads path into the plugin's private directory.
+		 *
+		 * @since 2.4.0
+		 *
+		 * @param int $attachment_id The attachment post ID.
+		 */
+		do_action( 'oasso_media_relocated', $attachment_id );
+	}
+
+	/**
+	 * Fire the media-restored action.
+	 *
+	 * Triggered after a relocated attachment's files were restored to their
+	 * original public uploads path. Use this hook for audit logging or
+	 * cache invalidation.
+	 *
+	 * @since 2.4.0
+	 *
+	 * @param int $attachment_id The attachment post ID.
+	 *
+	 * @return void
+	 */
+	public static function fire_media_restored( int $attachment_id ): void {
+		/**
+		 * Fires after a relocated attachment's files were restored to their
+		 * original public uploads path.
+		 *
+		 * @since 2.4.0
+		 *
+		 * @param int $attachment_id The attachment post ID.
+		 */
+		do_action( 'oasso_media_restored', $attachment_id );
+	}
+
 	/*
 	|----------------------------------------------------------------------
 	| Filters

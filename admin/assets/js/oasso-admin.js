@@ -27,6 +27,8 @@
 		initCertStrategyToggle();
 		initCertCheckNow();
 		initAttrMappingDelegation();
+		initMediaBatch();
+		initMediaHealthActions();
 	}
 
 	/* -----------------------------------------------------------------------
@@ -693,6 +695,135 @@
 				cfg.ruleIndex++;
 			} );
 		}
+	}
+
+	/* -----------------------------------------------------------------------
+	 * A3: Batched Media Relocate/Restore
+	 *
+	 * Each button drives the same client loop against its AJAX action: fire
+	 * a batch, show progress, and — as long as the server made progress —
+	 * fire the next one. A network error or reload just means clicking the
+	 * button again (the server-side work selection makes retries safe).
+	 * -------------------------------------------------------------------- */
+
+	// Final-review finding E2: look up a localized string with a literal
+	// fallback, so a missing/stale oassoAdmin.i18n (cache issue, load order)
+	// degrades to plain English instead of showing "undefined".
+	function oassoI18n( key, fallback ) {
+		return ( window.oassoAdmin && oassoAdmin.i18n && oassoAdmin.i18n[ key ] ) || fallback;
+	}
+
+	function initMediaBatch() {
+		oassoMediaBatch( 'oasso-media-relocate-pending', 'oasso_media_relocate_batch' );
+		oassoMediaBatch( 'oasso-media-restore-all', 'oasso_media_restore_batch' );
+		oassoMediaBatch( 'oasso-media-restore-unprotected', 'oasso_media_restore_batch' );
+	}
+
+	function oassoMediaBatch( buttonId, action ) {
+		var btn = document.getElementById( buttonId );
+		if ( ! btn ) {
+			return;
+		}
+		btn.addEventListener( 'click', function () {
+			if ( 'oasso-media-restore-all' === buttonId ) {
+				var confirmMsg = oassoI18n( 'restoreAllConfirm',
+					'Restore ALL relocated media to their public locations? Protected files will be downloadable by anyone with the direct URL.' );
+				if ( ! window.confirm( confirmMsg ) ) {
+					return;
+				}
+			}
+			var box = document.getElementById( 'oasso-media-batch-progress' );
+			var bar = box.querySelector( 'progress' );
+			var msg = box.querySelector( '.oasso-batch-status' );
+			var failures = [];
+			var initialRemaining = null;
+			box.hidden = false;
+			btn.disabled = true;
+
+			function step() {
+				var params = { action: action, _wpnonce: btn.dataset.nonce };
+				if ( btn.dataset.scope ) {
+					params.scope = btn.dataset.scope;
+				}
+				var body = new URLSearchParams( params );
+				fetch( window.ajaxurl || '/wp-admin/admin-ajax.php', { method: 'POST', credentials: 'same-origin', body: body } )
+					.then( function ( r ) { return r.json(); } )
+					.then( function ( json ) {
+						if ( ! json.success ) {
+							msg.textContent = ( json.data && json.data.message ) || 'Error';
+							btn.disabled = false;
+							return;
+						}
+						var d = json.data;
+						failures = failures.concat( d.failed || [] );
+						if ( null === initialRemaining ) {
+							initialRemaining = d.remaining + d.processed;
+						}
+						bar.value = initialRemaining > 0 ? Math.round( 100 * ( initialRemaining - d.remaining ) / initialRemaining ) : 100;
+						msg.textContent = d.remaining + oassoI18n( 'remaining', ' remaining' ) + ( failures.length ? ', ' + failures.length + ' failed' : '' );
+						if ( d.remaining > 0 && d.processed > 0 ) {
+							step(); // Keep going while the server makes progress.
+						} else {
+							btn.disabled = false;
+							var failedMsg = failures.length
+								? oassoI18n( 'failedCount', '%d file(s) failed — see the audit log. ' ).replace( '%d', failures.length )
+								: '';
+							msg.textContent = ( 0 === d.remaining ? oassoI18n( 'done', 'Done. ' ) : oassoI18n( 'stopped', 'Stopped. ' ) )
+								+ failedMsg
+								+ oassoI18n( 'purgeCacheNotice', 'Remember to purge your page cache / CDN.' );
+						}
+					} )
+					.catch( function () {
+						msg.textContent = oassoI18n( 'networkError', 'Network error — click the button to resume.' );
+						btn.disabled = false;
+					} );
+			}
+			step();
+		} );
+	}
+
+	/* -----------------------------------------------------------------------
+	 * Final-review finding B3: single-shot health-action buttons (orphan-dir
+	 * sweep, source-residue cleanup). Unlike the batch loop above these are
+	 * one POST and done — no progress bar, just a status line update.
+	 * -------------------------------------------------------------------- */
+
+	function initMediaHealthActions() {
+		oassoMediaHealthAction( 'oasso-media-sweep', 'oasso_media_sweep', function ( d ) {
+			return oassoI18n( 'orphansSwept', '%d orphan director(y/ies) removed.' ).replace( '%d', d.swept );
+		} );
+		oassoMediaHealthAction( 'oasso-media-residue-cleanup', 'oasso_media_residue_cleanup', function ( d ) {
+			return oassoI18n( 'residueCleaned', '%d file(s) had their public copy removed.' ).replace( '%d', d.cleaned );
+		} );
+	}
+
+	function oassoMediaHealthAction( buttonId, action, formatMessage ) {
+		var btn = document.getElementById( buttonId );
+		if ( ! btn ) {
+			return;
+		}
+		var status = document.getElementById( 'oasso-media-health-status' );
+		btn.addEventListener( 'click', function () {
+			btn.disabled = true;
+			var body = new URLSearchParams( { action: action, _wpnonce: btn.dataset.nonce } );
+			fetch( window.ajaxurl || '/wp-admin/admin-ajax.php', { method: 'POST', credentials: 'same-origin', body: body } )
+				.then( function ( r ) { return r.json(); } )
+				.then( function ( json ) {
+					btn.disabled = false;
+					if ( ! status ) {
+						return;
+					}
+					status.textContent = json.success
+						? formatMessage( json.data )
+						: ( ( json.data && json.data.message ) || 'Error' );
+				} )
+				.catch( function () {
+					btn.disabled = false;
+					if ( status ) {
+						status.textContent = oassoI18n( 'networkError', 'Network error — click the button to resume.' );
+					}
+				} );
+		} );
 	}
 
 	/* -----------------------------------------------------------------------

@@ -335,6 +335,111 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 			</tr>
 
 			<tr>
+				<td colspan="2">
+					<?php
+					$oasso_relocated_ids = \OpenAccessSSO\Media_Relocator::query_relocated_ids();
+					$oasso_counts        = get_transient( 'oasso_media_counts' );
+					if ( ! is_array( $oasso_counts ) ) {
+						// Orphan-dir count needs every currently-live token so the
+						// health check can tell "abandoned partial copy" (no
+						// attachment references it) from "in-use token dir".
+						$oasso_known_tokens = array_values( array_filter( array_map(
+							static fn( int $id ): string => \OpenAccessSSO\Media_Relocator::get_token( $id ),
+							$oasso_relocated_ids
+						) ) );
+						$oasso_counts = array(
+							'pending'     => count( \OpenAccessSSO\Media_Relocator::query_pending_ids() ),
+							'relocated'   => count( $oasso_relocated_ids ),
+							'unprotected' => count( \OpenAccessSSO\Media_Relocator::find_relocated_unprotected( $oasso_relocated_ids ) ),
+							'residue'     => count( \OpenAccessSSO\Media_Relocator::find_source_residue( $oasso_relocated_ids ) ),
+							'orphans'     => count( \OpenAccessSSO\Media_Relocator::find_orphan_token_dirs( $oasso_known_tokens ) ),
+						);
+						set_transient( 'oasso_media_counts', $oasso_counts, 5 * MINUTE_IN_SECONDS );
+					}
+					global $is_apache, $is_nginx;
+					?>
+					<h4><?php esc_html_e( 'Protected file relocation', 'open-access-sso' ); ?></h4>
+					<p>
+						<?php
+						if ( $is_apache ) {
+							esc_html_e( 'Web server: Apache — the private directory is additionally shielded by .htaccess.', 'open-access-sso' );
+						} elseif ( $is_nginx ) {
+							esc_html_e( 'Web server: nginx — .htaccess rules do not apply here. Protection relies on the private relocation path and the file gateway (active). Files placed manually in the protected directory are NOT shielded from direct URL access on this server.', 'open-access-sso' );
+						} else {
+							esc_html_e( 'Web server: unknown — protection relies on the private relocation path and the file gateway (active).', 'open-access-sso' );
+						}
+						?>
+					</p>
+					<label>
+						<input type="checkbox" name="media_relocate_files" value="1" <?php checked( (bool) oasso_get_setting( 'media_relocate_files', true ) ); ?> />
+						<?php esc_html_e( 'Physically relocate protected files out of the public uploads path (recommended)', 'open-access-sso' ); ?>
+					</label>
+					<?php if ( ! (bool) oasso_get_setting( 'media_relocate_files', true ) ) : ?>
+						<p class="description" style="color:#b32d2e;"><strong><?php esc_html_e( 'Warning: with relocation off, protection for non-relocated files is URL-rewriting only — anyone who knows a direct uploads URL can fetch the file bytes.', 'open-access-sso' ); ?></strong></p>
+					<?php endif; ?>
+					<p>
+						<?php
+						printf(
+							/* translators: 1: relocated count, 2: pending count */
+							esc_html__( 'Relocated: %1$d. Still at public URLs (pending): %2$d.', 'open-access-sso' ),
+							(int) $oasso_counts['relocated'],
+							(int) $oasso_counts['pending']
+						);
+						?>
+					</p>
+					<?php
+					// With the kill switch off, relocate() preconditions refuse
+					// every file — the button could only produce failed batches,
+					// and the red warning above already explains the state. The
+					// restore buttons stay visible regardless: exiting relocation
+					// must always be possible.
+					?>
+					<?php if ( $oasso_counts['pending'] > 0 && (bool) oasso_get_setting( 'media_relocate_files', true ) ) : ?>
+						<button type="button" class="button button-primary" id="oasso-media-relocate-pending" data-nonce="<?php echo esc_attr( wp_create_nonce( 'oasso-media-batch' ) ); ?>">
+							<?php printf( /* translators: %d: pending count */ esc_html__( 'Relocate existing protected media (%d)', 'open-access-sso' ), (int) $oasso_counts['pending'] ); ?>
+						</button>
+					<?php endif; ?>
+					<?php if ( $oasso_counts['relocated'] > 0 ) : ?>
+						<button type="button" class="button" id="oasso-media-restore-all" data-nonce="<?php echo esc_attr( wp_create_nonce( 'oasso-media-batch' ) ); ?>">
+							<?php esc_html_e( 'Restore all relocated media', 'open-access-sso' ); ?>
+						</button>
+					<?php endif; ?>
+					<div id="oasso-media-batch-progress" hidden><progress max="100" value="0"></progress> <span class="oasso-batch-status"></span></div>
+					<?php if ( $oasso_counts['unprotected'] > 0 || $oasso_counts['residue'] > 0 || $oasso_counts['orphans'] > 0 ) : ?>
+						<p style="color:#b32d2e;">
+							<?php
+							printf(
+								/* translators: 1: relocated-but-unprotected count, 2: source-residue count, 3: orphan directory count */
+								esc_html__( 'Health: %1$d relocated file(s) are no longer protected, %2$d relocated file(s) still have a public copy, %3$d orphan dir(s) left from an interrupted operation. Use the buttons below to clean these up — they are excluded from the pending count and will not be touched by re-running the migration.', 'open-access-sso' ),
+								(int) $oasso_counts['unprotected'],
+								(int) $oasso_counts['residue'],
+								(int) $oasso_counts['orphans']
+							);
+							?>
+						</p>
+						<?php if ( $oasso_counts['unprotected'] > 0 ) : ?>
+							<button type="button" class="button" id="oasso-media-restore-unprotected" data-scope="unprotected" data-nonce="<?php echo esc_attr( wp_create_nonce( 'oasso-media-batch' ) ); ?>">
+								<?php printf( /* translators: %d: relocated-but-unprotected count */ esc_html__( 'Restore these unprotected files (%d)', 'open-access-sso' ), (int) $oasso_counts['unprotected'] ); ?>
+							</button>
+						<?php endif; ?>
+						<?php if ( $oasso_counts['residue'] > 0 ) : ?>
+							<button type="button" class="button" id="oasso-media-residue-cleanup" data-nonce="<?php echo esc_attr( wp_create_nonce( 'oasso-media-batch' ) ); ?>">
+								<?php printf( /* translators: %d: source-residue count */ esc_html__( 'Remove public copies (%d)', 'open-access-sso' ), (int) $oasso_counts['residue'] ); ?>
+							</button>
+						<?php endif; ?>
+						<?php if ( $oasso_counts['orphans'] > 0 ) : ?>
+							<button type="button" class="button" id="oasso-media-sweep" data-nonce="<?php echo esc_attr( wp_create_nonce( 'oasso-media-batch' ) ); ?>">
+								<?php printf( /* translators: %d: orphan directory count */ esc_html__( 'Sweep orphan directories (%d)', 'open-access-sso' ), (int) $oasso_counts['orphans'] ); ?>
+							</button>
+						<?php endif; ?>
+						<p><span id="oasso-media-health-status" class="oasso-health-status"></span></p>
+					<?php endif; ?>
+					<p class="description"><?php esc_html_e( 'Relocation follows the page\'s own restriction settings (the meta box on the page). Category/tag-based restriction gates page access but does not relocate attached files.', 'open-access-sso' ); ?></p>
+					<p class="description"><?php esc_html_e( 'After relocating or restoring, purge your page cache / CDN — cached HTML may still reference the old URLs.', 'open-access-sso' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
 				<th scope="row"><?php esc_html_e( 'Protected Directory', 'open-access-sso' ); ?></th>
 				<td>
 					<?php

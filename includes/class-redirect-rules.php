@@ -185,10 +185,20 @@ class Redirect_Rules implements Module_Interface {
 			case 'regex':
 				// Suppress errors from invalid patterns.
 				// Limit backtracking to prevent ReDoS from catastrophic patterns.
-				$prev_limit = ini_get( 'pcre.backtrack_limit' );
-				ini_set( 'pcre.backtrack_limit', 10000 ); // phpcs:ignore WordPress.PHP.IniSet.Risky, Squiz.PHP.DiscouragedFunctions.Discouraged -- ReDoS hardening before user-supplied regex; reverted immediately after.
+				// ini_set may sit in the host's disable_functions — on PHP 8 a
+				// disabled function is UNDEFINED and calling it would fatal
+				// the SAML login redirect, so existence-check first (WP core
+				// guards its own ini_set calls the same way); on such hosts
+				// the regex runs at the host's own limit.
+				$can_tune   = function_exists( 'ini_get' ) && function_exists( 'ini_set' );
+				$prev_limit = $can_tune ? ini_get( 'pcre.backtrack_limit' ) : false;
+				if ( $can_tune ) {
+					ini_set( 'pcre.backtrack_limit', 10000 ); // phpcs:ignore WordPress.PHP.IniSet.Risky, Squiz.PHP.DiscouragedFunctions.Discouraged -- ReDoS hardening before user-supplied regex; reverted immediately after.
+				}
 				$result = (bool) @preg_match( $pattern, $subject );
-				ini_set( 'pcre.backtrack_limit', $prev_limit ); // phpcs:ignore WordPress.PHP.IniSet.Risky, Squiz.PHP.DiscouragedFunctions.Discouraged -- restore prior limit.
+				if ( $can_tune ) {
+					ini_set( 'pcre.backtrack_limit', $prev_limit ); // phpcs:ignore WordPress.PHP.IniSet.Risky, Squiz.PHP.DiscouragedFunctions.Discouraged -- restore prior limit.
+				}
 				return $result;
 
 			default:

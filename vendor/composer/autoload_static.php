@@ -52,6 +52,7 @@ class ComposerStaticInit8c8924ec5b367b237bc67d4d595c8d2a
         'OpenAccessSSO\\Hook_API' => __DIR__ . '/../..' . '/includes/class-hook-api.php',
         'OpenAccessSSO\\IdP_Config' => __DIR__ . '/../..' . '/includes/class-idp-config.php',
         'OpenAccessSSO\\Login_Handler' => __DIR__ . '/../..' . '/includes/class-login-handler.php',
+        'OpenAccessSSO\\Media_Relocator' => __DIR__ . '/../..' . '/includes/class-media-relocator.php',
         'OpenAccessSSO\\Media_Restriction' => __DIR__ . '/../..' . '/includes/class-media-restriction.php',
         'OpenAccessSSO\\Module_Interface' => __DIR__ . '/../..' . '/includes/interface-module.php',
         'OpenAccessSSO\\Page_Restrictor' => __DIR__ . '/../..' . '/includes/class-page-restrictor.php',
