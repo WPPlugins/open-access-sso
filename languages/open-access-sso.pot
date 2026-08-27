@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Open Access SSO 2.4.0\n"
+"Project-Id-Version: Open Access SSO 2.5.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/open-access-sso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-07-12T18:16:25+00:00\n"
+"POT-Creation-Date: 2026-08-27T12:18:44+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: open-access-sso\n"
@@ -1241,6 +1241,7 @@ msgstr ""
 
 #: admin/views/page-idp-edit.php:379
 #: admin/views/page-idp-list.php:62
+#: admin/views/partials/user-sso-identity.php:33
 msgid "Status"
 msgstr ""
 
@@ -1320,8 +1321,8 @@ msgstr ""
 #. translators: %s: IdP display name
 #. translators: %s: IdP display name shown on the chooser button
 #: admin/views/page-idp-edit.php:496
-#: includes/class-login-handler.php:870
-#: includes/class-login-handler.php:1221
+#: includes/class-login-handler.php:913
+#: includes/class-login-handler.php:1264
 #, php-format
 msgid "Sign in with %s"
 msgstr ""
@@ -1625,6 +1626,7 @@ msgid "The identity and attributes this IdP returned on the last test login. Use
 msgstr ""
 
 #: admin/views/page-idp-list.php:165
+#: admin/views/partials/user-sso-identity.php:102
 msgid "NameID"
 msgstr ""
 
@@ -1731,6 +1733,7 @@ msgstr ""
 
 #: admin/views/page-role-mapping.php:112
 #: admin/views/page-woocommerce.php:136
+#: admin/views/partials/user-sso-identity.php:91
 msgid "Identity Provider"
 msgstr ""
 
@@ -2229,6 +2232,128 @@ msgstr ""
 msgid "+ Add Row"
 msgstr ""
 
+#: admin/views/partials/user-sso-identity.php:20
+msgid "SSO Identity"
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:23
+msgid "Single sign-on recognises a returning user by the NameID their Identity Provider asserts. Users created before SSO — and every administrator, which email-linking never adopts — must be linked here once."
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:25
+msgid "This linkage is network-wide: it applies to this user on every site in the network."
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:36
+msgid "Not linked"
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:38
+msgid "Linked"
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:39
+msgid "Identity Provider:"
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:41
+msgid "NameID:"
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:50
+msgid "Link an identity"
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:51
+msgid "Change the linked identity"
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:55
+msgid "Recent sign-in attempts that matched no WordPress account:"
+msgstr ""
+
+#. translators: %s: human-readable time difference, e.g. "5 mins".
+#: admin/views/partials/user-sso-identity.php:76
+#, php-format
+msgid "%s ago"
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:86
+msgid "No unmatched sign-in attempts have been recorded. Ask the user to attempt an SSO sign-in, then reload this page — their identity will be listed here."
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:115
+msgid "Link this account"
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:119
+msgid "Unlink"
+msgstr ""
+
+#: admin/views/partials/user-sso-identity.php:125
+msgid "If another user already holds the identity you submit, it is moved to this account. Both changes are recorded in the audit log."
+msgstr ""
+
+#: includes/class-account-linker.php:348
+#: includes/class-account-linker.php:468
+msgid "You do not have permission to change SSO identity linkage."
+msgstr ""
+
+#: includes/class-account-linker.php:356
+#: includes/class-account-linker.php:476
+msgid "That WordPress user does not exist."
+msgstr ""
+
+#: includes/class-account-linker.php:366
+msgid "Enter the NameID the Identity Provider asserts for this person."
+msgstr ""
+
+#: includes/class-account-linker.php:374
+msgid "That Identity Provider is not configured."
+msgstr ""
+
+#. translators: 1: NameID, 2: IdP slug, 3: previous username, 4: new username
+#: includes/class-account-linker.php:389
+#, php-format
+msgid "SSO identity %1$s (%2$s) moved off %3$s and onto %4$s by an administrator."
+msgstr ""
+
+#. translators: 1: NameID, 2: IdP slug, 3: username, 4: previous username
+#: includes/class-account-linker.php:419
+#, php-format
+msgid "SSO identity %1$s (%2$s) linked to %3$s by an administrator, moved from %4$s."
+msgstr ""
+
+#. translators: 1: NameID, 2: IdP slug, 3: username
+#: includes/class-account-linker.php:427
+#, php-format
+msgid "SSO identity %1$s (%2$s) linked to %3$s by an administrator."
+msgstr ""
+
+#: includes/class-account-linker.php:486
+msgid "That user is not linked to an SSO identity."
+msgstr ""
+
+#. translators: 1: NameID, 2: IdP slug, 3: username
+#: includes/class-account-linker.php:497
+#, php-format
+msgid "SSO identity %1$s (%2$s) unlinked from %3$s by an administrator."
+msgstr ""
+
+#: includes/class-account-linker.php:627
+msgid "SSO identity unlinked."
+msgstr ""
+
+#. translators: 1: NameID, 2: IdP slug, 3: previous username, 4: new username
+#: includes/class-account-linker.php:648
+#, php-format
+msgid "SSO identity %1$s (%2$s) moved from %3$s to %4$s."
+msgstr ""
+
+#: includes/class-account-linker.php:658
+msgid "SSO identity linked."
+msgstr ""
+
 #: includes/class-block-visibility.php:177
 #: includes/class-page-restrictor.php:791
 msgid "This content is restricted."
@@ -2370,172 +2495,265 @@ msgstr ""
 msgid "Metadata URL returned an empty response."
 msgstr ""
 
-#: includes/class-login-handler.php:274
+#: includes/class-login-handler.php:296
 msgid "You do not have permission to perform this action."
 msgstr ""
 
-#: includes/class-login-handler.php:285
+#: includes/class-login-handler.php:307
 msgid "Security check failed. Please return to the admin and try the test link again."
 msgstr ""
 
-#: includes/class-login-handler.php:294
+#: includes/class-login-handler.php:316
 msgid "No enabled Identity Providers found."
 msgstr ""
 
-#: includes/class-login-handler.php:302
+#: includes/class-login-handler.php:324
 msgid "The selected Identity Provider is not enabled."
 msgstr ""
 
-#: includes/class-login-handler.php:377
+#: includes/class-login-handler.php:399
 msgid "No SAML Response received."
 msgstr ""
 
-#: includes/class-login-handler.php:414
+#: includes/class-login-handler.php:436
 msgid "SSO authentication failed. Please try again or contact your administrator."
 msgstr ""
 
-#: includes/class-login-handler.php:529
-#: includes/class-login-handler.php:537
+#: includes/class-login-handler.php:551
+#: includes/class-login-handler.php:559
 msgid "Test mode requires an active admin session."
 msgstr ""
 
-#: includes/class-login-handler.php:643
+#: includes/class-login-handler.php:665
 msgid "Your email domain is not authorized for SSO access."
 msgstr ""
 
-#: includes/class-login-handler.php:669
+#: includes/class-login-handler.php:695
+msgid "Account creation is disabled for this site."
+msgstr ""
+
+#: includes/class-login-handler.php:702
 msgid "No matching WordPress account found. Account creation is disabled."
 msgstr ""
 
-#: includes/class-login-handler.php:682
-#: includes/class-login-handler.php:693
+#: includes/class-login-handler.php:736
 msgid "Failed to create or retrieve user account."
 msgstr ""
 
-#: includes/class-login-handler.php:709
+#: includes/class-login-handler.php:752
 msgid "Login denied by site policy."
 msgstr ""
 
-#: includes/class-login-handler.php:851
+#: includes/class-login-handler.php:894
 msgid "— or —"
 msgstr ""
 
-#: includes/class-login-handler.php:984
+#: includes/class-login-handler.php:1027
 msgid "Password sign-in is disabled. Please sign in through your organization's single sign-on."
 msgstr ""
 
-#: includes/class-login-handler.php:1041
+#: includes/class-login-handler.php:1084
 msgid "SSO Error:"
 msgstr ""
 
 #. translators: %s: WordPress site name (the blog/site title)
-#: includes/class-login-handler.php:1194
+#: includes/class-login-handler.php:1237
 #, php-format
 msgid "Sign In — %s"
 msgstr ""
 
-#: includes/class-login-handler.php:1205
+#: includes/class-login-handler.php:1248
 msgid "Select your identity provider to sign in:"
 msgstr ""
 
-#: includes/class-login-handler.php:1266
+#: includes/class-login-handler.php:1309
 msgid "Sign In"
 msgstr ""
 
-#: includes/class-login-handler.php:1276
+#: includes/class-login-handler.php:1319
 msgid "Click the button below to continue to single sign-on."
 msgstr ""
 
-#: includes/class-login-handler.php:1278
+#: includes/class-login-handler.php:1321
 msgid "Continue to Sign In"
 msgstr ""
 
+#: includes/class-login-handler.php:1691
+msgid "No WordPress user carries this NameID for this Identity Provider, and \"link existing users by email\" is off. Link the account from the SSO Identity section on its profile."
+msgstr ""
+
+#: includes/class-login-handler.php:1697
+msgid "No WordPress user carries this NameID for this Identity Provider, and no email address could be resolved from the assertion to match one by email."
+msgstr ""
+
+#. translators: %s: the email address asserted by the Identity Provider.
+#: includes/class-login-handler.php:1705
+#, php-format
+msgid "No WordPress user carries this NameID for this Identity Provider, and no account holds the asserted email address (%s)."
+msgstr ""
+
+#. translators: 1: email address, 2: user ID, 3: the IdP slug the account is already linked to.
+#: includes/class-login-handler.php:1717
+#, php-format
+msgid "The asserted email %1$s matched user #%2$d, but that account is already linked to a different SSO identity (Identity Provider \"%3$s\")."
+msgstr ""
+
+#. translators: 1: email address, 2: user ID.
+#: includes/class-login-handler.php:1739
+#, php-format
+msgid "The asserted email %1$s matched user #%2$d, but that account holds administrator capability — email-linking never adopts an administrator. Link it from the SSO Identity section on its profile."
+msgstr ""
+
+#. translators: %s: the email address asserted by the Identity Provider.
+#: includes/class-login-handler.php:1847
+#, php-format
+msgid "SSO user creation failed: the generated username was taken, but no account holds the asserted email address (%s) to recover with."
+msgstr ""
+
+#. translators: 1: user ID, 2: the IdP slug the account is already linked to.
+#: includes/class-login-handler.php:1863
+#, php-format
+msgid "SSO user creation failed: the generated username was taken by user #%1$d, which is already linked to a different SSO identity (Identity Provider \"%2$s\")."
+msgstr ""
+
+#. translators: %d: user ID.
+#: includes/class-login-handler.php:1873
+#, php-format
+msgid "SSO user creation failed: the generated username was taken by user #%d, which holds administrator capability and is linked to no SSO identity — an administrator is never adopted automatically. Link it from the SSO Identity section on its profile."
+msgstr ""
+
 #. translators: %s: comma-separated list of SAML attribute names received from the IdP
-#: includes/class-login-handler.php:1815
+#: includes/class-login-handler.php:1900
 #, php-format
 msgid "SSO user creation failed: no email address was found in the SAML assertion. Configure this Identity Provider's Attribute Mapping so an email attribute maps to user_email. Attributes received: %s"
 msgstr ""
 
-#: includes/class-login-handler.php:1816
+#: includes/class-login-handler.php:1901
 msgid "(none)"
 msgstr ""
 
-#: includes/class-login-handler.php:1942
+#. translators: 1: WP_Error code from wp_insert_user(), 2: the error message.
+#: includes/class-login-handler.php:1930
+#, php-format
+msgid "SSO user creation failed: wp_insert_user() returned \"%1$s\" — %2$s"
+msgstr ""
+
+#. translators: %s: the email address asserted by the Identity Provider.
+#: includes/class-login-handler.php:1941
+#, php-format
+msgid "SSO user creation failed: wp_insert_user() returned \"existing_user_email\" for %s, but no account could be loaded for that address."
+msgstr ""
+
+#: includes/class-login-handler.php:1957
+msgid "is linked to no SSO identity"
+msgstr ""
+
+#. translators: %s: IdP slug.
+#: includes/class-login-handler.php:1960
+#, php-format
+msgid "is already linked to the Identity Provider \"%s\""
+msgstr ""
+
+#: includes/class-login-handler.php:1965
+msgid "It holds administrator capability, so email-linking can never adopt it automatically."
+msgstr ""
+
+#. translators: 1: email address, 2: user ID, 3: username, 4: linkage description, 5: administrator note (may be empty).
+#: includes/class-login-handler.php:1970
+#, php-format
+msgid "SSO user creation failed: wp_insert_user() returned \"existing_user_email\" — %1$s already belongs to user #%2$d (%3$s), which %4$s.%5$s Link that account to this SSO identity from the SSO Identity section on its profile."
+msgstr ""
+
+#. translators: 1: SAML NameID, 2: Identity Provider slug.
+#: includes/class-login-handler.php:1997
+#, php-format
+msgid "SSO sign-in could not create or match an account for NameID %1$s (IdP %2$s)."
+msgstr ""
+
+#: includes/class-login-handler.php:2004
+msgid "Lookup:"
+msgstr ""
+
+#: includes/class-login-handler.php:2008
+msgid "Creation:"
+msgstr ""
+
+#: includes/class-login-handler.php:2136
 msgid "Redirecting to Identity Provider..."
 msgstr ""
 
-#: includes/class-login-handler.php:1946
+#: includes/class-login-handler.php:2140
 msgid "JavaScript is disabled. Click the button below to continue."
 msgstr ""
 
-#: includes/class-login-handler.php:1952
+#: includes/class-login-handler.php:2146
 #: includes/class-saml-sp.php:2721
 msgid "Continue"
 msgstr ""
 
-#: includes/class-media-restriction.php:228
-#: includes/class-media-restriction.php:291
-#: includes/class-media-restriction.php:330
-#: includes/class-media-restriction.php:527
+#: includes/class-media-restriction.php:231
+#: includes/class-media-restriction.php:294
+#: includes/class-media-restriction.php:333
+#: includes/class-media-restriction.php:530
 msgid "File not found."
 msgstr ""
 
-#: includes/class-media-restriction.php:229
-#: includes/class-media-restriction.php:292
-#: includes/class-media-restriction.php:331
-#: includes/class-media-restriction.php:528
+#: includes/class-media-restriction.php:232
+#: includes/class-media-restriction.php:295
+#: includes/class-media-restriction.php:334
+#: includes/class-media-restriction.php:531
 msgid "Not Found"
 msgstr ""
 
-#: includes/class-media-restriction.php:420
+#: includes/class-media-restriction.php:423
 msgid "Access denied. This file requires SSO authentication."
 msgstr ""
 
-#: includes/class-media-restriction.php:421
-#: includes/class-media-restriction.php:435
+#: includes/class-media-restriction.php:424
+#: includes/class-media-restriction.php:438
 #: includes/class-page-restrictor.php:1027
 msgid "Access Restricted"
 msgstr ""
 
-#: includes/class-media-restriction.php:434
+#: includes/class-media-restriction.php:437
 msgid "You do not have permission to access this file."
 msgstr ""
 
 #. translators: %s: parent post title (linked to edit screen)
-#: includes/class-media-restriction.php:777
+#: includes/class-media-restriction.php:780
 #, php-format
 msgid "Protected via parent: %s"
 msgstr ""
 
-#: includes/class-media-restriction.php:789
+#: includes/class-media-restriction.php:792
 msgid "Protected via directory"
 msgstr ""
 
-#: includes/class-media-restriction.php:795
+#: includes/class-media-restriction.php:798
 msgid "Not protected"
 msgstr ""
 
-#: includes/class-media-restriction.php:802
+#: includes/class-media-restriction.php:805
 msgid "file relocated to the private area"
 msgstr ""
 
-#: includes/class-media-restriction.php:804
+#: includes/class-media-restriction.php:807
 msgid "(file missing!)"
 msgstr ""
 
-#: includes/class-media-restriction.php:809
+#: includes/class-media-restriction.php:812
 msgid "OSSA Protection"
 msgstr ""
 
-#: includes/class-media-restriction.php:812
+#: includes/class-media-restriction.php:815
 msgid "Whether this file is served through the Open Access SSO file proxy."
 msgstr ""
 
-#: includes/class-media-restriction.php:830
+#: includes/class-media-restriction.php:833
 msgid "Open Access SSO: The Media / File Restriction module works best with the Access Control module enabled. Enable it in the plugin dashboard under Enabled Modules."
 msgstr ""
 
-#: includes/class-media-restriction.php:864
+#: includes/class-media-restriction.php:867
 msgid "Open Access SSO: some protected media files are still at their public uploads URLs. Open Access Control → Media settings and run \"Relocate existing protected media\"."
 msgstr ""
 
@@ -2599,7 +2817,7 @@ msgid "Require SSO login for all posts in this term"
 msgstr ""
 
 #. translators: %s: settings key name
-#: includes/class-plugin.php:467
+#: includes/class-plugin.php:471
 #, php-format
 msgid "Open Access SSO could not decrypt the stored value of \"%s\". Your WordPress AUTH_KEY may have been rotated. Re-enter this value on the Service Provider settings page to recover."
 msgstr ""

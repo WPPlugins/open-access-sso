@@ -42,6 +42,7 @@ class ComposerStaticInit8c8924ec5b367b237bc67d4d595c8d2a
 
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+        'OpenAccessSSO\\Account_Linker' => __DIR__ . '/../..' . '/includes/class-account-linker.php',
         'OpenAccessSSO\\Admin' => __DIR__ . '/../..' . '/admin/class-admin.php',
         'OpenAccessSSO\\Attribute_Mapper' => __DIR__ . '/../..' . '/includes/class-attribute-mapper.php',
         'OpenAccessSSO\\Audit_Log' => __DIR__ . '/../..' . '/includes/class-audit-log.php',

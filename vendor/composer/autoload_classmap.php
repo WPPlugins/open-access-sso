@@ -7,6 +7,7 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
+    'OpenAccessSSO\\Account_Linker' => $baseDir . '/includes/class-account-linker.php',
     'OpenAccessSSO\\Admin' => $baseDir . '/admin/class-admin.php',
     'OpenAccessSSO\\Attribute_Mapper' => $baseDir . '/includes/class-attribute-mapper.php',
     'OpenAccessSSO\\Audit_Log' => $baseDir . '/includes/class-audit-log.php',

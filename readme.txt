@@ -3,8 +3,8 @@ Contributors: idgold
 Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, single-sign-on, login, authentication
 Requires at least: 6.0
-Tested up to: 7.0
-Stable tag: 2.4.0
+Tested up to: 7.1
+Stable tag: 2.5.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -183,6 +183,13 @@ Have a feature request? Open an issue on the project repository.
 
 == Changelog ==
 
+= 2.5.0 =
+* New: SSO Identity section on the WordPress user profile — link an existing user (including an administrator) to an SSO identity, or unlink them, without recreating the account.
+* New: sign-in attempts that match no WordPress account are captured for 7 days so an administrator can pick the identity to link instead of typing an opaque NameID by hand.
+* New: linking an identity another user holds moves it in one step; both sides are recorded in the audit log.
+* New: `oasso_identity_linked` and `oasso_identity_unlinked` action hooks.
+* Improved: failed sign-ins now record why in the debug log — which lookup missed and which creation error followed, naming the conflicting account — instead of only "Failed to create or retrieve user account". Recorded even when debug mode is off.
+
 = 2.4.0 =
 * Security (media relocation): protected media files are no longer left in the public uploads directory. The moment a page or post carrying attached media becomes restricted, its files are physically moved into a private, unguessable directory outside the public web path and served only through the access-checked media gateway, closing direct-URL access to a protected file's original public path even if the URL is bookmarked or cached elsewhere (CWE-284). Unprotecting the content, or uninstalling the plugin, moves the files back to their original locations.
 * New: files that were already protected before upgrading to 2.4.0 are left in place until you act. A "Relocate existing protected media (N)" button under Access Control migrates them in batches, without interrupting the site.
@@ -267,6 +274,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 2.5.0 =
+Administrators can now be linked to an SSO identity from their user profile, without recreating the account. Failed sign-ins record the actual cause in the debug log.
 
 = 2.4.0 =
 Behavior change: media on a restricted page now moves out of the public uploads path into a private directory (CWE-284). Pre-existing protected files move only via the new admin button (Access Control). Deactivating the plugin makes relocated files unreachable — restore first if needed.

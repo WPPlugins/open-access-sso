@@ -175,6 +175,10 @@ class Plugin {
 		// Attribute Mapper — always loaded (part of core).
 		$this->register_module( new Attribute_Mapper() );
 
+		// Account Linker — always loaded (part of core). Owns the SSO-identity
+		// linkage for existing users and the unmatched-attempt candidate store.
+		$this->register_module( new Account_Linker() );
+
 		// Role Mapper — resolves WP roles from SAML attribute values.
 		if ( oasso_is_module_enabled( 'role_mapping' ) ) {
 			$this->register_module( new Role_Mapper() );

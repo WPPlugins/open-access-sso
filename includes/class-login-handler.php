@@ -46,6 +46,28 @@ class Login_Handler implements Module_Interface {
 	private string $create_error = '';
 
 	/**
+	 * Why the last find_existing_user() call failed to match a user, carried
+	 * to the denial branch so the DEBUG log can say WHY the lookup missed.
+	 *
+	 * Diagnostic only — never written to the audit log, and never shown to
+	 * the visitor.
+	 *
+	 * @since 2.5.0
+	 * @var string
+	 */
+	private string $lookup_note = '';
+
+	/**
+	 * Structured facts about the account that blocked the last provisioning
+	 * attempt, merged into the DEBUG log context so entries stay greppable
+	 * as well as readable.
+	 *
+	 * @since 2.5.0
+	 * @var array
+	 */
+	private array $create_context = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0.0
@@ -657,14 +679,25 @@ class Login_Handler implements Module_Interface {
 				$user        = $this->create_user_from_saml( $name_id, $attributes, $idp_slug );
 				$is_new_user = true;
 			} else {
-				// Auto-provisioning disabled — deny login.
+				// Auto-provisioning disabled — deny login. Capture the identity
+				// so an administrator can link it to an existing account from
+				// that user's profile.
+				Account_Linker::record(
+					$name_id,
+					$idp_slug,
+					$this->extract_email( $name_id, $attributes, $idp_slug ),
+					array_keys( $attributes )
+				);
+
 				Debug_Logger::log(
 					'login_denied',
-					'No matching user and auto-create disabled',
+					$this->describe_login_denial( $name_id, $idp_slug )
+						. ' ' . __( 'Account creation is disabled for this site.', 'open-access-sso' ),
 					array(
 						'idp_slug' => $idp_slug,
 						'name_id'  => $name_id,
-					)
+					),
+					true
 				);
 				wp_safe_redirect( oasso_login_error_url( __( 'No matching WordPress account found. Account creation is disabled.', 'open-access-sso' ) ) );
 				exit;
@@ -672,23 +705,33 @@ class Login_Handler implements Module_Interface {
 		}
 
 		if ( ! $user instanceof \WP_User ) {
-			// Prefer the specific reason captured by create_user_from_saml (e.g.
-			// no mappable email → which attribute to map) so the DEBUG log is
-			// actionable; fall back to the generic message otherwise. This detail
-			// is for debugging only and is deliberately NOT written to the audit
-			// log, which is reserved for security events.
-			$reason = '' !== $this->create_error
-				? $this->create_error
-				: __( 'Failed to create or retrieve user account.', 'open-access-sso' );
+			// Say WHY, in both halves — which lookup missed and which creation
+			// failure followed. This detail is for the DEBUG log only: it is a
+			// diagnostic, not a security event, and naming the colliding
+			// account to the visitor would be account enumeration.
+			//
+			// Forced, so it is recorded even with debug mode off — on a managed
+			// host that is the state the site is usually in when a lockout is
+			// first reported, and this log is the only observability there is.
+			Account_Linker::record(
+				$name_id,
+				$idp_slug,
+				$this->extract_email( $name_id, $attributes, $idp_slug ),
+				array_keys( $attributes )
+			);
 
 			Debug_Logger::log(
 				'login_denied',
-				$reason,
-				array(
-					'idp_slug'       => $idp_slug,
-					'name_id'        => $name_id,
-					'attribute_keys' => array_keys( $attributes ),
-				)
+				$this->describe_login_denial( $name_id, $idp_slug ),
+				array_merge(
+					array(
+						'idp_slug'       => $idp_slug,
+						'name_id'        => $name_id,
+						'attribute_keys' => array_keys( $attributes ),
+					),
+					$this->create_context
+				),
+				true
 			);
 			wp_safe_redirect( oasso_login_error_url( __( 'Failed to create or retrieve user account.', 'open-access-sso' ) ) );
 			exit;
@@ -1611,6 +1654,8 @@ class Login_Handler implements Module_Interface {
 	 * @return \WP_User|null The matching user, or null if not found.
 	 */
 	private function find_existing_user( string $name_id, array $attributes, string $idp_slug = '' ): ?\WP_User {
+		$this->lookup_note = '';
+
 		// PRIMARY: match on the stable SAML NameID scoped to this IdP.
 		// Using NameID+IdP as the identity key prevents one IdP from
 		// impersonating a user that was linked via a different IdP.
@@ -1643,16 +1688,23 @@ class Login_Handler implements Module_Interface {
 		// their account. Sites that want first-login onboarding by email must
 		// opt in via the "link_existing_by_email" setting.
 		if ( ! oasso_get_setting( 'link_existing_by_email', false ) ) {
+			$this->lookup_note = __( 'No WordPress user carries this NameID for this Identity Provider, and "link existing users by email" is off. Link the account from the SSO Identity section on its profile.', 'open-access-sso' );
 			return null;
 		}
 
 		$email = $this->extract_email( $name_id, $attributes, $idp_slug );
 		if ( empty( $email ) ) {
+			$this->lookup_note = __( 'No WordPress user carries this NameID for this Identity Provider, and no email address could be resolved from the assertion to match one by email.', 'open-access-sso' );
 			return null;
 		}
 
 		$candidate = get_user_by( 'email', $email );
 		if ( ! $candidate instanceof \WP_User ) {
+			$this->lookup_note = sprintf(
+				/* translators: %s: the email address asserted by the Identity Provider. */
+				__( 'No WordPress user carries this NameID for this Identity Provider, and no account holds the asserted email address (%s).', 'open-access-sso' ),
+				$email
+			);
 			return null;
 		}
 
@@ -1660,6 +1712,14 @@ class Login_Handler implements Module_Interface {
 		// primary NameID+IdP lookup missed them, this IdP does not own them.
 		$existing_name_id = get_user_meta( $candidate->ID, 'oasso_name_id', true );
 		if ( ! empty( $existing_name_id ) ) {
+			$this->lookup_note = sprintf(
+				/* translators: 1: email address, 2: user ID, 3: the IdP slug the account is already linked to. */
+				__( 'The asserted email %1$s matched user #%2$d, but that account is already linked to a different SSO identity (Identity Provider "%3$s").', 'open-access-sso' ),
+				$email,
+				$candidate->ID,
+				(string) get_user_meta( $candidate->ID, 'oasso_idp', true )
+			);
+
 			Debug_Logger::log(
 				'login_denied',
 				'Email match refused: user already linked to a different SSO identity',
@@ -1674,6 +1734,13 @@ class Login_Handler implements Module_Interface {
 		// Defence-in-depth: never auto-link an administrator via email.
 		// Admins must be linked by explicit admin action (set NameID meta).
 		if ( user_can( $candidate, 'manage_options' ) ) {
+			$this->lookup_note = sprintf(
+				/* translators: 1: email address, 2: user ID. */
+				__( 'The asserted email %1$s matched user #%2$d, but that account holds administrator capability — email-linking never adopts an administrator. Link it from the SSO Identity section on its profile.', 'open-access-sso' ),
+				$email,
+				$candidate->ID
+			);
+
 			Debug_Logger::log(
 				'login_denied',
 				'Email match refused: target user has admin capability',
@@ -1703,7 +1770,8 @@ class Login_Handler implements Module_Interface {
 	 * @return \WP_User|null The newly created user, or null on failure.
 	 */
 	private function create_user_from_saml( string $name_id, array $attributes, string $idp_slug = '' ): ?\WP_User {
-		$this->create_error = '';
+		$this->create_error   = '';
+		$this->create_context = array();
 
 		// Run the attribute mapper once for both email and username resolution.
 		$mapper = new Attribute_Mapper();
@@ -1768,11 +1836,17 @@ class Login_Handler implements Module_Interface {
 			// because that would hand the session to the pre-existing account
 			// on a first-SSO email collision (C1 takeover vector).
 			if ( 'existing_user_login' !== $user_id->get_error_code() ) {
+				$this->create_error = $this->describe_insert_failure( $user_id, $email );
 				return null;
 			}
 
 			$existing = get_user_by( 'email', $email );
 			if ( ! $existing instanceof \WP_User ) {
+				$this->create_error = sprintf(
+					/* translators: %s: the email address asserted by the Identity Provider. */
+					__( 'SSO user creation failed: the generated username was taken, but no account holds the asserted email address (%s) to recover with.', 'open-access-sso' ),
+					$email
+				);
 				return null;
 			}
 
@@ -1784,10 +1858,21 @@ class Login_Handler implements Module_Interface {
 
 			$same_identity = ( $existing_name_id === $name_id ) && ( $existing_idp === $idp_slug );
 			if ( ! empty( $existing_name_id ) && ! $same_identity ) {
+				$this->create_error = sprintf(
+					/* translators: 1: user ID, 2: the IdP slug the account is already linked to. */
+					__( 'SSO user creation failed: the generated username was taken by user #%1$d, which is already linked to a different SSO identity (Identity Provider "%2$s").', 'open-access-sso' ),
+					$existing->ID,
+					(string) $existing_idp
+				);
 				return null;
 			}
 
 			if ( empty( $existing_name_id ) && user_can( $existing, 'manage_options' ) ) {
+				$this->create_error = sprintf(
+					/* translators: %d: user ID. */
+					__( 'SSO user creation failed: the generated username was taken by user #%d, which holds administrator capability and is linked to no SSO identity — an administrator is never adopted automatically. Link it from the SSO Identity section on its profile.', 'open-access-sso' ),
+					$existing->ID
+				);
 				return null;
 			}
 
@@ -1815,6 +1900,115 @@ class Login_Handler implements Module_Interface {
 			__( 'SSO user creation failed: no email address was found in the SAML assertion. Configure this Identity Provider\'s Attribute Mapping so an email attribute maps to user_email. Attributes received: %s', 'open-access-sso' ),
 			empty( $keys ) ? __( '(none)', 'open-access-sso' ) : implode( ', ', $keys )
 		);
+	}
+
+	/**
+	 * Build an actionable message for a wp_insert_user() failure.
+	 *
+	 * The `existing_user_email` case is the one that hit the operator's live
+	 * site: an account already holds the asserted address, so auto-create can
+	 * never succeed and the account must be linked instead. Naming the
+	 * colliding account and its linkage state is what turns the failure from
+	 * "Failed to create or retrieve user account" into something an
+	 * administrator can act on without database access.
+	 *
+	 * Also populates $create_context with the same facts in structured form.
+	 *
+	 * @since 2.5.0
+	 *
+	 * @param \WP_Error $error The error wp_insert_user() returned.
+	 * @param string    $email The email address that was being provisioned.
+	 *
+	 * @return string
+	 */
+	private function describe_insert_failure( \WP_Error $error, string $email ): string {
+		$code = $error->get_error_code();
+
+		if ( 'existing_user_email' !== $code ) {
+			return sprintf(
+				/* translators: 1: WP_Error code from wp_insert_user(), 2: the error message. */
+				__( 'SSO user creation failed: wp_insert_user() returned "%1$s" — %2$s', 'open-access-sso' ),
+				$code,
+				$error->get_error_message()
+			);
+		}
+
+		$existing = get_user_by( 'email', $email );
+
+		if ( ! $existing instanceof \WP_User ) {
+			return sprintf(
+				/* translators: %s: the email address asserted by the Identity Provider. */
+				__( 'SSO user creation failed: wp_insert_user() returned "existing_user_email" for %s, but no account could be loaded for that address.', 'open-access-sso' ),
+				$email
+			);
+		}
+
+		$linked_idp = (string) get_user_meta( $existing->ID, 'oasso_idp', true );
+		$is_admin   = user_can( $existing, 'manage_options' );
+
+		$this->create_context = array(
+			'colliding_user_id'    => (int) $existing->ID,
+			'colliding_user_login' => (string) $existing->user_login,
+			'colliding_is_admin'   => $is_admin,
+			'colliding_linked_idp' => $linked_idp,
+		);
+
+		$linkage = '' === $linked_idp
+			? __( 'is linked to no SSO identity', 'open-access-sso' )
+			: sprintf(
+				/* translators: %s: IdP slug. */
+				__( 'is already linked to the Identity Provider "%s"', 'open-access-sso' ),
+				$linked_idp
+			);
+
+		$admin_note = $is_admin
+			? ' ' . __( 'It holds administrator capability, so email-linking can never adopt it automatically.', 'open-access-sso' )
+			: '';
+
+		return sprintf(
+			/* translators: 1: email address, 2: user ID, 3: username, 4: linkage description, 5: administrator note (may be empty). */
+			__( 'SSO user creation failed: wp_insert_user() returned "existing_user_email" — %1$s already belongs to user #%2$d (%3$s), which %4$s.%5$s Link that account to this SSO identity from the SSO Identity section on its profile.', 'open-access-sso' ),
+			$email,
+			$existing->ID,
+			$existing->user_login,
+			$linkage,
+			$admin_note
+		);
+	}
+
+	/**
+	 * Compose the full reason an SSO sign-in was denied.
+	 *
+	 * Answers both halves of the funnel — why no existing user matched, and
+	 * why one could not be created — in one debug-log line, because either
+	 * half alone leaves an operator guessing.
+	 *
+	 * @since 2.5.0
+	 *
+	 * @param string $name_id  The SAML NameID that was asserted.
+	 * @param string $idp_slug Slug of the IdP that asserted it.
+	 *
+	 * @return string
+	 */
+	private function describe_login_denial( string $name_id, string $idp_slug ): string {
+		$parts = array(
+			sprintf(
+				/* translators: 1: SAML NameID, 2: Identity Provider slug. */
+				__( 'SSO sign-in could not create or match an account for NameID %1$s (IdP %2$s).', 'open-access-sso' ),
+				$name_id,
+				$idp_slug
+			),
+		);
+
+		if ( '' !== $this->lookup_note ) {
+			$parts[] = __( 'Lookup:', 'open-access-sso' ) . ' ' . $this->lookup_note;
+		}
+
+		if ( '' !== $this->create_error ) {
+			$parts[] = __( 'Creation:', 'open-access-sso' ) . ' ' . $this->create_error;
+		}
+
+		return implode( ' ', $parts );
 	}
 
 	/**
