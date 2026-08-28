@@ -931,6 +931,13 @@ class Admin implements Module_Interface {
 			// check — see SAML_SP::validate_issue_instant() / validate_assertion_lifetime().
 			oasso_update_setting( 'assertion_max_age', isset( $_POST['assertion_max_age'] ) ? absint( wp_unslash( $_POST['assertion_max_age'] ) ) : 600 );
 			oasso_update_setting( 'assertion_max_lifetime', isset( $_POST['assertion_max_lifetime'] ) ? absint( wp_unslash( $_POST['assertion_max_lifetime'] ) ) : 86400 );
+
+			// Security: A5 pre-decryption hardening. The gate is off by default because
+			// an IdP that signs only the Assertion (NetIQ Access Manager) cannot satisfy
+			// it; the floor is off by default so no deployment pays the worker-occupancy
+			// cost unless it opts in.
+			oasso_update_setting( 'require_signed_response_for_encrypted', isset( $_POST['require_signed_response_for_encrypted'] ) );
+			oasso_update_setting( 'saml_failure_min_ms', isset( $_POST['saml_failure_min_ms'] ) ? min( 5000, absint( wp_unslash( $_POST['saml_failure_min_ms'] ) ) ) : 0 );
 		}
 
 		// Module toggles (Dashboard > Modules form).
@@ -1727,6 +1734,7 @@ class Admin implements Module_Interface {
 			'media_relocate_files',
 			'force_sso_allow_app_passwords',
 			'force_sso_allow_xmlrpc',
+			'require_signed_response_for_encrypted',
 		);
 
 		foreach ( $bool_keys as $key ) {
@@ -1745,6 +1753,16 @@ class Admin implements Module_Interface {
 			if ( array_key_exists( $timing_key, $settings ) ) {
 				$sanitized[ $timing_key ] = absint( $settings[ $timing_key ] );
 			}
+		}
+
+		// A5 failure floor. Clamped, not merely absint()-ed: this value is slept out on
+		// every failed ACS request, so an imported 3600000 would hold a PHP worker for an
+		// hour per failure. The admin field advertises max 5000, but an HTML max attribute
+		// is not enforcement, and settings import bypasses the form entirely. A site that
+		// genuinely wants a longer floor can still return one from the
+		// oasso_saml_failure_min_ms filter.
+		if ( array_key_exists( 'saml_failure_min_ms', $settings ) ) {
+			$sanitized['saml_failure_min_ms'] = min( 5000, absint( $settings['saml_failure_min_ms'] ) );
 		}
 
 		if ( array_key_exists( 'bypass_secret_key', $settings ) ) {

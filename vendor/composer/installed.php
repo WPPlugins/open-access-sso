@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'idgold/open-access-sso',
-        'pretty_version' => 'dev-main',
-        'version' => 'dev-main',
-        'reference' => 'ba08eaf564dc57d49300bf6c815f20f5139e881e',
+        'pretty_version' => '2.7.0',
+        'version' => '2.7.0.0',
+        'reference' => null,
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'idgold/open-access-sso' => array(
-            'pretty_version' => 'dev-main',
-            'version' => 'dev-main',
-            'reference' => 'ba08eaf564dc57d49300bf6c815f20f5139e881e',
+            'pretty_version' => '2.7.0',
+            'version' => '2.7.0.0',
+            'reference' => null,
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

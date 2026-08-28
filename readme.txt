@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, single-sign-on, login, authentication
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 2.6.0
+Stable tag: 2.7.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -183,6 +183,12 @@ Have a feature request? Open an issue on the project repository.
 
 == Changelog ==
 
+= 2.7.0 =
+* Security: an encrypted assertion's wrapped session key is now single-use. A conforming identity provider generates a new session key for every response, so a repeat is either a replayed response or an attempt to use the site as a decryption oracle. Enforced before the private key is used at all.
+* Security: new optional setting "Require a Signed Response Before Decrypting" (off by default) — for identity providers that sign the whole SAML response, the assertion is no longer decrypted before it can be verified.
+* Security: new optional setting "Minimum Duration of a Failed Login" (0 by default) — makes every failed SSO login take the same minimum time, so the speed of a failure cannot leak information about an encrypted assertion.
+* Diagnostics: the debug log now records the encryption algorithms the identity provider actually used, and reports a burst of decryption failures even with debug mode off. Nothing is ever blocked by the burst report.
+
 = 2.6.0 =
 * Security (assertion freshness): sign-in assertions are now rejected if they are already stale when they arrive. Previously an assertion was accepted at any age so long as its own expiry had not passed, so an assertion captured in transit and never delivered stayed usable for the identity provider's entire declared window (CWE-294). The new "Maximum assertion age" setting bounds that at 600 seconds by default, with your clock skew tolerance added on top. A conforming identity provider delivers within seconds, so this does not affect normal sign-ins.
 * Security (assertion lifetime): assertions declaring an implausibly long validity window are now rejected. The timing checks previously accepted any future expiry, so a misconfigured or hostile identity provider could mint an assertion valid for years and every check would pass it. The new "Maximum assertion lifetime" setting caps this at 86400 seconds (24 hours) by default, measured from the identity provider's IssueInstant rather than from NotBefore, which providers may backdate.
@@ -280,6 +286,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 2.7.0 =
+Behavior change: an encrypted assertion's wrapped session key is now single-use. Conforming identity providers are unaffected. If yours reuses session keys, a developer can opt out via the `oasso_require_single_use_session_key` filter. Both new settings are off by default.
 
 = 2.5.0 =
 Administrators can now be linked to an SSO identity from their user profile, without recreating the account. Failed sign-ins record the actual cause in the debug log.

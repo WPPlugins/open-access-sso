@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Open Access SSO 2.5.0\n"
+"Project-Id-Version: Open Access SSO 2.7.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/open-access-sso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-08-27T12:18:44+00:00\n"
+"POT-Creation-Date: 2026-08-28T21:57:15+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: open-access-sso\n"
@@ -172,22 +172,22 @@ msgstr ""
 #: admin/class-admin.php:722
 #: admin/class-admin.php:753
 #: admin/class-admin.php:857
-#: admin/class-admin.php:990
-#: admin/class-admin.php:1055
-#: admin/class-admin.php:1136
-#: admin/class-admin.php:1187
-#: admin/class-admin.php:1257
-#: admin/class-admin.php:1312
-#: admin/class-admin.php:1353
-#: admin/class-admin.php:1381
-#: admin/class-admin.php:1981
+#: admin/class-admin.php:1002
+#: admin/class-admin.php:1067
+#: admin/class-admin.php:1148
+#: admin/class-admin.php:1199
+#: admin/class-admin.php:1269
+#: admin/class-admin.php:1324
+#: admin/class-admin.php:1365
+#: admin/class-admin.php:1393
 #: admin/class-admin.php:2012
-#: admin/class-admin.php:2039
-#: admin/class-admin.php:2077
-#: admin/class-admin.php:2124
-#: admin/class-admin.php:2170
-#: admin/class-admin.php:2698
-#: admin/class-admin.php:2787
+#: admin/class-admin.php:2043
+#: admin/class-admin.php:2070
+#: admin/class-admin.php:2108
+#: admin/class-admin.php:2155
+#: admin/class-admin.php:2201
+#: admin/class-admin.php:2729
+#: admin/class-admin.php:2818
 msgid "Security check failed."
 msgstr ""
 
@@ -211,121 +211,121 @@ msgstr ""
 msgid "Encryption: "
 msgstr ""
 
-#: admin/class-admin.php:996
-#: admin/class-admin.php:1061
-#: admin/class-admin.php:1193
-#: admin/class-admin.php:2083
-#: admin/class-admin.php:2693
-#: admin/class-admin.php:2782
+#: admin/class-admin.php:1008
+#: admin/class-admin.php:1073
+#: admin/class-admin.php:1205
+#: admin/class-admin.php:2114
+#: admin/class-admin.php:2724
+#: admin/class-admin.php:2813
 msgid "No IdP selected."
 msgstr ""
 
-#: admin/class-admin.php:1288
+#: admin/class-admin.php:1300
 msgid "The certificate is not valid PEM-encoded X.509."
 msgstr ""
 
-#: admin/class-admin.php:1293
+#: admin/class-admin.php:1305
 msgid "The private key is not valid PEM format."
 msgstr ""
 
-#: admin/class-admin.php:1297
+#: admin/class-admin.php:1309
 msgid "The certificate and private key do not match."
 msgstr ""
 
-#: admin/class-admin.php:1361
+#: admin/class-admin.php:1373
 msgid "Failed to generate configuration export."
 msgstr ""
 
-#: admin/class-admin.php:1385
+#: admin/class-admin.php:1397
 msgid "Please confirm that the current plugin configuration should be replaced."
 msgstr ""
 
-#: admin/class-admin.php:1390
+#: admin/class-admin.php:1402
 msgid "Please choose a configuration JSON file to import."
 msgstr ""
 
-#: admin/class-admin.php:1403
+#: admin/class-admin.php:1415
 msgid "The selected configuration file is empty or unreadable."
 msgstr ""
 
-#: admin/class-admin.php:1409
+#: admin/class-admin.php:1421
 msgid "The configuration file does not contain valid JSON."
 msgstr ""
 
-#: admin/class-admin.php:1414
+#: admin/class-admin.php:1426
 msgid "This configuration file was not exported by Open Access SSO."
 msgstr ""
 
-#: admin/class-admin.php:1419
+#: admin/class-admin.php:1431
 msgid "Unsupported configuration schema version."
 msgstr ""
 
-#: admin/class-admin.php:1424
+#: admin/class-admin.php:1436
 msgid "The configuration file is missing required Open Access SSO data sections."
 msgstr ""
 
-#: admin/class-admin.php:2166
-#: admin/class-admin.php:2689
-#: admin/class-admin.php:2778
+#: admin/class-admin.php:2197
+#: admin/class-admin.php:2720
+#: admin/class-admin.php:2809
 msgid "Permission denied."
 msgstr ""
 
-#: admin/class-admin.php:2236
-#: admin/class-admin.php:2322
-#: admin/class-admin.php:2399
-#: admin/class-admin.php:2453
-#: admin/class-admin.php:2603
+#: admin/class-admin.php:2267
+#: admin/class-admin.php:2353
+#: admin/class-admin.php:2430
+#: admin/class-admin.php:2484
+#: admin/class-admin.php:2634
 msgid "Insufficient permissions."
 msgstr ""
 
-#: admin/class-admin.php:2241
-#: admin/class-admin.php:2327
-#: admin/class-admin.php:2404
-#: admin/class-admin.php:2458
+#: admin/class-admin.php:2272
+#: admin/class-admin.php:2358
+#: admin/class-admin.php:2435
+#: admin/class-admin.php:2489
 msgid "The Media Restriction module is disabled."
 msgstr ""
 
-#: admin/class-admin.php:2245
-#: admin/class-admin.php:2334
-#: admin/class-admin.php:2416
-#: admin/class-admin.php:2462
+#: admin/class-admin.php:2276
+#: admin/class-admin.php:2365
+#: admin/class-admin.php:2447
+#: admin/class-admin.php:2493
 msgid "Another migration batch is already running."
 msgstr ""
 
 #. translators: %s: URL of the plugin dashboard (module toggles)
-#: admin/class-admin.php:2508
+#: admin/class-admin.php:2539
 #, php-format
 msgid "Open Access SSO: the Media / File Restriction module was turned off while some protected files remain relocated to the private area. Those files will not be reachable at their original URLs until you <a href=\"%s\">re-enable the module</a>."
 msgstr ""
 
 #. translators: 1: attachment ID, 2: uploads-relative file path, 3: PHP error class name, 4: URL of the plugin debug log
-#: admin/class-admin.php:2554
+#: admin/class-admin.php:2585
 #, php-format
 msgid "Open Access SSO: restoring media file #%1$s (%2$s) to its public location <strong>failed with a server error</strong> (%3$s). The file remains protected and served through the gateway — nothing is exposed. Full details are in the <a href=\"%4$s\">plugin debug log</a>; once the server issue is resolved, retry via the &#8220;Restore&#8221; health actions on the Access Control page."
 msgstr ""
 
 #. translators: 1: attachment ID, 2: uploads-relative file path, 3: PHP error class name, 4: URL of the plugin debug log
-#: admin/class-admin.php:2557
+#: admin/class-admin.php:2588
 #, php-format
 msgid "Open Access SSO: protecting media file #%1$s (%2$s) <strong>failed with a server error</strong> (%3$s) — the file is still at its public URL. The page save itself was not affected. Full details are in the <a href=\"%4$s\">plugin debug log</a>; once the server issue is resolved, retry via the &#8220;Relocate existing protected media&#8221; button on the Access Control page."
 msgstr ""
 
-#: admin/class-admin.php:2585
+#: admin/class-admin.php:2616
 msgid "Dismiss this alert"
 msgstr ""
 
 #. translators: 1: IdP name, 2: URL of the IdP edit screen
-#: admin/class-admin.php:2662
+#: admin/class-admin.php:2693
 #, php-format
 msgid "Open Access SSO: a certificate change for IdP \"%1$s\" was <strong>blocked by certificate pinning</strong>. Single sign-on for this IdP may fail until you approve the new certificate or re-pin. <a href=\"%2$s\">Review the pending certificate</a>."
 msgstr ""
 
-#: admin/class-admin.php:2705
-#: admin/class-admin.php:2794
+#: admin/class-admin.php:2736
+#: admin/class-admin.php:2825
 msgid "Identity Provider not found."
 msgstr ""
 
-#: admin/class-admin.php:2722
+#: admin/class-admin.php:2753
 msgid "Pending certificate not found."
 msgstr ""
 
@@ -423,7 +423,7 @@ msgstr ""
 #: admin/views/page-access-control.php:217
 #: admin/views/page-audit-log.php:258
 #: admin/views/page-dashboard.php:315
-#: admin/views/page-service-provider.php:218
+#: admin/views/page-service-provider.php:266
 msgid "Save Settings"
 msgstr ""
 
@@ -874,6 +874,8 @@ msgid "Clock Skew Tolerance"
 msgstr ""
 
 #: admin/views/page-dashboard.php:223
+#: admin/views/page-service-provider.php:222
+#: admin/views/page-service-provider.php:234
 msgid "seconds"
 msgstr ""
 
@@ -1241,7 +1243,7 @@ msgstr ""
 
 #: admin/views/page-idp-edit.php:379
 #: admin/views/page-idp-list.php:62
-#: admin/views/partials/user-sso-identity.php:33
+#: admin/views/partials/user-sso-identity.php:35
 msgid "Status"
 msgstr ""
 
@@ -1321,8 +1323,8 @@ msgstr ""
 #. translators: %s: IdP display name
 #. translators: %s: IdP display name shown on the chooser button
 #: admin/views/page-idp-edit.php:496
-#: includes/class-login-handler.php:913
-#: includes/class-login-handler.php:1264
+#: includes/class-login-handler.php:965
+#: includes/class-login-handler.php:1316
 #, php-format
 msgid "Sign in with %s"
 msgstr ""
@@ -1626,7 +1628,7 @@ msgid "The identity and attributes this IdP returned on the last test login. Use
 msgstr ""
 
 #: admin/views/page-idp-list.php:165
-#: admin/views/partials/user-sso-identity.php:102
+#: admin/views/partials/user-sso-identity.php:104
 msgid "NameID"
 msgstr ""
 
@@ -1733,7 +1735,7 @@ msgstr ""
 
 #: admin/views/page-role-mapping.php:112
 #: admin/views/page-woocommerce.php:136
-#: admin/views/partials/user-sso-identity.php:91
+#: admin/views/partials/user-sso-identity.php:93
 msgid "Identity Provider"
 msgstr ""
 
@@ -2006,6 +2008,46 @@ msgstr ""
 msgid "Recommended. An assertion that carries no NotOnOrAfter at all cannot be time-limited, so this requires the IdP to send an expiry timestamp; the validity window itself is then enforced by the usual NotOnOrAfter and one-time-use replay checks. Leave enabled unless your IdP genuinely omits both and SSO fails with an expiry error."
 msgstr ""
 
+#: admin/views/page-service-provider.php:218
+msgid "Maximum Assertion Age"
+msgstr ""
+
+#: admin/views/page-service-provider.php:224
+msgid "Reject assertions that are already older than this when they arrive. Recommended. A conforming identity provider delivers an assertion within seconds, so the default of 600 never fires in normal use; it limits how long a captured assertion stays usable if your IdP issues long-lived assertions. Your clock skew tolerance is added on top. Set to 0 to disable."
+msgstr ""
+
+#: admin/views/page-service-provider.php:230
+msgid "Maximum Assertion Lifetime"
+msgstr ""
+
+#: admin/views/page-service-provider.php:236
+msgid "Reject assertions that declare more validity than this, measured from the identity provider's IssueInstant. Recommended. Identity providers typically issue assertions valid for 5 to 60 minutes, so the default of 86400 (24 hours) leaves ample room while refusing an assertion minted to last for years. Set to 0 to disable."
+msgstr ""
+
+#: admin/views/page-service-provider.php:241
+msgid "Require a Signed Response Before Decrypting"
+msgstr ""
+
+#: admin/views/page-service-provider.php:245
+msgid "Refuse to decrypt an encrypted assertion unless the SAML Response itself carries a verified signature"
+msgstr ""
+
+#: admin/views/page-service-provider.php:248
+msgid "Off by default, because many identity providers sign only the assertion and not the response — with those, enabling this breaks every login. When your identity provider does sign the response (Okta, Entra ID and Auth0 can be configured to), enabling this removes the need to decrypt before verifying, which is the strongest available protection for the encrypted login path. Check your identity provider first, then enable and test a login."
+msgstr ""
+
+#: admin/views/page-service-provider.php:254
+msgid "Minimum Duration of a Failed Login"
+msgstr ""
+
+#: admin/views/page-service-provider.php:258
+msgid "milliseconds"
+msgstr ""
+
+#: admin/views/page-service-provider.php:260
+msgid "Make every failed SSO sign-in attempt that actually submitted a response take at least this long. Failures already return one identical message, but they still differ in how quickly they return, and that difference alone can leak information about an encrypted assertion. A value of 400 covers the difference on a typical site; measure your own by timing a few failed logins, and set this just above the slowest. Each such failed attempt holds a PHP worker for this long, so leave it at 0 if your host is tightly limited on workers. A bare hit on the callback URL with no response attached is not covered — there is nothing to hold up."
+msgstr ""
+
 #: admin/views/page-woocommerce.php:31
 msgid "WooCommerce is not installed or activated. Please install and activate WooCommerce to use this feature."
 msgstr ""
@@ -2232,65 +2274,65 @@ msgstr ""
 msgid "+ Add Row"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:20
+#: admin/views/partials/user-sso-identity.php:22
 msgid "SSO Identity"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:23
+#: admin/views/partials/user-sso-identity.php:25
 msgid "Single sign-on recognises a returning user by the NameID their Identity Provider asserts. Users created before SSO — and every administrator, which email-linking never adopts — must be linked here once."
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:25
+#: admin/views/partials/user-sso-identity.php:27
 msgid "This linkage is network-wide: it applies to this user on every site in the network."
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:36
+#: admin/views/partials/user-sso-identity.php:38
 msgid "Not linked"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:38
+#: admin/views/partials/user-sso-identity.php:40
 msgid "Linked"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:39
+#: admin/views/partials/user-sso-identity.php:41
 msgid "Identity Provider:"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:41
+#: admin/views/partials/user-sso-identity.php:43
 msgid "NameID:"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:50
+#: admin/views/partials/user-sso-identity.php:52
 msgid "Link an identity"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:51
+#: admin/views/partials/user-sso-identity.php:53
 msgid "Change the linked identity"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:55
+#: admin/views/partials/user-sso-identity.php:57
 msgid "Recent sign-in attempts that matched no WordPress account:"
 msgstr ""
 
 #. translators: %s: human-readable time difference, e.g. "5 mins".
-#: admin/views/partials/user-sso-identity.php:76
+#: admin/views/partials/user-sso-identity.php:78
 #, php-format
 msgid "%s ago"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:86
+#: admin/views/partials/user-sso-identity.php:88
 msgid "No unmatched sign-in attempts have been recorded. Ask the user to attempt an SSO sign-in, then reload this page — their identity will be listed here."
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:115
+#: admin/views/partials/user-sso-identity.php:117
 msgid "Link this account"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:119
+#: admin/views/partials/user-sso-identity.php:121
 msgid "Unlink"
 msgstr ""
 
-#: admin/views/partials/user-sso-identity.php:125
+#: admin/views/partials/user-sso-identity.php:127
 msgid "If another user already holds the identity you submit, it is moved to this account. Both changes are recorded in the audit log."
 msgstr ""
 
@@ -2511,183 +2553,183 @@ msgstr ""
 msgid "The selected Identity Provider is not enabled."
 msgstr ""
 
-#: includes/class-login-handler.php:399
+#: includes/class-login-handler.php:409
 msgid "No SAML Response received."
 msgstr ""
 
-#: includes/class-login-handler.php:436
+#: includes/class-login-handler.php:451
 msgid "SSO authentication failed. Please try again or contact your administrator."
 msgstr ""
 
-#: includes/class-login-handler.php:551
-#: includes/class-login-handler.php:559
+#: includes/class-login-handler.php:603
+#: includes/class-login-handler.php:611
 msgid "Test mode requires an active admin session."
 msgstr ""
 
-#: includes/class-login-handler.php:665
+#: includes/class-login-handler.php:717
 msgid "Your email domain is not authorized for SSO access."
 msgstr ""
 
-#: includes/class-login-handler.php:695
+#: includes/class-login-handler.php:747
 msgid "Account creation is disabled for this site."
 msgstr ""
 
-#: includes/class-login-handler.php:702
+#: includes/class-login-handler.php:754
 msgid "No matching WordPress account found. Account creation is disabled."
 msgstr ""
 
-#: includes/class-login-handler.php:736
+#: includes/class-login-handler.php:788
 msgid "Failed to create or retrieve user account."
 msgstr ""
 
-#: includes/class-login-handler.php:752
+#: includes/class-login-handler.php:804
 msgid "Login denied by site policy."
 msgstr ""
 
-#: includes/class-login-handler.php:894
+#: includes/class-login-handler.php:946
 msgid "— or —"
 msgstr ""
 
-#: includes/class-login-handler.php:1027
+#: includes/class-login-handler.php:1079
 msgid "Password sign-in is disabled. Please sign in through your organization's single sign-on."
 msgstr ""
 
-#: includes/class-login-handler.php:1084
+#: includes/class-login-handler.php:1136
 msgid "SSO Error:"
 msgstr ""
 
 #. translators: %s: WordPress site name (the blog/site title)
-#: includes/class-login-handler.php:1237
+#: includes/class-login-handler.php:1289
 #, php-format
 msgid "Sign In — %s"
 msgstr ""
 
-#: includes/class-login-handler.php:1248
+#: includes/class-login-handler.php:1300
 msgid "Select your identity provider to sign in:"
 msgstr ""
 
-#: includes/class-login-handler.php:1309
+#: includes/class-login-handler.php:1361
 msgid "Sign In"
 msgstr ""
 
-#: includes/class-login-handler.php:1319
+#: includes/class-login-handler.php:1371
 msgid "Click the button below to continue to single sign-on."
 msgstr ""
 
-#: includes/class-login-handler.php:1321
+#: includes/class-login-handler.php:1373
 msgid "Continue to Sign In"
 msgstr ""
 
-#: includes/class-login-handler.php:1691
+#: includes/class-login-handler.php:1743
 msgid "No WordPress user carries this NameID for this Identity Provider, and \"link existing users by email\" is off. Link the account from the SSO Identity section on its profile."
 msgstr ""
 
-#: includes/class-login-handler.php:1697
+#: includes/class-login-handler.php:1749
 msgid "No WordPress user carries this NameID for this Identity Provider, and no email address could be resolved from the assertion to match one by email."
 msgstr ""
 
 #. translators: %s: the email address asserted by the Identity Provider.
-#: includes/class-login-handler.php:1705
+#: includes/class-login-handler.php:1757
 #, php-format
 msgid "No WordPress user carries this NameID for this Identity Provider, and no account holds the asserted email address (%s)."
 msgstr ""
 
 #. translators: 1: email address, 2: user ID, 3: the IdP slug the account is already linked to.
-#: includes/class-login-handler.php:1717
+#: includes/class-login-handler.php:1769
 #, php-format
 msgid "The asserted email %1$s matched user #%2$d, but that account is already linked to a different SSO identity (Identity Provider \"%3$s\")."
 msgstr ""
 
 #. translators: 1: email address, 2: user ID.
-#: includes/class-login-handler.php:1739
+#: includes/class-login-handler.php:1791
 #, php-format
 msgid "The asserted email %1$s matched user #%2$d, but that account holds administrator capability — email-linking never adopts an administrator. Link it from the SSO Identity section on its profile."
 msgstr ""
 
 #. translators: %s: the email address asserted by the Identity Provider.
-#: includes/class-login-handler.php:1847
+#: includes/class-login-handler.php:1899
 #, php-format
 msgid "SSO user creation failed: the generated username was taken, but no account holds the asserted email address (%s) to recover with."
 msgstr ""
 
 #. translators: 1: user ID, 2: the IdP slug the account is already linked to.
-#: includes/class-login-handler.php:1863
+#: includes/class-login-handler.php:1915
 #, php-format
 msgid "SSO user creation failed: the generated username was taken by user #%1$d, which is already linked to a different SSO identity (Identity Provider \"%2$s\")."
 msgstr ""
 
 #. translators: %d: user ID.
-#: includes/class-login-handler.php:1873
+#: includes/class-login-handler.php:1925
 #, php-format
 msgid "SSO user creation failed: the generated username was taken by user #%d, which holds administrator capability and is linked to no SSO identity — an administrator is never adopted automatically. Link it from the SSO Identity section on its profile."
 msgstr ""
 
 #. translators: %s: comma-separated list of SAML attribute names received from the IdP
-#: includes/class-login-handler.php:1900
+#: includes/class-login-handler.php:1952
 #, php-format
 msgid "SSO user creation failed: no email address was found in the SAML assertion. Configure this Identity Provider's Attribute Mapping so an email attribute maps to user_email. Attributes received: %s"
 msgstr ""
 
-#: includes/class-login-handler.php:1901
+#: includes/class-login-handler.php:1953
 msgid "(none)"
 msgstr ""
 
 #. translators: 1: WP_Error code from wp_insert_user(), 2: the error message.
-#: includes/class-login-handler.php:1930
+#: includes/class-login-handler.php:1982
 #, php-format
 msgid "SSO user creation failed: wp_insert_user() returned \"%1$s\" — %2$s"
 msgstr ""
 
 #. translators: %s: the email address asserted by the Identity Provider.
-#: includes/class-login-handler.php:1941
+#: includes/class-login-handler.php:1993
 #, php-format
 msgid "SSO user creation failed: wp_insert_user() returned \"existing_user_email\" for %s, but no account could be loaded for that address."
 msgstr ""
 
-#: includes/class-login-handler.php:1957
+#: includes/class-login-handler.php:2009
 msgid "is linked to no SSO identity"
 msgstr ""
 
 #. translators: %s: IdP slug.
-#: includes/class-login-handler.php:1960
+#: includes/class-login-handler.php:2012
 #, php-format
 msgid "is already linked to the Identity Provider \"%s\""
 msgstr ""
 
-#: includes/class-login-handler.php:1965
+#: includes/class-login-handler.php:2017
 msgid "It holds administrator capability, so email-linking can never adopt it automatically."
 msgstr ""
 
 #. translators: 1: email address, 2: user ID, 3: username, 4: linkage description, 5: administrator note (may be empty).
-#: includes/class-login-handler.php:1970
+#: includes/class-login-handler.php:2022
 #, php-format
 msgid "SSO user creation failed: wp_insert_user() returned \"existing_user_email\" — %1$s already belongs to user #%2$d (%3$s), which %4$s.%5$s Link that account to this SSO identity from the SSO Identity section on its profile."
 msgstr ""
 
 #. translators: 1: SAML NameID, 2: Identity Provider slug.
-#: includes/class-login-handler.php:1997
+#: includes/class-login-handler.php:2049
 #, php-format
 msgid "SSO sign-in could not create or match an account for NameID %1$s (IdP %2$s)."
 msgstr ""
 
-#: includes/class-login-handler.php:2004
+#: includes/class-login-handler.php:2056
 msgid "Lookup:"
 msgstr ""
 
-#: includes/class-login-handler.php:2008
+#: includes/class-login-handler.php:2060
 msgid "Creation:"
 msgstr ""
 
-#: includes/class-login-handler.php:2136
+#: includes/class-login-handler.php:2188
 msgid "Redirecting to Identity Provider..."
 msgstr ""
 
-#: includes/class-login-handler.php:2140
+#: includes/class-login-handler.php:2192
 msgid "JavaScript is disabled. Click the button below to continue."
 msgstr ""
 
-#: includes/class-login-handler.php:2146
-#: includes/class-saml-sp.php:2721
+#: includes/class-login-handler.php:2198
+#: includes/class-saml-sp.php:3455
 msgid "Continue"
 msgstr ""
 
@@ -2826,323 +2868,355 @@ msgstr ""
 msgid "Login denied: no matching role mapping found for your account."
 msgstr ""
 
-#: includes/class-saml-sp.php:289
+#: includes/class-saml-sp.php:361
 msgid "IdP SSO URL is not configured. Cannot create AuthnRequest."
 msgstr ""
 
-#: includes/class-saml-sp.php:412
+#: includes/class-saml-sp.php:486
 msgid "SAML Response exceeds the maximum allowed size."
 msgstr ""
 
-#: includes/class-saml-sp.php:424
+#: includes/class-saml-sp.php:498
 msgid "Invalid base64 encoding in SAML Response."
 msgstr ""
 
-#: includes/class-saml-sp.php:466
+#: includes/class-saml-sp.php:566
 msgid "No Assertion found in SAML Response."
 msgstr ""
 
-#: includes/class-saml-sp.php:472
+#: includes/class-saml-sp.php:572
 msgid "SAML Response contains multiple Assertion elements. Only single-assertion responses are supported."
 msgstr ""
 
-#: includes/class-saml-sp.php:481
+#: includes/class-saml-sp.php:581
 msgid "SAML Assertion is missing the required ID attribute."
 msgstr ""
 
 #. translators: %s: the assertion Version value
-#: includes/class-saml-sp.php:490
+#: includes/class-saml-sp.php:590
 #, php-format
 msgid "Unsupported SAML Assertion version: %s. Only 2.0 is supported."
 msgstr ""
 
-#: includes/class-saml-sp.php:559
+#: includes/class-saml-sp.php:667
 msgid "Assertion lost after EncryptedID decryption."
 msgstr ""
 
-#: includes/class-saml-sp.php:577
+#: includes/class-saml-sp.php:685
 msgid "NameID not found in SAML Response."
 msgstr ""
 
-#: includes/class-saml-sp.php:681
-#: includes/class-saml-sp.php:777
+#: includes/class-saml-sp.php:797
+#: includes/class-saml-sp.php:893
 msgid "IdP does not have a Single Logout URL configured."
 msgstr ""
 
-#: includes/class-saml-sp.php:852
+#: includes/class-saml-sp.php:968
 msgid "SAML LogoutResponse exceeds the maximum allowed size."
 msgstr ""
 
-#: includes/class-saml-sp.php:864
+#: includes/class-saml-sp.php:980
 msgid "Invalid base64 encoding in SAML LogoutResponse."
 msgstr ""
 
-#: includes/class-saml-sp.php:922
+#: includes/class-saml-sp.php:1038
 msgid "LogoutResponse InResponseTo does not match any pending logout request (possible replay or expired request)."
 msgstr ""
 
-#: includes/class-saml-sp.php:961
+#: includes/class-saml-sp.php:1077
 msgid "SAML LogoutRequest exceeds the maximum allowed size."
 msgstr ""
 
-#: includes/class-saml-sp.php:978
+#: includes/class-saml-sp.php:1094
 msgid "Invalid base64 encoding in SAML LogoutRequest."
 msgstr ""
 
-#: includes/class-saml-sp.php:995
+#: includes/class-saml-sp.php:1111
 msgid "The SAML message is not a valid LogoutRequest."
 msgstr ""
 
-#: includes/class-saml-sp.php:1010
+#: includes/class-saml-sp.php:1126
 msgid "LogoutRequest has expired (NotOnOrAfter exceeded)."
 msgstr ""
 
-#: includes/class-saml-sp.php:1020
+#: includes/class-saml-sp.php:1136
 msgid "LogoutRequest Destination does not match the configured SP SLO URL."
 msgstr ""
 
-#: includes/class-saml-sp.php:1036
+#: includes/class-saml-sp.php:1152
 msgid "LogoutRequest issuer does not match the configured IdP entity ID."
 msgstr ""
 
-#: includes/class-saml-sp.php:1085
+#: includes/class-saml-sp.php:1207
 msgid "The IdP sent an encrypted SAML assertion, but no SP private key is configured. Please add your private key in the plugin settings."
 msgstr ""
 
-#: includes/class-saml-sp.php:1108
+#: includes/class-saml-sp.php:1230
 msgid "EncryptedAssertion found but no EncryptedData element present."
 msgstr ""
 
-#: includes/class-saml-sp.php:1124
+#: includes/class-saml-sp.php:1246
 msgid "Unable to determine the encryption algorithm from the encrypted assertion."
 msgstr ""
 
-#: includes/class-saml-sp.php:1140
+#: includes/class-saml-sp.php:1262
 msgid "No EncryptedKey found within the encrypted assertion. Cannot determine the symmetric key."
 msgstr ""
 
-#: includes/class-saml-sp.php:1205
+#: includes/class-saml-sp.php:1341
 msgid "The IdP sent an encrypted NameID, but no SP private key is configured."
 msgstr ""
 
-#: includes/class-saml-sp.php:1216
+#: includes/class-saml-sp.php:1352
 msgid "EncryptedID found but no EncryptedData element present."
 msgstr ""
 
-#: includes/class-saml-sp.php:1230
+#: includes/class-saml-sp.php:1366
 msgid "Unable to determine the encryption algorithm from the encrypted NameID."
 msgstr ""
 
-#: includes/class-saml-sp.php:1244
+#: includes/class-saml-sp.php:1380
 msgid "No EncryptedKey found within the encrypted NameID."
 msgstr ""
 
-#: includes/class-saml-sp.php:1321
-#: includes/class-saml-sp.php:1482
+#: includes/class-saml-sp.php:1457
+#: includes/class-saml-sp.php:1894
 msgid "The IdP encrypted the SAML message with an unsupported or insecure key-transport algorithm. RSA-OAEP is required."
 msgstr ""
 
-#: includes/class-saml-sp.php:1327
+#: includes/class-saml-sp.php:1463
 msgid "The IdP encrypted the SAML message with an unsupported or insecure cipher. AES (CBC or GCM) is required."
 msgstr ""
 
-#: includes/class-saml-sp.php:1423
-#: includes/class-saml-sp.php:1438
+#: includes/class-saml-sp.php:1550
+#: includes/class-saml-sp.php:1565
 msgid "No EncryptedKey element present to unwrap the session key."
 msgstr ""
 
-#: includes/class-saml-sp.php:1432
+#: includes/class-saml-sp.php:1559
 msgid "The SAML message contains more than one EncryptedKey, which is not supported."
 msgstr ""
 
-#: includes/class-saml-sp.php:1444
+#: includes/class-saml-sp.php:1623
+#: includes/class-saml-sp.php:1856
 msgid "EncryptedKey has no CipherValue."
 msgstr ""
 
-#: includes/class-saml-sp.php:1450
+#: includes/class-saml-sp.php:1635
+#: includes/class-saml-sp.php:1862
 msgid "EncryptedKey CipherValue is not valid base64."
 msgstr ""
 
-#: includes/class-saml-sp.php:1488
+#: includes/class-saml-sp.php:1668
+msgid "This encrypted SAML message reuses a session key that was already processed — most often a browser resubmitting the same sign-in response (e.g. the user pressed Back, or double-submitted). It can also indicate an attempt to use this Service Provider as a decryption oracle. A conforming identity provider generates a new session key for every response."
+msgstr ""
+
+#: includes/class-saml-sp.php:1900
 msgid "Unsupported key-transport algorithm for the encrypted SAML session key."
 msgstr ""
 
-#: includes/class-saml-sp.php:1515
+#: includes/class-saml-sp.php:1927
 msgid "Failed to decrypt the SAML session key (RSA key unwrap failed). Verify the IdP encrypts to the SP certificate and uses a supported algorithm."
 msgstr ""
 
-#: includes/class-saml-sp.php:1520
+#: includes/class-saml-sp.php:1932
 msgid "RSA key unwrap produced an empty session key."
 msgstr ""
 
 #. translators: %s: the unsupported digest/MGF algorithm URI
-#: includes/class-saml-sp.php:1554
+#: includes/class-saml-sp.php:1966
 #, php-format
 msgid "Unsupported OAEP digest algorithm: %s."
 msgstr ""
 
-#: includes/class-saml-sp.php:1599
+#: includes/class-saml-sp.php:2011
 msgid "Missing Status element in SAML Response."
 msgstr ""
 
 #. translators: 1: SAML status code chain (top-level, optionally "> nested"), 2: optional status message
-#: includes/class-saml-sp.php:1630
+#: includes/class-saml-sp.php:2042
 #, php-format
 msgid "SAML Response status is not Success. StatusCode: %1$s. %2$s"
 msgstr ""
 
-#: includes/class-saml-sp.php:1688
+#: includes/class-saml-sp.php:2100
 msgid "Certificate pinning validation failed. The IdP certificate does not match the pinned fingerprint. This may indicate an unauthorized certificate change."
 msgstr ""
 
-#: includes/class-saml-sp.php:1727
-#: includes/class-saml-sp.php:1744
-#: includes/class-saml-sp.php:2610
+#: includes/class-saml-sp.php:2139
+#: includes/class-saml-sp.php:2205
+#: includes/class-saml-sp.php:3344
 msgid "IdP certificate is not configured. Cannot verify SAML Response signature."
 msgstr ""
 
-#: includes/class-saml-sp.php:1784
+#: includes/class-saml-sp.php:2198
+msgid "The identity provider sent an encrypted assertion inside an unsigned SAML Response, and this Service Provider is configured to require a verified Response-level signature before decrypting. Either enable Response signing on the identity provider, or turn off \"Require a signed Response before decrypting\"."
+msgstr ""
+
+#: includes/class-saml-sp.php:2245
 msgid "No signature found on either the SAML Response or Assertion."
 msgstr ""
 
-#: includes/class-saml-sp.php:1816
+#: includes/class-saml-sp.php:2277
 msgid "Signature element not found within the signed element."
 msgstr ""
 
-#: includes/class-saml-sp.php:1839
+#: includes/class-saml-sp.php:2300
 msgid "SAML signature digest validation failed."
 msgstr ""
 
-#: includes/class-saml-sp.php:1861
+#: includes/class-saml-sp.php:2322
 msgid "The signed element does not match the expected SAML element (possible signature wrapping attack)."
 msgstr ""
 
-#: includes/class-saml-sp.php:1871
+#: includes/class-saml-sp.php:2332
 msgid "SAML signature verification failed."
 msgstr ""
 
 #. translators: %s: the rejected SignatureMethod algorithm URI
-#: includes/class-saml-sp.php:1939
+#: includes/class-saml-sp.php:2400
 #, php-format
 msgid "Unsupported or insecure SAML signature algorithm: %s."
 msgstr ""
 
 #. translators: 1: received Destination URL, 2: expected ACS URL
-#: includes/class-saml-sp.php:1977
+#: includes/class-saml-sp.php:2438
 #, php-format
 msgid "SAML Response Destination (%1$s) does not match the ACS URL (%2$s)."
 msgstr ""
 
 #. translators: 1: received Issuer, 2: expected entity ID
-#: includes/class-saml-sp.php:2019
+#: includes/class-saml-sp.php:2480
 #, php-format
 msgid "SAML Response Issuer (%1$s) does not match expected IdP entity ID (%2$s)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2032
+#: includes/class-saml-sp.php:2493
 msgid "SAML assertion is missing the required Issuer element."
 msgstr ""
 
 #. translators: 1: received assertion Issuer, 2: expected entity ID
-#: includes/class-saml-sp.php:2042
+#: includes/class-saml-sp.php:2503
 #, php-format
 msgid "SAML assertion Issuer (%1$s) does not match expected IdP entity ID (%2$s)."
 msgstr ""
 
 #. translators: 1: NotBefore timestamp, 2: current server time
-#: includes/class-saml-sp.php:2082
+#: includes/class-saml-sp.php:2543
 #, php-format
 msgid "SAML assertion is not yet valid. NotBefore: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: 1: NotOnOrAfter timestamp, 2: current server time
-#: includes/class-saml-sp.php:2098
+#: includes/class-saml-sp.php:2559
 #, php-format
 msgid "SAML assertion has expired. NotOnOrAfter: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: %s: the SubjectConfirmation Method URI
-#: includes/class-saml-sp.php:2133
+#: includes/class-saml-sp.php:2594
 #, php-format
 msgid "Unsupported SubjectConfirmation Method: %s. Only bearer is supported."
 msgstr ""
 
-#: includes/class-saml-sp.php:2158
+#: includes/class-saml-sp.php:2619
 msgid "SAML SubjectConfirmationData has expired (NotOnOrAfter exceeded)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2173
+#: includes/class-saml-sp.php:2634
 msgid "SAML SubjectConfirmationData Recipient does not match the ACS URL."
 msgstr ""
 
-#: includes/class-saml-sp.php:2218
+#: includes/class-saml-sp.php:2679
 msgid "SAML assertion has no expiry boundary (neither a Conditions NotOnOrAfter nor a SubjectConfirmationData NotOnOrAfter), so it cannot be safely time-limited. If your IdP genuinely omits both, disable \"Require assertion expiry\" in the Service Provider settings."
 msgstr ""
 
-#: includes/class-saml-sp.php:2248
+#: includes/class-saml-sp.php:2723
+msgid "SAML assertion has no IssueInstant, so its age cannot be checked. IssueInstant is required by SAML 2.0. If your IdP genuinely omits it, set \"Maximum assertion age\" to 0 in the Service Provider settings."
+msgstr ""
+
+#. translators: 1: IssueInstant timestamp, 2: current server time
+#: includes/class-saml-sp.php:2734
+#, php-format
+msgid "SAML assertion is dated in the future. IssueInstant: %1$s, server time: %2$s. Check clock synchronization."
+msgstr ""
+
+#. translators: 1: assertion age in seconds, 2: configured maximum age in seconds
+#: includes/class-saml-sp.php:2747
+#, php-format
+msgid "SAML assertion is too old: issued %1$d seconds ago, but the maximum accepted age is %2$d seconds. If your IdP is slow to deliver assertions, raise \"Maximum assertion age\" in the Service Provider settings."
+msgstr ""
+
+#. translators: 1: declared lifetime in seconds, 2: configured maximum in seconds, 3: the XML element the boundary came from
+#: includes/class-saml-sp.php:2833
+#, php-format
+msgid "SAML assertion declares a validity window of %1$d seconds (from %3$s), but the maximum accepted is %2$d seconds. If your IdP legitimately issues long-lived assertions, raise \"Maximum assertion lifetime\" in the Service Provider settings."
+msgstr ""
+
+#: includes/class-saml-sp.php:2982
 msgid "SAML assertion has no AudienceRestriction, so it cannot be confirmed as issued for this Service Provider. If your IdP does not send an audience, disable \"Require audience restriction\" in the Service Provider settings."
 msgstr ""
 
 #. translators: %s: SP entity ID
-#: includes/class-saml-sp.php:2271
+#: includes/class-saml-sp.php:3005
 #, php-format
 msgid "SP entity ID \"%s\" is not in the SAML assertion audience list."
 msgstr ""
 
-#: includes/class-saml-sp.php:2373
+#: includes/class-saml-sp.php:3107
 msgid "SAML Assertion has already been consumed (replay detected)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2411
+#: includes/class-saml-sp.php:3145
 msgid "SAML Response InResponseTo does not match any pending authentication request (possible replay attack or expired request)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2441
+#: includes/class-saml-sp.php:3175
 msgid "LogoutRequest must include a signed root SAML element."
 msgstr ""
 
-#: includes/class-saml-sp.php:2467
+#: includes/class-saml-sp.php:3201
 msgid "Redirect-binding SAML message is missing SigAlg or Signature."
 msgstr ""
 
-#: includes/class-saml-sp.php:2475
+#: includes/class-saml-sp.php:3209
 msgid "Redirect-binding SAML signature is not valid base64."
 msgstr ""
 
-#: includes/class-saml-sp.php:2505
+#: includes/class-saml-sp.php:3239
 msgid "Redirect-binding SAML signature verification failed."
 msgstr ""
 
-#: includes/class-saml-sp.php:2585
+#: includes/class-saml-sp.php:3319
 msgid "Unsupported or insecure Redirect-binding signature algorithm."
 msgstr ""
 
-#: includes/class-saml-sp.php:2670
+#: includes/class-saml-sp.php:3404
 msgid "Failed to DEFLATE-compress the SAML message for redirect binding."
 msgstr ""
 
-#: includes/class-saml-sp.php:2720
+#: includes/class-saml-sp.php:3454
 msgid "Redirecting to your Identity Provider. If you are not redirected, click the button below."
 msgstr ""
 
-#: includes/class-saml-sp.php:2835
+#: includes/class-saml-sp.php:3569
 msgid "Failed to DEFLATE-compress the SAML message for signed redirect binding."
 msgstr ""
 
 #. translators: %s: IdP slug
-#: includes/class-saml-sp.php:2895
+#: includes/class-saml-sp.php:3629
 #, php-format
 msgid "Identity Provider \"%s\" not found."
 msgstr ""
 
 #. translators: %s: IdP slug
-#: includes/class-saml-sp.php:2905
+#: includes/class-saml-sp.php:3639
 #, php-format
 msgid "Identity Provider \"%s\" is disabled."
 msgstr ""
 
 #. translators: %s: invalid timestamp string
-#: includes/class-saml-sp.php:3007
+#: includes/class-saml-sp.php:3741
 #, php-format
 msgid "Invalid SAML timestamp format: %s"
 msgstr ""

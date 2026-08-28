@@ -237,6 +237,30 @@ if ( class_exists( '\OpenAccessSSO\SAML_SP' ) ) {
 					</p>
 				</td>
 			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Require a Signed Response Before Decrypting', 'open-access-sso' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="require_signed_response_for_encrypted" value="1" <?php checked( oasso_get_setting( 'require_signed_response_for_encrypted', false ) ); ?> />
+						<?php esc_html_e( 'Refuse to decrypt an encrypted assertion unless the SAML Response itself carries a verified signature', 'open-access-sso' ); ?>
+					</label>
+					<p class="description">
+						<?php esc_html_e( 'Off by default, because many identity providers sign only the assertion and not the response — with those, enabling this breaks every login. When your identity provider does sign the response (Okta, Entra ID and Auth0 can be configured to), enabling this removes the need to decrypt before verifying, which is the strongest available protection for the encrypted login path. Check your identity provider first, then enable and test a login.', 'open-access-sso' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row">
+					<label for="saml_failure_min_ms"><?php esc_html_e( 'Minimum Duration of a Failed Login', 'open-access-sso' ); ?></label>
+				</th>
+				<td>
+					<input type="number" id="saml_failure_min_ms" name="saml_failure_min_ms" value="<?php echo esc_attr( oasso_get_setting( 'saml_failure_min_ms', 0 ) ); ?>" min="0" max="5000" step="50" class="small-text" />
+					<?php esc_html_e( 'milliseconds', 'open-access-sso' ); ?>
+					<p class="description">
+						<?php esc_html_e( 'Make every failed SSO sign-in attempt that actually submitted a response take at least this long. Failures already return one identical message, but they still differ in how quickly they return, and that difference alone can leak information about an encrypted assertion. A value of 400 covers the difference on a typical site; measure your own by timing a few failed logins, and set this just above the slowest. Each such failed attempt holds a PHP worker for this long, so leave it at 0 if your host is tightly limited on workers. A bare hit on the callback URL with no response attached is not covered — there is nothing to hold up.', 'open-access-sso' ); ?>
+					</p>
+				</td>
+			</tr>
 		</table>
 
 		<?php submit_button( __( 'Save Settings', 'open-access-sso' ) ); ?>

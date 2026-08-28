@@ -720,3 +720,72 @@ function oasso_csv_neutralize_cell( $value ): string {
 
 	return $value;
 }
+
+/*
+|--------------------------------------------------------------------------
+| Minimum Duration Enforcement
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * How much longer a failure path must take to reach a minimum duration.
+ *
+ * Split from the sleep itself so the arithmetic can be unit-tested without a test
+ * that actually sleeps. Returns microseconds, ready for usleep().
+ *
+ * @since 2.7.0
+ *
+ * @param float      $started  microtime( true ) captured when the request began.
+ * @param int        $floor_ms The minimum duration in milliseconds; 0 or less disables.
+ * @param float|null $now      Current microtime; injectable for tests. Defaults to now.
+ *
+ * @return int Microseconds still owed, 0 when nothing is.
+ */
+function oasso_min_duration_remaining_us( float $started, int $floor_ms, ?float $now = null ): int {
+	if ( $floor_ms <= 0 ) {
+		return 0;
+	}
+
+	$now     = ( null === $now ) ? microtime( true ) : $now;
+	$elapsed = $now - $started;
+
+	// A clock that jumped backwards must not buy the caller a longer sleep, so
+	// negative elapsed time counts as none elapsed.
+	if ( $elapsed < 0 ) {
+		$elapsed = 0.0;
+	}
+
+	$floor_us     = $floor_ms * 1000;
+	$remaining_us = (int) round( $floor_us - ( $elapsed * 1000000 ) );
+
+	if ( $remaining_us <= 0 ) {
+		return 0;
+	}
+
+	// Bounded by the floor itself: whatever the clock does, a failed request can
+	// never hold a PHP worker for longer than the operator configured.
+	return min( $remaining_us, $floor_us );
+}
+
+/**
+ * Sleep out the remainder of a minimum failure duration.
+ *
+ * Used on the ACS failure exits so that a fast rejection (bad padding) and a slow
+ * one (successful decrypt, failed signature) are indistinguishable by duration.
+ * Without this, uniform error messages alone still leave a timing oracle on the
+ * RSA key-unwrap path, where the single-use session key gives no protection.
+ *
+ * @since 2.7.0
+ *
+ * @param float $started  microtime( true ) captured when the request began.
+ * @param int   $floor_ms The minimum duration in milliseconds; 0 disables.
+ *
+ * @return void
+ */
+function oasso_enforce_min_duration( float $started, int $floor_ms ): void {
+	$remaining_us = oasso_min_duration_remaining_us( $started, $floor_ms );
+
+	if ( $remaining_us > 0 ) {
+		usleep( $remaining_us );
+	}
+}

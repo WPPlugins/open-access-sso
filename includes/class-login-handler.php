@@ -394,8 +394,18 @@ class Login_Handler implements Module_Interface {
 	 * @return void Exits after redirect.
 	 */
 	public function handle_acs(): void {
+		// Stamped before anything else: the catch block below needs the true start
+		// time to apply the failure floor to a failed *login attempt* — a bare GET
+		// with no SAMLResponse never reaches that block, so it never pays the floor.
+		$started = microtime( true );
+
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- SAML Response is posted by an external IdP; nonce verification is not possible.
 		if ( empty( $_POST['SAMLResponse'] ) ) {
+			// No timing oracle to cover here: an attacker probing the decryption path
+			// always posts a SAMLResponse, and baseline site latency is trivially
+			// measurable from any other URL. Applying the floor to this exit would only
+			// let a bare `GET /?oasso_acs=1` (~100 bytes) hold a PHP worker for the
+			// configured floor duration — a denial-of-service amplifier for free.
 			wp_safe_redirect( oasso_login_error_url( __( 'No SAML Response received.', 'open-access-sso' ) ) );
 			exit;
 		}
@@ -431,6 +441,11 @@ class Login_Handler implements Module_Interface {
 				$e->getMessage(),
 				$idp_slug ? $idp_slug : '',
 				is_array( $idp_config_data ) ? $idp_config_data : array()
+			);
+
+			oasso_enforce_min_duration(
+				$started,
+				$this->resolve_failure_floor_ms( $idp_slug, is_array( $idp_config_data ) ? $idp_config_data : array() )
 			);
 
 			wp_safe_redirect( oasso_login_error_url( __( 'SSO authentication failed. Please try again or contact your administrator.', 'open-access-sso' ) ) );
@@ -476,6 +491,43 @@ class Login_Handler implements Module_Interface {
 
 		// Process the login with the validated SAML data.
 		$this->process_saml_login( $saml_data, $idp_slug, $relay_state );
+	}
+
+	/**
+	 * Resolve the minimum duration, in milliseconds, that a failed ACS request must take.
+	 *
+	 * Uniform error messages alone still leave a timing oracle on the RSA key-unwrap
+	 * path: a padding failure returns fast, a successful unwrap that then fails
+	 * signature verification returns slow. A fixed floor removes the difference. No
+	 * jitter — a floor is the control, and random jitter averages out over the sample
+	 * sizes an attacker uses while making behaviour non-deterministic to test.
+	 *
+	 * Default 0 (off). The recommended value is measured per deployment; see the field
+	 * help on the Service Provider tab.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param string               $idp_slug   The IdP slug; '' when none has been resolved yet.
+	 * @param array<string, mixed> $idp_config The IdP configuration array; empty when none.
+	 *
+	 * @return int Minimum duration in milliseconds; 0 disables.
+	 */
+	private function resolve_failure_floor_ms( string $idp_slug, array $idp_config ): int {
+		$floor_ms = (int) oasso_get_setting( 'saml_failure_min_ms', 0 );
+
+		/**
+		 * Filters the minimum duration of a failed ACS request, in milliseconds.
+		 *
+		 * @since 2.7.0
+		 *
+		 * @param int                  $floor_ms   Minimum duration in milliseconds; 0 disables.
+		 * @param string               $idp_slug   The IdP slug, '' when none has been resolved.
+		 * @param array<string, mixed> $idp_config The IdP configuration array, empty when none.
+		 */
+		$floor_ms = apply_filters( 'oasso_saml_failure_min_ms', $floor_ms, $idp_slug, $idp_config );
+
+		// absint() so a filter can never hand a negative floor to the sleep helper.
+		return absint( $floor_ms );
 	}
 
 	/**

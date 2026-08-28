@@ -74,6 +74,46 @@ class SAML_SP {
 	private const NS_DS = 'http://www.w3.org/2000/09/xmldsig#';
 
 	/**
+	 * Decryption failures within one window that constitute a burst.
+	 *
+	 * A detection threshold, not a security boundary — nothing is blocked, and
+	 * single-use session keys already cap the symmetric attack at one query. Set so a
+	 * user fighting a broken IdP config does not trip it, while an oracle attempt,
+	 * which needs thousands of queries, trips it within seconds.
+	 *
+	 * @since 2.7.0
+	 * @var int
+	 */
+	private const DECRYPT_FAILURE_THRESHOLD = 10;
+
+	/**
+	 * The burst window, in seconds. One entry is recorded per window.
+	 *
+	 * @since 2.7.0
+	 * @var int
+	 */
+	private const DECRYPT_FAILURE_WINDOW = 300;
+
+	/**
+	 * Wrapped-key reuse sightings within one window that constitute a burst.
+	 *
+	 * Deliberately separate from, and much higher than, DECRYPT_FAILURE_THRESHOLD.
+	 * A user hitting back or double-submitting re-POSTs the same SAML Response, which
+	 * now fails inside consume_wrapped_key() rather than at the later assertion-replay
+	 * check — that is a benign, individually rare event, and does not reach 25
+	 * resubmissions in a five-minute window for one IdP even at a busy morning login
+	 * peak (observed: ~10 in 300s across ~851 users is plausible; 25 is not). An actual
+	 * oracle attempt blows past 25 quickly. And post-A5 an attacker gets only one query
+	 * per captured wrapped key — the RSA unwrap never runs a second time on it — so
+	 * sustained reuse of the SAME key is itself the signal worth alerting on, distinct
+	 * from ordinary decryption failures.
+	 *
+	 * @since 2.7.0
+	 * @var int
+	 */
+	private const KEY_REUSE_BURST_THRESHOLD = 25;
+
+	/**
 	 * SAML HTTP-Redirect binding URI.
 	 *
 	 * @since 1.0.0
@@ -96,6 +136,38 @@ class SAML_SP {
 	 * @var IdP_Config
 	 */
 	private $idp_config;
+
+	/**
+	 * What the IdP actually negotiated on the last decryption, for diagnostics.
+	 *
+	 * Captured during decrypt_assertion() because the EncryptedData node no longer
+	 * exists by the time response_validated is written. Empty for an unencrypted
+	 * assertion.
+	 *
+	 * @since 2.7.0
+	 * @var array<string, string>
+	 */
+	private array $decryption_summary = array();
+
+	/**
+	 * Whether the most recent decrypt_assertion() failure was a wrapped-key reuse.
+	 *
+	 * Set false at the top of decrypt_assertion() and true immediately before the
+	 * reuse throw in consume_wrapped_key(), so process_response()'s catch can count a
+	 * reuse in record_key_reuse()'s own bucket without ALSO counting it against
+	 * record_decrypt_failure() — a benign resubmission burst would otherwise force-write
+	 * decrypt_failure_burst too, training the operator to ignore the one alert a live
+	 * site actually depends on.
+	 *
+	 * A plain boolean rather than a dedicated exception subclass: this plugin's
+	 * autoloader classmap has previously gone stale when a class was added, and a new
+	 * class file is not worth that risk for a per-request flag on an object that is
+	 * built fresh for every request anyway.
+	 *
+	 * @since 2.7.0
+	 * @var bool
+	 */
+	private bool $last_decrypt_failure_was_key_reuse = false;
 
 	/**
 	 * Constructor.
@@ -451,7 +523,33 @@ class SAML_SP {
 		$encrypted_assertions = $xpath->query( '//saml:EncryptedAssertion' );
 
 		if ( $encrypted_assertions->length > 0 ) {
-			$doc = $this->decrypt_assertion( $doc, $idp_slug );
+			// A5: opt-in strict gate — refuse to decrypt at all without a verified
+			// Response-level signature. Off by default; see the method's docblock.
+			$this->assert_response_signature_for_encrypted( $response_signature_verified, $idp_slug, $idp );
+
+			try {
+				$doc = $this->decrypt_assertion( $doc, $idp_slug, $idp );
+			} catch ( \Throwable $e ) {
+				// Rethrown unchanged — nothing downstream may see a different error, and
+				// the visitor-facing message is collapsed by handle_acs() either way. The
+				// counter call is wrapped in its own try/catch, below, so that guarantee is
+				// structural rather than incidental: nothing in it throws today
+				// (sanitize_key(), the transient functions, Debug_Logger::log()), but if it
+				// ever did, that exception must never replace the real one being rethrown here.
+				try {
+					// Skip the ordinary-failure counter when this was a wrapped-key reuse —
+					// consume_wrapped_key() already recorded it in record_key_reuse()'s own
+					// bucket, and double-counting it here would force-write decrypt_failure_burst
+					// on benign resubmissions.
+					if ( ! $this->last_decrypt_failure_was_key_reuse ) {
+						$this->record_decrypt_failure( $idp_slug );
+					}
+				} catch ( \Throwable $counter_error ) {
+					// Diagnostic-only failure. Deliberately swallowed: $e above, not this, is
+					// what the caller (and the visitor-facing error page) must see.
+				}
+				throw $e;
+			}
 
 			// Re-create XPath after DOM modification.
 			$xpath = new \DOMXPath( $doc );
@@ -647,6 +745,9 @@ class SAML_SP {
 				// observability there is. Integers derived from timestamps; no identity data.
 				'assertion_age_seconds'      => $this->measure_assertion_age( $assertion ),
 				'assertion_lifetime_seconds' => $this->measure_declared_lifetime( $xpath, $assertion ),
+				// A5: what the IdP actually negotiated. Empty for an unencrypted assertion.
+				'data_cipher'                => $this->decryption_summary['data_cipher'] ?? '',
+				'keytransport'               => $this->decryption_summary['keytransport'] ?? '',
 			)
 		);
 
@@ -1080,14 +1181,20 @@ class SAML_SP {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param \DOMDocument $doc      The SAML Response document containing an EncryptedAssertion.
-	 * @param string       $idp_slug The slug of the Identity Provider (for error context).
+	 * @param \DOMDocument         $doc      The SAML Response document containing an EncryptedAssertion.
+	 * @param string               $idp_slug The slug of the Identity Provider (for error context).
+	 * @param array<string, mixed> $idp      The IdP configuration array (for the per-IdP filter).
 	 *
 	 * @return \DOMDocument The modified document with the decrypted Assertion.
 	 *
 	 * @throws \RuntimeException If the SP private key is not configured or decryption fails.
 	 */
-	private function decrypt_assertion( \DOMDocument $doc, string $idp_slug ): \DOMDocument { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- $idp_slug reserved for per-IdP key support.
+	private function decrypt_assertion( \DOMDocument $doc, string $idp_slug, array $idp ): \DOMDocument {
+		// Reset for this attempt. Only consume_wrapped_key()'s reuse throw, below, sets
+		// this true — every other failure path in this method leaves it false, so
+		// process_response()'s catch counts it as an ordinary decryption failure.
+		$this->last_decrypt_failure_was_key_reuse = false;
+
 		// Use separate encryption key if configured, otherwise fall back to signing key.
 		$sp_private_key = oasso_get_setting( 'sp_encryption_private_key', '' );
 
@@ -1162,6 +1269,20 @@ class SAML_SP {
 		// Pin the encryption algorithms BEFORE any unwrap/decrypt (CWE-780/327) — the
 		// $type fields were read from attacker-controlled XML by xmlseclibs above.
 		$this->assert_decryption_algorithms_allowed( (string) $enc_key_obj->type, (string) $sym_key->type, 'assertion' );
+
+		// A5: single use, enforced BEFORE the RSA unwrap — the SP private key must never
+		// be applied to a ciphertext that has been seen before. Placed after the
+		// algorithm allowlist because that check is cheap and reads only attacker-declared
+		// URIs, and before anything that touches the key.
+		$this->consume_wrapped_key( $encrypted_assertion, $idp_slug, $idp );
+
+		// Kept for the response_validated diagnostic below: NAM's data cipher comes from
+		// a per-IdP-cluster web.xml setting, so it can change from aes128-cbc to
+		// aes256-cbc without our metadata changing and without any other signal.
+		$this->decryption_summary = array(
+			'data_cipher'  => (string) $sym_key->type,
+			'keytransport' => (string) $enc_key_obj->type,
+		);
 
 		// Diagnostic (debug_mode): record the key-transport algorithm + OAEP digest the IdP used.
 		Debug_Logger::log( 'decrypt_attempt', 'Decrypting EncryptedAssertion key', $this->describe_key_encryption( $encrypted_assertion, (string) $sym_key->type ) );
@@ -1407,6 +1528,301 @@ class SAML_SP {
 	}
 
 	/**
+	 * Locate the single EncryptedKey element inside an encrypted SAML element.
+	 *
+	 * Shared by {@see unwrap_session_key()} and {@see consume_wrapped_key()} so that
+	 * the node fingerprinted for single-use enforcement is provably the node that gets
+	 * decrypted. A second copy of this lookup would let the two drift apart — the same
+	 * class of failure the more-than-one guard below exists to prevent.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param \DOMElement $context EncryptedAssertion / EncryptedID element.
+	 *
+	 * @return \DOMElement The one EncryptedKey element.
+	 *
+	 * @throws \RuntimeException If there is no EncryptedKey, or more than one.
+	 */
+	private function locate_encrypted_key( \DOMElement $context ): \DOMElement {
+		$enc_keys = $context->getElementsByTagNameNS( 'http://www.w3.org/2001/04/xmlenc#', 'EncryptedKey' );
+
+		if ( 0 === $enc_keys->length ) {
+			throw new \RuntimeException( __( 'No EncryptedKey element present to unwrap the session key.', 'open-access-sso' ) );
+		}
+
+		// Refuse a message carrying more than one EncryptedKey. Otherwise the node the
+		// allowlist validated (resolved by xmlseclibs via KeyInfo/RetrievalMethod) could
+		// differ from the document-first node decrypted here — letting a crafted second
+		// EncryptedKey route into the legacy PKCS#1 path the allowlist meant to gate.
+		// A SAML SP SSO message encrypts exactly one session key (to this SP).
+		if ( $enc_keys->length > 1 ) {
+			throw new \RuntimeException( __( 'The SAML message contains more than one EncryptedKey, which is not supported.', 'open-access-sso' ) );
+		}
+
+		$enc_key = $enc_keys->item( 0 );
+
+		if ( ! $enc_key instanceof \DOMElement ) {
+			throw new \RuntimeException( __( 'No EncryptedKey element present to unwrap the session key.', 'open-access-sso' ) );
+		}
+
+		return $enc_key;
+	}
+
+	/**
+	 * Enforce single use of the wrapped session key, before any RSA operation.
+	 *
+	 * AES-CBC is not authenticated encryption, and on an IdP that signs only the
+	 * Assertion the SP has to decrypt before it can verify — so without this the SP
+	 * private key answers an unlimited number of adaptive queries (the
+	 * Jager–Somorovsky XML-encryption attack). That attack depends on replaying ONE
+	 * captured EncryptedKey with mutated ciphertext, because RSA-OAEP is randomised and
+	 * an attacker cannot re-wrap a session key they do not hold. Consuming the wrapped
+	 * key therefore caps the oracle at a single query — without requiring the IdP to
+	 * sign the Response or to emit AES-GCM, neither of which NetIQ Access Manager can
+	 * do.
+	 *
+	 * A conforming IdP generates a fresh random session key for every Response, so a
+	 * repeat is never legitimate. A browser re-POSTing the same Response was already
+	 * rejected by the assertion-ID replay check; it is now rejected earlier, here.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param \DOMElement          $context    The EncryptedAssertion element.
+	 * @param string               $idp_slug   The IdP slug.
+	 * @param array<string, mixed> $idp_config The IdP configuration array.
+	 *
+	 * @return void
+	 *
+	 * @throws \RuntimeException If the wrapped key has been seen before, or cannot be read.
+	 */
+	private function consume_wrapped_key( \DOMElement $context, string $idp_slug, array $idp_config ): void {
+		/**
+		 * Filters whether a wrapped SAML session key must be single-use.
+		 *
+		 * An IdP that reuses a wrapped session key across Responses is broken, so this
+		 * exists to satisfy the "never lock out a conforming IdP" rule rather than
+		 * because any known IdP needs it. Returning false reopens the decryption oracle
+		 * for that IdP.
+		 *
+		 * @since 2.7.0
+		 *
+		 * @param bool                 $required   Whether to enforce single use.
+		 * @param string               $idp_slug   The IdP slug.
+		 * @param array<string, mixed> $idp_config The IdP configuration array.
+		 */
+		$required = (bool) apply_filters( 'oasso_require_single_use_session_key', true, $idp_slug, $idp_config );
+
+		if ( ! $required ) {
+			return;
+		}
+
+		$enc_key      = $this->locate_encrypted_key( $context );
+		$cipher_value = $enc_key->getElementsByTagNameNS( 'http://www.w3.org/2001/04/xmlenc#', 'CipherValue' )->item( 0 );
+
+		if ( ! $cipher_value instanceof \DOMElement ) {
+			throw new \RuntimeException( __( 'EncryptedKey has no CipherValue.', 'open-access-sso' ) );
+		}
+
+		// Fingerprint the DECODED bytes, never the text node. Base64 is not a canonical
+		// encoding: line breaks, surrounding whitespace and padding variants all decode
+		// to identical ciphertext, so fingerprinting the text would let an attacker mint
+		// an unlimited supply of "fresh" wrapped keys from one captured ciphertext by
+		// re-wrapping the same base64 differently — which defeats the whole control.
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Required for SAML protocol.
+		$ciphertext = base64_decode( trim( $cipher_value->textContent ), true );
+
+		if ( false === $ciphertext || '' === $ciphertext ) {
+			throw new \RuntimeException( __( 'EncryptedKey CipherValue is not valid base64.', 'open-access-sso' ) );
+		}
+
+		$fingerprint = hash( 'sha256', $ciphertext );
+
+		if ( ! Replay_Store::consume( 'enckey:' . $fingerprint, $this->derive_wrapped_key_ttl( $idp_slug, $idp_config ) ) ) {
+			// Deliberately NOT force-written past debug mode: this entry is reachable as
+			// often as an attacker cares to re-post one captured ciphertext, so forcing
+			// it would hand them a log-flood primitive. The rate-limited
+			// encrypted_key_reuse_burst entry (see record_key_reuse()) is the one that
+			// reaches a live site.
+			Debug_Logger::log(
+				'encrypted_key_reused',
+				'Refused an encrypted SAML assertion whose wrapped session key has already been processed.',
+				array(
+					'idp_slug'        => $idp_slug,
+					// Enough to correlate two sightings, short enough to keep the row small.
+					'key_fingerprint' => substr( $fingerprint, 0, 16 ),
+					'context'         => 'assertion',
+				)
+			);
+
+			// Own bucket, own (much higher) threshold — see record_key_reuse() and
+			// KEY_REUSE_BURST_THRESHOLD's docblock for why this must not share
+			// record_decrypt_failure()'s counter.
+			$this->record_key_reuse( $idp_slug );
+
+			// This is the ONLY branch that means "wrapped key already consumed" — set the
+			// flag immediately before throwing so process_response()'s catch does not also
+			// count it as an ordinary decryption failure.
+			$this->last_decrypt_failure_was_key_reuse = true;
+
+			throw new \RuntimeException(
+				__( 'This encrypted SAML message reuses a session key that was already processed — most often a browser resubmitting the same sign-in response (e.g. the user pressed Back, or double-submitted). It can also indicate an attempt to use this Service Provider as a decryption oracle. A conforming identity provider generates a new session key for every response.', 'open-access-sso' )
+			);
+		}
+	}
+
+	/**
+	 * How long a consumed wrapped-key fingerprint is retained.
+	 *
+	 * Replay_Store::consume() is an INSERT IGNORE against a UNIQUE hash and never
+	 * consults expires_at, so a consumed row blocks reuse until the daily cleanup cron
+	 * deletes it. This value is therefore a storage-retention knob, not the security
+	 * boundary — a short TTL cannot silently reopen the attack. It reuses A4's
+	 * assertion_max_age so the row outlives the window in which the assertion could
+	 * still have been accepted downstream.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param string               $idp_slug   The IdP slug.
+	 * @param array<string, mixed> $idp_config The IdP configuration array.
+	 *
+	 * @return int TTL in seconds.
+	 */
+	private function derive_wrapped_key_ttl( string $idp_slug, array $idp_config ): int {
+		$max_age = $this->resolve_assertion_bound( 'assertion_max_age', 600, $idp_slug, $idp_config );
+
+		// 0 means the operator disabled the freshness check. Fall back to an hour rather
+		// than to no retention at all.
+		$ttl = ( 0 === $max_age ) ? 3600 : ( $this->get_clock_skew() + $max_age );
+
+		// Cap the upper bound the same way derive_replay_ttl() does: clock_skew and
+		// assertion_max_age are only absint()-ed at the edges (save handler, settings
+		// import, the oasso_assertion_max_age filter), so an operator or filter can push
+		// $ttl past what fits in Replay_Store's INT UNSIGNED expires_at column. An
+		// overflowed insert fails under MySQL strict mode, Replay_Store::consume()
+		// returns false, and consume_wrapped_key() would then reject every encrypted
+		// login as a "reused" key — a self-inflicted, undiagnosable SSO outage.
+		return min( max( 300, $ttl ), self::REPLAY_TTL_MAX );
+	}
+
+	/**
+	 * Count a decryption failure and record one entry when the burst threshold is crossed.
+	 *
+	 * Detection only — nothing is blocked. Throttling was considered and rejected: on an
+	 * IdP whose every login is encrypted, an attacker who trips a blocking threshold
+	 * takes down all SSO, and the single-use session key already caps the symmetric
+	 * attack far more precisely.
+	 *
+	 * The window is tracked inside the transient's own value rather than relying on the
+	 * transient's expiry, so the behaviour does not depend on the object cache honouring
+	 * a TTL.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param string $idp_slug The IdP slug.
+	 *
+	 * @return void
+	 */
+	private function record_decrypt_failure( string $idp_slug ): void {
+		$slug  = sanitize_key( $idp_slug );
+		$key   = 'oasso_decrypt_fail_' . ( '' === $slug ? 'unknown' : $slug );
+		$now   = time();
+		$state = get_transient( $key );
+
+		if ( ! is_array( $state )
+			|| ! isset( $state['started'], $state['count'] )
+			|| ( $now - (int) $state['started'] ) > self::DECRYPT_FAILURE_WINDOW ) {
+			$state = array(
+				'started'  => $now,
+				'count'    => 0,
+				'reported' => false,
+			);
+		}
+
+		++$state['count'];
+
+		if ( $state['count'] >= self::DECRYPT_FAILURE_THRESHOLD && empty( $state['reported'] ) ) {
+			$state['reported'] = true;
+
+			// Force-written past debug mode, unlike encrypted_key_reused: this entry is
+			// rate-limited to one per window by $state['reported'], so it cannot be used
+			// to flood the log — and a live site runs with debug mode off, where this is
+			// the only signal an operator would ever see of an oracle attempt.
+			Debug_Logger::log(
+				'decrypt_failure_burst',
+				'Repeated SAML decryption failures. This can mean a misconfigured Service Provider key or an algorithm mismatch with the identity provider, or an attempt to use this Service Provider as a decryption oracle. Nothing has been blocked; check the preceding entries for the specific failures.',
+				array(
+					'idp_slug'       => $idp_slug,
+					'failures'       => (int) $state['count'],
+					'window_seconds' => self::DECRYPT_FAILURE_WINDOW,
+				),
+				true
+			);
+		}
+
+		set_transient( $key, $state, self::DECRYPT_FAILURE_WINDOW );
+	}
+
+	/**
+	 * Count a wrapped-key reuse and record one entry when the burst threshold is crossed.
+	 *
+	 * Modelled closely on {@see record_decrypt_failure()} — same value-tracked window,
+	 * same one-report-per-window rate limit, same slug sanitisation and 'unknown'
+	 * fallback — but kept in its own transient bucket with its own, much higher
+	 * threshold (KEY_REUSE_BURST_THRESHOLD). A benign re-POST of the same SAML Response
+	 * (a user hitting back, or double-submitting) now fails inside consume_wrapped_key()
+	 * rather than at the later assertion-replay check, and a busy login peak can produce
+	 * a handful of those within one window; folding that into
+	 * record_decrypt_failure()'s counter would force-write decrypt_failure_burst on
+	 * ordinary traffic and train the operator to ignore the one alert a live site
+	 * actually depends on. Detection only — nothing is blocked here either.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param string $idp_slug The IdP slug.
+	 *
+	 * @return void
+	 */
+	private function record_key_reuse( string $idp_slug ): void {
+		$slug  = sanitize_key( $idp_slug );
+		$key   = 'oasso_key_reuse_' . ( '' === $slug ? 'unknown' : $slug );
+		$now   = time();
+		$state = get_transient( $key );
+
+		if ( ! is_array( $state )
+			|| ! isset( $state['started'], $state['count'] )
+			|| ( $now - (int) $state['started'] ) > self::DECRYPT_FAILURE_WINDOW ) {
+			$state = array(
+				'started'  => $now,
+				'count'    => 0,
+				'reported' => false,
+			);
+		}
+
+		++$state['count'];
+
+		if ( $state['count'] >= self::KEY_REUSE_BURST_THRESHOLD && empty( $state['reported'] ) ) {
+			$state['reported'] = true;
+
+			// Force-written past debug mode, unlike encrypted_key_reused: this entry is
+			// rate-limited to one per window by $state['reported'], so it cannot be used
+			// to flood the log — and a live site runs with debug mode off, where this is
+			// the only signal an operator would ever see of sustained key reuse.
+			Debug_Logger::log(
+				'encrypted_key_reuse_burst',
+				'Repeated reuse of encrypted SAML session keys. Most often this is benign — browsers resubmitting the same sign-in response — but sustained reuse of the SAME wrapped key is unusual, since post-2.7.0 a captured key answers only one query, and can indicate an attempt to use this Service Provider as a decryption oracle. Nothing has been blocked; check the preceding entries for the specific fingerprints.',
+				array(
+					'idp_slug'       => $idp_slug,
+					'reuses'         => (int) $state['count'],
+					'window_seconds' => self::DECRYPT_FAILURE_WINDOW,
+				),
+				true
+			);
+		}
+
+		set_transient( $key, $state, self::DECRYPT_FAILURE_WINDOW );
+	}
+
+	/**
 	 * Decrypt (unwrap) the RSA-OAEP-wrapped session key inside an encrypted element.
 	 *
 	 * We use phpseclib rather than xmlseclibs/openssl here because PHP's
@@ -1432,26 +1848,7 @@ class SAML_SP {
 	 *                           not RSA, the OAEP digest is unsupported, or the unwrap fails.
 	 */
 	private function unwrap_session_key( \DOMElement $context, string $sp_private_key ): string {
-		$enc_keys = $context->getElementsByTagNameNS( 'http://www.w3.org/2001/04/xmlenc#', 'EncryptedKey' );
-
-		if ( 0 === $enc_keys->length ) {
-			throw new \RuntimeException( __( 'No EncryptedKey element present to unwrap the session key.', 'open-access-sso' ) );
-		}
-
-		// Refuse a message carrying more than one EncryptedKey. Otherwise the node the
-		// allowlist validated (resolved by xmlseclibs via KeyInfo/RetrievalMethod) could
-		// differ from the document-first node decrypted here — letting a crafted second
-		// EncryptedKey route into the legacy PKCS#1 path the allowlist meant to gate.
-		// A SAML SP SSO message encrypts exactly one session key (to this SP).
-		if ( $enc_keys->length > 1 ) {
-			throw new \RuntimeException( __( 'The SAML message contains more than one EncryptedKey, which is not supported.', 'open-access-sso' ) );
-		}
-
-		$enc_key = $enc_keys->item( 0 );
-
-		if ( ! $enc_key instanceof \DOMElement ) {
-			throw new \RuntimeException( __( 'No EncryptedKey element present to unwrap the session key.', 'open-access-sso' ) );
-		}
+		$enc_key = $this->locate_encrypted_key( $context );
 
 		$cipher_value = $enc_key->getElementsByTagNameNS( 'http://www.w3.org/2001/04/xmlenc#', 'CipherValue' )->item( 0 );
 
@@ -1751,6 +2148,55 @@ class SAML_SP {
 
 		$this->verify_signature_on_element( $root, $pem_cert );
 		return true;
+	}
+
+	/**
+	 * Refuse to decrypt when the operator requires a verified Response-level signature.
+	 *
+	 * Opt-in, default off. On an IdP that signs only the Assertion — NetIQ Access
+	 * Manager, for one — the SP has no choice but to decrypt before it can verify, and
+	 * enabling this would break every login. On an IdP that does sign the Response
+	 * (Okta, Entra, Auth0) it removes the decrypt-before-verify ordering entirely, which
+	 * is the only complete fix for it.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param bool                 $response_signature_verified Whether a Response-level signature verified.
+	 * @param string               $idp_slug                    The IdP slug.
+	 * @param array<string, mixed> $idp_config                  The IdP configuration array.
+	 *
+	 * @return void
+	 *
+	 * @throws \RuntimeException If a signature is required and none was verified.
+	 */
+	private function assert_response_signature_for_encrypted( bool $response_signature_verified, string $idp_slug, array $idp_config ): void {
+		if ( $response_signature_verified ) {
+			return;
+		}
+
+		$required = (bool) oasso_get_setting( 'require_signed_response_for_encrypted', false );
+
+		/**
+		 * Filters whether a verified Response-level signature is required before decrypting.
+		 *
+		 * Lets a multi-IdP site require it of a conforming IdP while leaving an
+		 * Assertion-only signer alone.
+		 *
+		 * @since 2.7.0
+		 *
+		 * @param bool                 $required   Whether a verified Response signature is required.
+		 * @param string               $idp_slug   The IdP slug.
+		 * @param array<string, mixed> $idp_config The IdP configuration array.
+		 */
+		$required = (bool) apply_filters( 'oasso_require_signed_response_for_encrypted', $required, $idp_slug, $idp_config );
+
+		if ( ! $required ) {
+			return;
+		}
+
+		throw new \RuntimeException(
+			__( 'The identity provider sent an encrypted assertion inside an unsigned SAML Response, and this Service Provider is configured to require a verified Response-level signature before decrypting. Either enable Response signing on the identity provider, or turn off "Require a signed Response before decrypting".', 'open-access-sso' )
+		);
 	}
 
 	private function validate_signature( \DOMDocument $doc, \DOMXPath $xpath, array $idp ): void {

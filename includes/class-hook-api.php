@@ -425,5 +425,48 @@ class Hook_API {
 	 * @param int    $seconds    Bound in seconds; 0 disables the check.
 	 * @param string $idp_slug   Slug of the Identity Provider.
 	 * @param array  $idp_config Full IdP configuration array.
+	 *
+	 * Filter: oasso_require_single_use_session_key
+	 *
+	 * Whether a wrapped SAML session key must be single-use. Applied in
+	 * {@see \OpenAccessSSO\SAML_SP::consume_wrapped_key()}, before the RSA unwrap.
+	 * Returning false reopens the decryption oracle for that IdP: single use is what
+	 * caps an adaptive-ciphertext attack at one query. An IdP that reuses a wrapped
+	 * session key across responses is broken; this exists so a conforming IdP can never
+	 * be locked out, not because any known IdP needs it.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param bool   $required   Whether to enforce single use. Default true.
+	 * @param string $idp_slug   Slug of the Identity Provider.
+	 * @param array  $idp_config Full IdP configuration array.
+	 *
+	 * Filter: oasso_require_signed_response_for_encrypted
+	 *
+	 * Whether a verified Response-level signature is required before an encrypted
+	 * assertion is decrypted. Applied in
+	 * {@see \OpenAccessSSO\SAML_SP::assert_response_signature_for_encrypted()}. Default
+	 * comes from the `require_signed_response_for_encrypted` setting (off). Enabling it
+	 * for an IdP that signs only the assertion breaks every login for that IdP.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param bool   $required   Whether a verified Response signature is required.
+	 * @param string $idp_slug   Slug of the Identity Provider.
+	 * @param array  $idp_config Full IdP configuration array.
+	 *
+	 * Filter: oasso_saml_failure_min_ms
+	 *
+	 * Minimum duration of a failed ACS request, in milliseconds. Applied in
+	 * {@see \OpenAccessSSO\Login_Handler::resolve_failure_floor_ms()} and passed through
+	 * absint(). 0 disables. Fires with an empty slug and an empty config on the exit
+	 * taken when no SAML Response was posted at all, because no IdP has been resolved at
+	 * that point.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param int    $floor_ms   Minimum duration in milliseconds; 0 disables.
+	 * @param string $idp_slug   Slug of the Identity Provider, '' when unresolved.
+	 * @param array  $idp_config Full IdP configuration array, empty when unresolved.
 	 */
 }
