@@ -381,6 +381,8 @@ class SAML_SP {
 	 *  2. Status code validation (must be Success)
 	 *  3. XML signature verification against the IdP's certificate
 	 *  4. Conditions validation (NotBefore, NotOnOrAfter with clock skew)
+	 *  4d. Freshness — IssueInstant age bound (CWE-294 residual)
+	 *  4e. Hard maximum declared assertion lifetime (CWE-294 residual)
 	 *  5. Audience restriction validation (must match SP entity ID)
 	 *  6. Replay protection (InResponseTo must match a stored request ID)
 	 *  7. Attribute and NameID extraction
@@ -516,6 +518,14 @@ class SAML_SP {
 		// Step 4c: Require at least one enforceable expiry boundary (CWE-613).
 		$this->validate_expiry_present( $xpath, $assertion );
 
+		// Step 4d: Reject a stale or future-dated assertion (CWE-294 residual).
+		$max_age = $this->resolve_assertion_bound( 'assertion_max_age', 600, $idp_slug, $idp );
+		$this->validate_issue_instant( $assertion, $max_age, $clock_skew );
+
+		// Step 4e: Reject an absurdly long declared validity window (CWE-294 residual).
+		$max_lifetime = $this->resolve_assertion_bound( 'assertion_max_lifetime', 86400, $idp_slug, $idp );
+		$this->validate_assertion_lifetime( $xpath, $assertion, $max_lifetime );
+
 		// Step 5: Validate Audience.
 		$this->validate_audience( $xpath, $assertion );
 
@@ -632,6 +642,11 @@ class SAML_SP {
 				// against their Attribute Mapping rules' saml_attr column
 				// without needing to capture a fresh assertion.
 				'attribute_keys'  => array_keys( $attributes ),
+				// A4: the observed timing, so an unfamiliar IdP's window is diagnosable
+				// from the debug log alone — on a managed host that log is the only
+				// observability there is. Integers derived from timestamps; no identity data.
+				'assertion_age_seconds'      => $this->measure_assertion_age( $assertion ),
+				'assertion_lifetime_seconds' => $this->measure_declared_lifetime( $xpath, $assertion ),
 			)
 		);
 
@@ -2217,6 +2232,279 @@ class SAML_SP {
 			throw new \RuntimeException(
 				__( 'SAML assertion has no expiry boundary (neither a Conditions NotOnOrAfter nor a SubjectConfirmationData NotOnOrAfter), so it cannot be safely time-limited. If your IdP genuinely omits both, disable "Require assertion expiry" in the Service Provider settings.', 'open-access-sso' )
 			);
+		}
+	}
+	/**
+	 * Reject an assertion that is stale, future-dated, or carries no IssueInstant.
+	 *
+	 * Closes the freshness half of the CWE-294 residual. {@see validate_conditions()}
+	 * only asks whether `NotOnOrAfter` has passed, so an IdP that mints a long window
+	 * leaves a captured-but-undelivered assertion replayable for that entire window.
+	 * This bounds the age instead, which is the control that actually shrinks that
+	 * window: once an assertion must be presented within `$max_age` of issue, a long
+	 * `NotOnOrAfter` buys an attacker nothing, because Replay_Store refuses the second
+	 * use of an Assertion ID.
+	 *
+	 * A missing `IssueInstant` is a rejection rather than a skip. It is mandatory under
+	 * SAML 2.0 Core section 2.3.3, and skipping on absence would let any IdP opt out of
+	 * this check by omission. Operators whose IdP genuinely omits it set
+	 * `assertion_max_age` to 0 — the same default-on / opt-out shape as
+	 * `require_audience` and `require_assertion_expiry`.
+	 *
+	 * A future-dated `IssueInstant` is rejected for {@see validate_assertion_lifetime()}'s
+	 * sake, not its own: that check measures the declared lifetime FROM `IssueInstant`,
+	 * so a future-dated value shrinks the measured window and would slip an over-long
+	 * assertion past the cap.
+	 *
+	 * An unparseable timestamp needs no branch here — parse_saml_timestamp() already
+	 * throws on one.
+	 *
+	 * @since 2.6.0
+	 *
+	 * @param \DOMElement $assertion  The Assertion element.
+	 * @param int         $max_age    Maximum permitted age in seconds; 0 disables the check.
+	 * @param int         $clock_skew Allowed clock skew in seconds.
+	 *
+	 * @throws \RuntimeException If the assertion is stale, future-dated, or has no IssueInstant.
+	 */
+	private function validate_issue_instant( \DOMElement $assertion, int $max_age, int $clock_skew ): void {
+		if ( $max_age <= 0 ) {
+			return;
+		}
+
+		if ( ! $assertion->hasAttribute( 'IssueInstant' ) ) {
+			throw new \RuntimeException(
+				__( 'SAML assertion has no IssueInstant, so its age cannot be checked. IssueInstant is required by SAML 2.0. If your IdP genuinely omits it, set "Maximum assertion age" to 0 in the Service Provider settings.', 'open-access-sso' )
+			);
+		}
+
+		$issue_instant = $this->parse_saml_timestamp( $assertion->getAttribute( 'IssueInstant' ) );
+		$now           = time();
+
+		if ( $issue_instant > ( $now + $clock_skew ) ) {
+			throw new \RuntimeException(
+				sprintf(
+					/* translators: 1: IssueInstant timestamp, 2: current server time */
+					__( 'SAML assertion is dated in the future. IssueInstant: %1$s, server time: %2$s. Check clock synchronization.', 'open-access-sso' ),
+					esc_html( $assertion->getAttribute( 'IssueInstant' ) ),
+					esc_html( gmdate( 'Y-m-d\TH:i:s\Z', $now ) )
+				)
+			);
+		}
+
+		$age = $now - $issue_instant;
+
+		if ( $age > ( $max_age + $clock_skew ) ) {
+			throw new \RuntimeException(
+				sprintf(
+					/* translators: 1: assertion age in seconds, 2: configured maximum age in seconds */
+					__( 'SAML assertion is too old: issued %1$d seconds ago, but the maximum accepted age is %2$d seconds. If your IdP is slow to deliver assertions, raise "Maximum assertion age" in the Service Provider settings.', 'open-access-sso' ),
+					(int) $age,
+					(int) $max_age
+				)
+			);
+		}
+	}
+
+
+	/**
+	 * Reject an assertion declaring more validity than an IdP could legitimately need.
+	 *
+	 * Closes the second half of the CWE-294 residual: the timing validators accept any
+	 * future `NotOnOrAfter`, so a non-conforming or compromised IdP can mint an
+	 * assertion valid for years and every existing check passes it.
+	 *
+	 * The window is measured from `IssueInstant`, NOT from `NotBefore`. Some identity
+	 * providers backdate `NotBefore` substantially — a production NetIQ Access Manager
+	 * deployment was measured backdating it by a full 300 s — so a `NotBefore`-anchored
+	 * check reads 600 s where the assertion is really valid for 300 s from issue.
+	 * Anchoring on `NotBefore` would force the cap to be twice as loose for such an IdP,
+	 * and one that backdates further could loosen it without bound.
+	 *
+	 * Uses the LATEST of the `Conditions` and `SubjectConfirmationData` boundaries — the
+	 * same rule {@see derive_replay_ttl()} applies, so the two never disagree about which
+	 * boundary governs an assertion.
+	 *
+	 * This is a bound on what the IdP declared, not a comparison against wall-clock time,
+	 * so no clock skew is added.
+	 *
+	 * @since 2.6.0
+	 *
+	 * @param \DOMXPath   $xpath        XPath instance with SAML namespaces.
+	 * @param \DOMElement $assertion    The Assertion element.
+	 * @param int         $max_lifetime Maximum permitted declared lifetime in seconds; 0 disables.
+	 *
+	 * @throws \RuntimeException If the declared validity window exceeds the cap.
+	 */
+	private function validate_assertion_lifetime( \DOMXPath $xpath, \DOMElement $assertion, int $max_lifetime ): void {
+		if ( $max_lifetime <= 0 || ! $assertion->hasAttribute( 'IssueInstant' ) ) {
+			// No cap, or no anchor to measure from — validate_issue_instant() owns
+			// the missing-IssueInstant rejection.
+			return;
+		}
+
+		$issue_instant = $this->parse_saml_timestamp( $assertion->getAttribute( 'IssueInstant' ) );
+		$expiry        = 0;
+		$source        = '';
+
+		$queries = array(
+			'Conditions'              => './saml:Conditions/@NotOnOrAfter',
+			'SubjectConfirmationData' => './saml:Subject/saml:SubjectConfirmation/saml:SubjectConfirmationData/@NotOnOrAfter',
+		);
+
+		foreach ( $queries as $label => $query ) {
+			$nodes = $xpath->query( $query, $assertion );
+
+			if ( ! $nodes || 0 === $nodes->length ) {
+				continue;
+			}
+
+			try {
+				$candidate = $this->parse_saml_timestamp( $nodes->item( 0 )->nodeValue );
+			} catch ( \RuntimeException $e ) {
+				// Unparseable boundary — validate_conditions() / validate_subject_confirmation()
+				// already rejected it if it mattered. Ignore it here.
+				continue;
+			}
+
+			if ( $candidate > $expiry ) {
+				$expiry = $candidate;
+				$source = $label;
+			}
+		}
+
+		if ( 0 === $expiry ) {
+			// No expiry boundary at all — validate_expiry_present() owns that case.
+			return;
+		}
+
+		$lifetime = $expiry - $issue_instant;
+
+		if ( $lifetime > $max_lifetime ) {
+			throw new \RuntimeException(
+				sprintf(
+					/* translators: 1: declared lifetime in seconds, 2: configured maximum in seconds, 3: the XML element the boundary came from */
+					__( 'SAML assertion declares a validity window of %1$d seconds (from %3$s), but the maximum accepted is %2$d seconds. If your IdP legitimately issues long-lived assertions, raise "Maximum assertion lifetime" in the Service Provider settings.', 'open-access-sso' ),
+					(int) $lifetime,
+					(int) $max_lifetime,
+					esc_html( $source )
+				)
+			);
+		}
+	}
+
+	/**
+	 * Resolve one of the A4 timing bounds for a specific IdP.
+	 *
+	 * A single global bound has to accommodate the loosest IdP in a multi-IdP install,
+	 * which is exactly wrong for the strict one. Rather than add per-IdP UI, the global
+	 * setting passes through a filter carrying the IdP's slug and config, so an
+	 * integrator can tighten or loosen it per trust.
+	 *
+	 * @since 2.6.0
+	 *
+	 * @param string               $setting     Setting key (`assertion_max_age` or `assertion_max_lifetime`).
+	 * @param int                  $default_val Default when the setting is unset.
+	 * @param string               $idp_slug    The IdP slug.
+	 * @param array<string, mixed> $idp_config  The IdP configuration array.
+	 *
+	 * @return int Bound in seconds; 0 means the corresponding check is disabled.
+	 */
+	private function resolve_assertion_bound( string $setting, int $default_val, string $idp_slug, array $idp_config ): int {
+		$seconds = (int) oasso_get_setting( $setting, $default_val );
+
+		/**
+		 * Filters an assertion timing bound for a specific IdP.
+		 *
+		 * Fires as `oasso_assertion_max_age` and `oasso_assertion_max_lifetime`.
+		 *
+		 * @since 2.6.0
+		 *
+		 * @param int                  $seconds    The bound in seconds; 0 disables the check.
+		 * @param string               $idp_slug   The IdP slug.
+		 * @param array<string, mixed> $idp_config The IdP configuration array.
+		 */
+		// Literal hook names, not "oasso_$setting" — a dynamically-built hook name is
+		// invisible to grep, and this project's Hook API rule turns on being able to
+		// find and never rename a hook.
+		$seconds = match ( $setting ) {
+			'assertion_max_age'      => apply_filters( 'oasso_assertion_max_age', $seconds, $idp_slug, $idp_config ),
+			'assertion_max_lifetime' => apply_filters( 'oasso_assertion_max_lifetime', $seconds, $idp_slug, $idp_config ),
+			default                  => $seconds,
+		};
+
+		// absint() so a filter can never hand a negative bound to the validators,
+		// where it would silently disable the check.
+		return absint( $seconds );
+	}
+
+	/**
+	 * Measure an assertion's declared validity window, for diagnostics.
+	 *
+	 * Same latest-boundary rule as {@see validate_assertion_lifetime()}, but returns the
+	 * measurement instead of enforcing it, and never throws — a diagnostic must not be
+	 * able to fail a login that has already validated.
+	 *
+	 * @since 2.6.0
+	 *
+	 * @param \DOMXPath   $xpath     XPath instance with SAML namespaces.
+	 * @param \DOMElement $assertion The Assertion element.
+	 *
+	 * @return int|null Declared lifetime in seconds, or null when it cannot be measured.
+	 */
+	private function measure_declared_lifetime( \DOMXPath $xpath, \DOMElement $assertion ): ?int {
+		if ( ! $assertion->hasAttribute( 'IssueInstant' ) ) {
+			return null;
+		}
+
+		try {
+			$issue_instant = $this->parse_saml_timestamp( $assertion->getAttribute( 'IssueInstant' ) );
+		} catch ( \RuntimeException $e ) {
+			return null;
+		}
+
+		$expiry = 0;
+
+		$queries = array(
+			'./saml:Conditions/@NotOnOrAfter',
+			'./saml:Subject/saml:SubjectConfirmation/saml:SubjectConfirmationData/@NotOnOrAfter',
+		);
+
+		foreach ( $queries as $query ) {
+			$nodes = $xpath->query( $query, $assertion );
+
+			if ( ! $nodes || 0 === $nodes->length ) {
+				continue;
+			}
+
+			try {
+				$expiry = max( $expiry, $this->parse_saml_timestamp( $nodes->item( 0 )->nodeValue ) );
+			} catch ( \RuntimeException $e ) {
+				continue;
+			}
+		}
+
+		return 0 === $expiry ? null : $expiry - $issue_instant;
+	}
+
+	/**
+	 * Measure an assertion's age at receipt, for diagnostics. Never throws.
+	 *
+	 * @since 2.6.0
+	 *
+	 * @param \DOMElement $assertion The Assertion element.
+	 *
+	 * @return int|null Age in seconds, or null when it cannot be measured.
+	 */
+	private function measure_assertion_age( \DOMElement $assertion ): ?int {
+		if ( ! $assertion->hasAttribute( 'IssueInstant' ) ) {
+			return null;
+		}
+
+		try {
+			return time() - $this->parse_saml_timestamp( $assertion->getAttribute( 'IssueInstant' ) );
+		} catch ( \RuntimeException $e ) {
+			return null;
 		}
 	}
 

@@ -213,6 +213,30 @@ if ( class_exists( '\OpenAccessSSO\SAML_SP' ) ) {
 					</p>
 				</td>
 			</tr>
+			<tr>
+				<th scope="row">
+					<label for="assertion_max_age"><?php esc_html_e( 'Maximum Assertion Age', 'open-access-sso' ); ?></label>
+				</th>
+				<td>
+					<input type="number" id="assertion_max_age" name="assertion_max_age" value="<?php echo esc_attr( oasso_get_setting( 'assertion_max_age', 600 ) ); ?>" min="0" max="604800" class="small-text" />
+					<?php esc_html_e( 'seconds', 'open-access-sso' ); ?>
+					<p class="description">
+						<?php esc_html_e( 'Reject assertions that are already older than this when they arrive. Recommended. A conforming identity provider delivers an assertion within seconds, so the default of 600 never fires in normal use; it limits how long a captured assertion stays usable if your IdP issues long-lived assertions. Your clock skew tolerance is added on top. Set to 0 to disable.', 'open-access-sso' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row">
+					<label for="assertion_max_lifetime"><?php esc_html_e( 'Maximum Assertion Lifetime', 'open-access-sso' ); ?></label>
+				</th>
+				<td>
+					<input type="number" id="assertion_max_lifetime" name="assertion_max_lifetime" value="<?php echo esc_attr( oasso_get_setting( 'assertion_max_lifetime', 86400 ) ); ?>" min="0" max="31536000" class="small-text" />
+					<?php esc_html_e( 'seconds', 'open-access-sso' ); ?>
+					<p class="description">
+						<?php esc_html_e( 'Reject assertions that declare more validity than this, measured from the identity provider\'s IssueInstant. Recommended. Identity providers typically issue assertions valid for 5 to 60 minutes, so the default of 86400 (24 hours) leaves ample room while refusing an assertion minted to last for years. Set to 0 to disable.', 'open-access-sso' ); ?>
+					</p>
+				</td>
+			</tr>
 		</table>
 
 		<?php submit_button( __( 'Save Settings', 'open-access-sso' ) ); ?>

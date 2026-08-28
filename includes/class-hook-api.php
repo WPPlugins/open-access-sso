@@ -396,4 +396,34 @@ class Hook_API {
 		 */
 		return (string) apply_filters( 'oasso_filter_redirect_url', $redirect_url, $user, $saml_attributes, $idp_slug, $idp_config );
 	}
+
+	/**
+	 * Filter: oasso_assertion_max_age
+	 *
+	 * Overrides the maximum accepted assertion age, in seconds, for one IdP.
+	 * Applied in {@see \OpenAccessSSO\SAML_SP::resolve_assertion_bound()}. Return 0 to
+	 * disable the freshness check for that IdP. The value is passed through absint(),
+	 * so a negative return cannot disable the check by accident.
+	 *
+	 * Documented here rather than wrapped in a static method because it is applied
+	 * inside the response-validation path, where the SP already holds the IdP config.
+	 *
+	 * @since 2.6.0
+	 *
+	 * @param int    $seconds    Bound in seconds; 0 disables the check.
+	 * @param string $idp_slug   Slug of the Identity Provider.
+	 * @param array  $idp_config Full IdP configuration array.
+	 *
+	 * Filter: oasso_assertion_max_lifetime
+	 *
+	 * Overrides the maximum accepted declared assertion lifetime, in seconds, measured
+	 * from the assertion's IssueInstant, for one IdP. Applied in the same place and
+	 * sanitised the same way. Return 0 to disable the cap for that IdP.
+	 *
+	 * @since 2.6.0
+	 *
+	 * @param int    $seconds    Bound in seconds; 0 disables the check.
+	 * @param string $idp_slug   Slug of the Identity Provider.
+	 * @param array  $idp_config Full IdP configuration array.
+	 */
 }

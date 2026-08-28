@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, single-sign-on, login, authentication
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 2.5.0
+Stable tag: 2.6.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -182,6 +182,12 @@ Have a feature request? Open an issue on the project repository.
 4. Per-page access control in the editor - restrict by role or require SSO login.
 
 == Changelog ==
+
+= 2.6.0 =
+* Security (assertion freshness): sign-in assertions are now rejected if they are already stale when they arrive. Previously an assertion was accepted at any age so long as its own expiry had not passed, so an assertion captured in transit and never delivered stayed usable for the identity provider's entire declared window (CWE-294). The new "Maximum assertion age" setting bounds that at 600 seconds by default, with your clock skew tolerance added on top. A conforming identity provider delivers within seconds, so this does not affect normal sign-ins.
+* Security (assertion lifetime): assertions declaring an implausibly long validity window are now rejected. The timing checks previously accepted any future expiry, so a misconfigured or hostile identity provider could mint an assertion valid for years and every check would pass it. The new "Maximum assertion lifetime" setting caps this at 86400 seconds (24 hours) by default, measured from the identity provider's IssueInstant rather than from NotBefore, which providers may backdate.
+* Both settings accept 0 to disable, and can be overridden per identity provider with the `oasso_assertion_max_age` and `oasso_assertion_max_lifetime` filters, so a multi-IdP site can hold a strict provider to a tighter bound.
+* New: the debug log records each assertion's observed age and declared lifetime, so an unfamiliar identity provider's timing can be diagnosed without extra tooling.
 
 = 2.5.0 =
 * New: SSO Identity section on the WordPress user profile — link an existing user (including an administrator) to an SSO identity, or unlink them, without recreating the account.

@@ -926,6 +926,11 @@ class Admin implements Module_Interface {
 			// Security: require an enforceable expiry boundary on incoming assertions
 			// (on by default — see SAML_SP::validate_expiry_present()).
 			oasso_update_setting( 'require_assertion_expiry', isset( $_POST['require_assertion_expiry'] ) );
+
+			// Security: A4 assertion timing bounds (CWE-294 residual). 0 disables either
+			// check — see SAML_SP::validate_issue_instant() / validate_assertion_lifetime().
+			oasso_update_setting( 'assertion_max_age', isset( $_POST['assertion_max_age'] ) ? absint( wp_unslash( $_POST['assertion_max_age'] ) ) : 600 );
+			oasso_update_setting( 'assertion_max_lifetime', isset( $_POST['assertion_max_lifetime'] ) ? absint( wp_unslash( $_POST['assertion_max_lifetime'] ) ) : 86400 );
 		}
 
 		// Module toggles (Dashboard > Modules form).
@@ -1732,6 +1737,14 @@ class Admin implements Module_Interface {
 
 		if ( array_key_exists( 'clock_skew', $settings ) ) {
 			$sanitized['clock_skew'] = absint( $settings['clock_skew'] );
+		}
+
+		// A4 assertion timing bounds. absint() keeps a hand-edited negative out of
+		// the validators, where it would silently disable the check.
+		foreach ( array( 'assertion_max_age', 'assertion_max_lifetime' ) as $timing_key ) {
+			if ( array_key_exists( $timing_key, $settings ) ) {
+				$sanitized[ $timing_key ] = absint( $settings[ $timing_key ] );
+			}
 		}
 
 		if ( array_key_exists( 'bypass_secret_key', $settings ) ) {
