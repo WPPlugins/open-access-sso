@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, single-sign-on, login, authentication
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 2.7.0
+Stable tag: 2.7.1
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -183,6 +183,10 @@ Have a feature request? Open an issue on the project repository.
 
 == Changelog ==
 
+= 2.7.1 =
+* Fix: signing out via SSO is now recorded in the audit log. No sign-out has ever appeared there. WordPress clears the current user before it announces the sign-out, so the audit entry was looking up a user that was already gone; and once Single Logout was switched on, the redirect to the identity provider ended the request before the audit step ran at all.
+* New: the debug log now records a completed Single Logout. Only the outgoing request and outright failures were logged before, so a sign-out that worked looked identical to one that never reached the identity provider.
+
 = 2.7.0 =
 * Security: an encrypted assertion's wrapped session key is now single-use. A conforming identity provider generates a new session key for every response, so a repeat is either a replayed response or an attempt to use the site as a decryption oracle. Enforced before the private key is used at all.
 * Security: new optional setting "Require a Signed Response Before Decrypting" (off by default) — for identity providers that sign the whole SAML response, the assertion is no longer decrypted before it can be verified.
@@ -286,6 +290,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 2.7.1 =
+Diagnostics only, no behaviour change to sign-in. Signing out via SSO is now recorded in the audit log — it never was before — and a completed Single Logout is now recorded in the debug log.
 
 = 2.7.0 =
 Behavior change: an encrypted assertion's wrapped session key is now single-use. Conforming identity providers are unaffected. If yours reuses session keys, a developer can opt out via the `oasso_require_single_use_session_key` filter. Both new settings are off by default.

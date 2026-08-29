@@ -87,8 +87,12 @@ class Audit_Log implements Module_Interface {
 		// Observe login denial (filter — returns value unchanged).
 		add_filter( 'oasso_allow_login', array( $this, 'on_allow_login_check' ), 999, 4 );
 
-		// Log SSO user logouts.
-		add_action( 'wp_logout', array( $this, 'on_logout' ), 10 );
+		// Log SSO user logouts. Priority 5 is load-bearing, not cosmetic:
+		// Login_Handler::handle_logout() is registered on the same hook at the
+		// default 10 and calls exit() to redirect the browser to the IdP when
+		// SP-initiated SLO is armed. Anything ordered after it never runs, so
+		// auditing has to happen first or enabling SLO silently loses the row.
+		add_action( 'wp_logout', array( $this, 'on_logout' ), 5, 1 );
 
 		// Cron: prune old audit entries.
 		add_action( 'oasso_audit_cleanup', array( __CLASS__, 'prune' ) );
@@ -887,29 +891,41 @@ class Audit_Log implements Module_Interface {
 	 * Only logs the event if the user has the `oasso_idp` user meta key,
 	 * indicating they were authenticated via SSO.
 	 *
+	 * Takes the user ID from the `wp_logout` action rather than looking it up.
+	 * WP core's wp_logout() calls wp_set_current_user( 0 ) BEFORE firing the
+	 * action, so wp_get_current_user() is always ID 0 here and the previous
+	 * lookup could never resolve a user — no logout has ever been audited.
+	 * Login_Handler::handle_logout() documents the same trap.
+	 *
 	 * @since 1.1.0
+	 * @since 2.7.1 Takes $user_id from the action instead of the current user.
+	 *
+	 * @param int $user_id ID of the user logging out, passed by `wp_logout`.
 	 *
 	 * @return void
 	 */
-	public function on_logout(): void {
-		$user = wp_get_current_user();
+	public function on_logout( $user_id = 0 ): void {
+		$user_id = (int) $user_id;
 
-		if ( ! $user || 0 === $user->ID ) {
+		if ( 0 === $user_id ) {
 			return;
 		}
 
-		$idp_slug = get_user_meta( $user->ID, 'oasso_idp', true );
+		$idp_slug = get_user_meta( $user_id, 'oasso_idp', true );
 
 		if ( empty( $idp_slug ) ) {
 			return;
 		}
 
+		$user     = get_user_by( 'id', $user_id );
+		$username = $user ? $user->user_login : '';
+
 		$context = array(
-			'user_id'  => $user->ID,
-			'username' => $user->user_login,
+			'user_id'  => $user_id,
+			'username' => $username,
 			'idp_slug' => $idp_slug,
 		);
 
-		self::log( 'logout', sprintf( 'User "%s" logged out.', $user->user_login ), $context );
+		self::log( 'logout', sprintf( 'User "%s" logged out.', $username ), $context );
 	}
 }

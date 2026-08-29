@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Open Access SSO 2.7.0\n"
+"Project-Id-Version: Open Access SSO 2.7.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/open-access-sso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-08-28T21:57:15+00:00\n"
+"POT-Creation-Date: 2026-08-29T02:02:57+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: open-access-sso\n"
@@ -2729,7 +2729,7 @@ msgid "JavaScript is disabled. Click the button below to continue."
 msgstr ""
 
 #: includes/class-login-handler.php:2198
-#: includes/class-saml-sp.php:3455
+#: includes/class-saml-sp.php:3473
 msgid "Continue"
 msgstr ""
 
@@ -2919,304 +2919,304 @@ msgstr ""
 msgid "Invalid base64 encoding in SAML LogoutResponse."
 msgstr ""
 
-#: includes/class-saml-sp.php:1038
+#: includes/class-saml-sp.php:1040
 msgid "LogoutResponse InResponseTo does not match any pending logout request (possible replay or expired request)."
 msgstr ""
 
-#: includes/class-saml-sp.php:1077
+#: includes/class-saml-sp.php:1095
 msgid "SAML LogoutRequest exceeds the maximum allowed size."
 msgstr ""
 
-#: includes/class-saml-sp.php:1094
+#: includes/class-saml-sp.php:1112
 msgid "Invalid base64 encoding in SAML LogoutRequest."
 msgstr ""
 
-#: includes/class-saml-sp.php:1111
+#: includes/class-saml-sp.php:1129
 msgid "The SAML message is not a valid LogoutRequest."
 msgstr ""
 
-#: includes/class-saml-sp.php:1126
+#: includes/class-saml-sp.php:1144
 msgid "LogoutRequest has expired (NotOnOrAfter exceeded)."
 msgstr ""
 
-#: includes/class-saml-sp.php:1136
+#: includes/class-saml-sp.php:1154
 msgid "LogoutRequest Destination does not match the configured SP SLO URL."
 msgstr ""
 
-#: includes/class-saml-sp.php:1152
+#: includes/class-saml-sp.php:1170
 msgid "LogoutRequest issuer does not match the configured IdP entity ID."
 msgstr ""
 
-#: includes/class-saml-sp.php:1207
+#: includes/class-saml-sp.php:1225
 msgid "The IdP sent an encrypted SAML assertion, but no SP private key is configured. Please add your private key in the plugin settings."
 msgstr ""
 
-#: includes/class-saml-sp.php:1230
+#: includes/class-saml-sp.php:1248
 msgid "EncryptedAssertion found but no EncryptedData element present."
 msgstr ""
 
-#: includes/class-saml-sp.php:1246
+#: includes/class-saml-sp.php:1264
 msgid "Unable to determine the encryption algorithm from the encrypted assertion."
 msgstr ""
 
-#: includes/class-saml-sp.php:1262
+#: includes/class-saml-sp.php:1280
 msgid "No EncryptedKey found within the encrypted assertion. Cannot determine the symmetric key."
 msgstr ""
 
-#: includes/class-saml-sp.php:1341
+#: includes/class-saml-sp.php:1359
 msgid "The IdP sent an encrypted NameID, but no SP private key is configured."
 msgstr ""
 
-#: includes/class-saml-sp.php:1352
+#: includes/class-saml-sp.php:1370
 msgid "EncryptedID found but no EncryptedData element present."
 msgstr ""
 
-#: includes/class-saml-sp.php:1366
+#: includes/class-saml-sp.php:1384
 msgid "Unable to determine the encryption algorithm from the encrypted NameID."
 msgstr ""
 
-#: includes/class-saml-sp.php:1380
+#: includes/class-saml-sp.php:1398
 msgid "No EncryptedKey found within the encrypted NameID."
 msgstr ""
 
-#: includes/class-saml-sp.php:1457
-#: includes/class-saml-sp.php:1894
+#: includes/class-saml-sp.php:1475
+#: includes/class-saml-sp.php:1912
 msgid "The IdP encrypted the SAML message with an unsupported or insecure key-transport algorithm. RSA-OAEP is required."
 msgstr ""
 
-#: includes/class-saml-sp.php:1463
+#: includes/class-saml-sp.php:1481
 msgid "The IdP encrypted the SAML message with an unsupported or insecure cipher. AES (CBC or GCM) is required."
 msgstr ""
 
-#: includes/class-saml-sp.php:1550
-#: includes/class-saml-sp.php:1565
+#: includes/class-saml-sp.php:1568
+#: includes/class-saml-sp.php:1583
 msgid "No EncryptedKey element present to unwrap the session key."
 msgstr ""
 
-#: includes/class-saml-sp.php:1559
+#: includes/class-saml-sp.php:1577
 msgid "The SAML message contains more than one EncryptedKey, which is not supported."
 msgstr ""
 
-#: includes/class-saml-sp.php:1623
-#: includes/class-saml-sp.php:1856
+#: includes/class-saml-sp.php:1641
+#: includes/class-saml-sp.php:1874
 msgid "EncryptedKey has no CipherValue."
 msgstr ""
 
-#: includes/class-saml-sp.php:1635
-#: includes/class-saml-sp.php:1862
+#: includes/class-saml-sp.php:1653
+#: includes/class-saml-sp.php:1880
 msgid "EncryptedKey CipherValue is not valid base64."
 msgstr ""
 
-#: includes/class-saml-sp.php:1668
+#: includes/class-saml-sp.php:1686
 msgid "This encrypted SAML message reuses a session key that was already processed — most often a browser resubmitting the same sign-in response (e.g. the user pressed Back, or double-submitted). It can also indicate an attempt to use this Service Provider as a decryption oracle. A conforming identity provider generates a new session key for every response."
 msgstr ""
 
-#: includes/class-saml-sp.php:1900
+#: includes/class-saml-sp.php:1918
 msgid "Unsupported key-transport algorithm for the encrypted SAML session key."
 msgstr ""
 
-#: includes/class-saml-sp.php:1927
+#: includes/class-saml-sp.php:1945
 msgid "Failed to decrypt the SAML session key (RSA key unwrap failed). Verify the IdP encrypts to the SP certificate and uses a supported algorithm."
 msgstr ""
 
-#: includes/class-saml-sp.php:1932
+#: includes/class-saml-sp.php:1950
 msgid "RSA key unwrap produced an empty session key."
 msgstr ""
 
 #. translators: %s: the unsupported digest/MGF algorithm URI
-#: includes/class-saml-sp.php:1966
+#: includes/class-saml-sp.php:1984
 #, php-format
 msgid "Unsupported OAEP digest algorithm: %s."
 msgstr ""
 
-#: includes/class-saml-sp.php:2011
+#: includes/class-saml-sp.php:2029
 msgid "Missing Status element in SAML Response."
 msgstr ""
 
 #. translators: 1: SAML status code chain (top-level, optionally "> nested"), 2: optional status message
-#: includes/class-saml-sp.php:2042
+#: includes/class-saml-sp.php:2060
 #, php-format
 msgid "SAML Response status is not Success. StatusCode: %1$s. %2$s"
 msgstr ""
 
-#: includes/class-saml-sp.php:2100
+#: includes/class-saml-sp.php:2118
 msgid "Certificate pinning validation failed. The IdP certificate does not match the pinned fingerprint. This may indicate an unauthorized certificate change."
 msgstr ""
 
-#: includes/class-saml-sp.php:2139
-#: includes/class-saml-sp.php:2205
-#: includes/class-saml-sp.php:3344
+#: includes/class-saml-sp.php:2157
+#: includes/class-saml-sp.php:2223
+#: includes/class-saml-sp.php:3362
 msgid "IdP certificate is not configured. Cannot verify SAML Response signature."
 msgstr ""
 
-#: includes/class-saml-sp.php:2198
+#: includes/class-saml-sp.php:2216
 msgid "The identity provider sent an encrypted assertion inside an unsigned SAML Response, and this Service Provider is configured to require a verified Response-level signature before decrypting. Either enable Response signing on the identity provider, or turn off \"Require a signed Response before decrypting\"."
 msgstr ""
 
-#: includes/class-saml-sp.php:2245
+#: includes/class-saml-sp.php:2263
 msgid "No signature found on either the SAML Response or Assertion."
 msgstr ""
 
-#: includes/class-saml-sp.php:2277
+#: includes/class-saml-sp.php:2295
 msgid "Signature element not found within the signed element."
 msgstr ""
 
-#: includes/class-saml-sp.php:2300
+#: includes/class-saml-sp.php:2318
 msgid "SAML signature digest validation failed."
 msgstr ""
 
-#: includes/class-saml-sp.php:2322
+#: includes/class-saml-sp.php:2340
 msgid "The signed element does not match the expected SAML element (possible signature wrapping attack)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2332
+#: includes/class-saml-sp.php:2350
 msgid "SAML signature verification failed."
 msgstr ""
 
 #. translators: %s: the rejected SignatureMethod algorithm URI
-#: includes/class-saml-sp.php:2400
+#: includes/class-saml-sp.php:2418
 #, php-format
 msgid "Unsupported or insecure SAML signature algorithm: %s."
 msgstr ""
 
 #. translators: 1: received Destination URL, 2: expected ACS URL
-#: includes/class-saml-sp.php:2438
+#: includes/class-saml-sp.php:2456
 #, php-format
 msgid "SAML Response Destination (%1$s) does not match the ACS URL (%2$s)."
 msgstr ""
 
 #. translators: 1: received Issuer, 2: expected entity ID
-#: includes/class-saml-sp.php:2480
+#: includes/class-saml-sp.php:2498
 #, php-format
 msgid "SAML Response Issuer (%1$s) does not match expected IdP entity ID (%2$s)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2493
+#: includes/class-saml-sp.php:2511
 msgid "SAML assertion is missing the required Issuer element."
 msgstr ""
 
 #. translators: 1: received assertion Issuer, 2: expected entity ID
-#: includes/class-saml-sp.php:2503
+#: includes/class-saml-sp.php:2521
 #, php-format
 msgid "SAML assertion Issuer (%1$s) does not match expected IdP entity ID (%2$s)."
 msgstr ""
 
 #. translators: 1: NotBefore timestamp, 2: current server time
-#: includes/class-saml-sp.php:2543
+#: includes/class-saml-sp.php:2561
 #, php-format
 msgid "SAML assertion is not yet valid. NotBefore: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: 1: NotOnOrAfter timestamp, 2: current server time
-#: includes/class-saml-sp.php:2559
+#: includes/class-saml-sp.php:2577
 #, php-format
 msgid "SAML assertion has expired. NotOnOrAfter: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: %s: the SubjectConfirmation Method URI
-#: includes/class-saml-sp.php:2594
+#: includes/class-saml-sp.php:2612
 #, php-format
 msgid "Unsupported SubjectConfirmation Method: %s. Only bearer is supported."
 msgstr ""
 
-#: includes/class-saml-sp.php:2619
+#: includes/class-saml-sp.php:2637
 msgid "SAML SubjectConfirmationData has expired (NotOnOrAfter exceeded)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2634
+#: includes/class-saml-sp.php:2652
 msgid "SAML SubjectConfirmationData Recipient does not match the ACS URL."
 msgstr ""
 
-#: includes/class-saml-sp.php:2679
+#: includes/class-saml-sp.php:2697
 msgid "SAML assertion has no expiry boundary (neither a Conditions NotOnOrAfter nor a SubjectConfirmationData NotOnOrAfter), so it cannot be safely time-limited. If your IdP genuinely omits both, disable \"Require assertion expiry\" in the Service Provider settings."
 msgstr ""
 
-#: includes/class-saml-sp.php:2723
+#: includes/class-saml-sp.php:2741
 msgid "SAML assertion has no IssueInstant, so its age cannot be checked. IssueInstant is required by SAML 2.0. If your IdP genuinely omits it, set \"Maximum assertion age\" to 0 in the Service Provider settings."
 msgstr ""
 
 #. translators: 1: IssueInstant timestamp, 2: current server time
-#: includes/class-saml-sp.php:2734
+#: includes/class-saml-sp.php:2752
 #, php-format
 msgid "SAML assertion is dated in the future. IssueInstant: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: 1: assertion age in seconds, 2: configured maximum age in seconds
-#: includes/class-saml-sp.php:2747
+#: includes/class-saml-sp.php:2765
 #, php-format
 msgid "SAML assertion is too old: issued %1$d seconds ago, but the maximum accepted age is %2$d seconds. If your IdP is slow to deliver assertions, raise \"Maximum assertion age\" in the Service Provider settings."
 msgstr ""
 
 #. translators: 1: declared lifetime in seconds, 2: configured maximum in seconds, 3: the XML element the boundary came from
-#: includes/class-saml-sp.php:2833
+#: includes/class-saml-sp.php:2851
 #, php-format
 msgid "SAML assertion declares a validity window of %1$d seconds (from %3$s), but the maximum accepted is %2$d seconds. If your IdP legitimately issues long-lived assertions, raise \"Maximum assertion lifetime\" in the Service Provider settings."
 msgstr ""
 
-#: includes/class-saml-sp.php:2982
+#: includes/class-saml-sp.php:3000
 msgid "SAML assertion has no AudienceRestriction, so it cannot be confirmed as issued for this Service Provider. If your IdP does not send an audience, disable \"Require audience restriction\" in the Service Provider settings."
 msgstr ""
 
 #. translators: %s: SP entity ID
-#: includes/class-saml-sp.php:3005
+#: includes/class-saml-sp.php:3023
 #, php-format
 msgid "SP entity ID \"%s\" is not in the SAML assertion audience list."
 msgstr ""
 
-#: includes/class-saml-sp.php:3107
+#: includes/class-saml-sp.php:3125
 msgid "SAML Assertion has already been consumed (replay detected)."
 msgstr ""
 
-#: includes/class-saml-sp.php:3145
+#: includes/class-saml-sp.php:3163
 msgid "SAML Response InResponseTo does not match any pending authentication request (possible replay attack or expired request)."
 msgstr ""
 
-#: includes/class-saml-sp.php:3175
+#: includes/class-saml-sp.php:3193
 msgid "LogoutRequest must include a signed root SAML element."
 msgstr ""
 
-#: includes/class-saml-sp.php:3201
+#: includes/class-saml-sp.php:3219
 msgid "Redirect-binding SAML message is missing SigAlg or Signature."
 msgstr ""
 
-#: includes/class-saml-sp.php:3209
+#: includes/class-saml-sp.php:3227
 msgid "Redirect-binding SAML signature is not valid base64."
 msgstr ""
 
-#: includes/class-saml-sp.php:3239
+#: includes/class-saml-sp.php:3257
 msgid "Redirect-binding SAML signature verification failed."
 msgstr ""
 
-#: includes/class-saml-sp.php:3319
+#: includes/class-saml-sp.php:3337
 msgid "Unsupported or insecure Redirect-binding signature algorithm."
 msgstr ""
 
-#: includes/class-saml-sp.php:3404
+#: includes/class-saml-sp.php:3422
 msgid "Failed to DEFLATE-compress the SAML message for redirect binding."
 msgstr ""
 
-#: includes/class-saml-sp.php:3454
+#: includes/class-saml-sp.php:3472
 msgid "Redirecting to your Identity Provider. If you are not redirected, click the button below."
 msgstr ""
 
-#: includes/class-saml-sp.php:3569
+#: includes/class-saml-sp.php:3587
 msgid "Failed to DEFLATE-compress the SAML message for signed redirect binding."
 msgstr ""
 
 #. translators: %s: IdP slug
-#: includes/class-saml-sp.php:3629
+#: includes/class-saml-sp.php:3647
 #, php-format
 msgid "Identity Provider \"%s\" not found."
 msgstr ""
 
 #. translators: %s: IdP slug
-#: includes/class-saml-sp.php:3639
+#: includes/class-saml-sp.php:3657
 #, php-format
 msgid "Identity Provider \"%s\" is disabled."
 msgstr ""
 
 #. translators: %s: invalid timestamp string
-#: includes/class-saml-sp.php:3741
+#: includes/class-saml-sp.php:3759
 #, php-format
 msgid "Invalid SAML timestamp format: %s"
 msgstr ""

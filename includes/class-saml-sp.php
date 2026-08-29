@@ -1012,6 +1012,8 @@ class SAML_SP {
 		}
 
 		// Validate InResponseTo for replay protection.
+		$in_response_to = '';
+
 		if ( $root->hasAttribute( 'InResponseTo' ) ) {
 			$in_response_to = $root->getAttribute( 'InResponseTo' );
 
@@ -1045,6 +1047,22 @@ class SAML_SP {
 				Replay_Store::delete( 'request:' . $in_response_to );
 			}
 		}
+
+		// A completed SLO round trip previously left no trace: only the outgoing
+		// request (slo_request_issued) and the failure path (slo_response_error)
+		// were logged, so "did logout actually reach the IdP?" could only be
+		// answered by inspecting replay-store rows directly. On a managed host
+		// these logs are the only diagnostic surface there is.
+		Debug_Logger::log(
+			'slo_response_validated',
+			'LogoutResponse validated — SLO round trip complete',
+			array(
+				'idp_slug'       => $idp_slug,
+				'in_response_to' => $in_response_to,
+				'binding'        => $binding,
+				'signed'         => $has_signature,
+			)
+		);
 
 		return true;
 	}
