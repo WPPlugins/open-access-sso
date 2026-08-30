@@ -39,7 +39,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @since 1.0.0
  */
-class SAML_SP {
+class SAML_SP implements Protocol_Engine {
 
 	/**
 	 * SAML 2.0 protocol namespace.
@@ -349,7 +349,7 @@ class SAML_SP {
 	 *
 	 * @throws \RuntimeException If the IdP configuration cannot be loaded.
 	 */
-	public function create_authn_request( string $idp_slug, string $relay_state = '' ): array {
+	public function start_login( string $idp_slug, string $relay_state = '' ): array {
 		$idp = $this->load_idp_config( $idp_slug );
 
 		$request_id    = $this->generate_request_id();
@@ -478,7 +478,9 @@ class SAML_SP {
 	 *
 	 * @throws \RuntimeException On any validation failure.
 	 */
-	public function process_response( string $saml_response_b64, string $idp_slug ): array {
+	public function complete_login( string $idp_slug, array $request ): array {
+		$saml_response_b64 = (string) ( $request['SAMLResponse'] ?? '' );
+
 		// Reject an oversized message before any decode/parse work (unauthenticated
 		// DoS guard; see oasso_max_saml_message_bytes() in includes/helpers.php).
 		if ( oasso_saml_message_too_large( $saml_response_b64 ) ) {
@@ -789,7 +791,11 @@ class SAML_SP {
 	 *
 	 * @throws \RuntimeException If the IdP configuration cannot be loaded or has no SLO URL.
 	 */
-	public function create_logout_request( string $idp_slug, string $name_id, string $session_index = '', string $relay_state = '' ): array {
+	public function start_logout( string $idp_slug, array $session ): array {
+		$name_id       = (string) ( $session['name_id'] ?? '' );
+		$session_index = (string) ( $session['session_index'] ?? '' );
+		$relay_state   = (string) ( $session['relay_state'] ?? '' );
+
 		$idp = $this->load_idp_config( $idp_slug );
 
 		if ( empty( $idp['slo_url'] ) ) {
@@ -961,7 +967,10 @@ class SAML_SP {
 	 *
 	 * @throws \RuntimeException On any validation failure.
 	 */
-	public function process_logout_response( string $saml_response_b64, string $idp_slug, string $binding = 'post' ): bool {
+	public function complete_logout( string $idp_slug, array $request ): bool {
+		$saml_response_b64 = (string) ( $request['SAMLResponse'] ?? '' );
+		$binding           = (string) ( $request['binding'] ?? 'post' );
+
 		// Reject an oversized message before any decode/parse work (DoS guard).
 		if ( oasso_saml_message_too_large( $saml_response_b64 ) ) {
 			throw new \RuntimeException(
@@ -1065,6 +1074,147 @@ class SAML_SP {
 		);
 
 		return true;
+	}
+
+	/**
+	 * @since 3.0.0
+	 * @return string
+	 */
+	public function get_protocol(): string {
+		return 'saml';
+	}
+
+	/**
+	 * @since 3.0.0
+	 * @return string
+	 */
+	public function get_callback_query_var(): string {
+		return 'oasso_acs';
+	}
+
+	/**
+	 * Determine the issuing IdP from the response's Issuer element.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @param array $request Normalised request parameters.
+	 *
+	 * @return string IdP slug, or '' if no configured IdP matches.
+	 */
+	public function resolve_idp_from_callback( array $request ): string {
+		$b64 = (string) ( $request['SAMLResponse'] ?? '' );
+
+		if ( '' === $b64 ) {
+			return '';
+		}
+
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Required for SAML protocol.
+		$xml = base64_decode( $b64, true );
+
+		if ( false === $xml || '' === $xml ) {
+			return '';
+		}
+
+		try {
+			$doc = $this->parse_xml_safely( $xml );
+		} catch ( \Throwable $e ) {
+			return '';
+		}
+
+		$xpath = new \DOMXPath( $doc );
+		$xpath->registerNamespace( 'saml', self::NS_SAML );
+
+		$issuer_node = $xpath->query( '//saml:Issuer' )->item( 0 );
+
+		if ( ! $issuer_node ) {
+			return '';
+		}
+
+		$issuer = trim( $issuer_node->textContent );
+
+		foreach ( oasso_get_idp_list() as $slug ) {
+			$config = oasso_get_idp_config( $slug );
+
+			if ( is_array( $config ) && ( $config['entity_id'] ?? '' ) === $issuer ) {
+				return (string) $slug;
+			}
+		}
+
+		return '';
+	}
+
+	/*
+	|----------------------------------------------------------------------
+	| Deprecated method names (pre-2.8.0)
+	|----------------------------------------------------------------------
+	|
+	| Retained so a third-party integration calling the old names does not
+	| fatal on upgrade. The no-rename rule formally covers hooks, not
+	| methods, but the cost of keeping these is twelve lines.
+	*/
+
+	/**
+	 * @since      1.0.0
+	 * @deprecated 3.0.0 Use start_login().
+	 *
+	 * @param string $idp_slug    Target IdP slug.
+	 * @param string $relay_state URL to return to after login.
+	 * @return array
+	 */
+	public function create_authn_request( string $idp_slug, string $relay_state = '' ): array {
+		return $this->start_login( $idp_slug, $relay_state );
+	}
+
+	/**
+	 * @since      1.0.0
+	 * @deprecated 3.0.0 Use complete_login().
+	 *
+	 * @param string $saml_response_b64 Base64 SAML Response.
+	 * @param string $idp_slug          Issuing IdP slug.
+	 * @return array
+	 */
+	public function process_response( string $saml_response_b64, string $idp_slug ): array {
+		return $this->complete_login( $idp_slug, array( 'SAMLResponse' => $saml_response_b64 ) );
+	}
+
+	/**
+	 * @since      1.0.0
+	 * @deprecated 3.0.0 Use start_logout().
+	 *
+	 * @param string $idp_slug      Target IdP slug.
+	 * @param string $name_id       Subject NameID.
+	 * @param string $session_index Session index from the assertion.
+	 * @param string $relay_state   Post-logout return URL.
+	 * @return array
+	 */
+	public function create_logout_request( string $idp_slug, string $name_id, string $session_index = '', string $relay_state = '' ): array {
+		return $this->start_logout(
+			$idp_slug,
+			array(
+				'name_id'       => $name_id,
+				'session_index' => $session_index,
+				'relay_state'   => $relay_state,
+			)
+		);
+	}
+
+	/**
+	 * @since      1.0.0
+	 * @deprecated 3.0.0 Use complete_logout().
+	 *
+	 * @param string $saml_response_b64 Base64 SAML LogoutResponse.
+	 * @param string $idp_slug          Issuing IdP slug.
+	 * @param string $binding           'post' or 'redirect'.
+	 * @return bool
+	 */
+	public function process_logout_response( string $saml_response_b64, string $idp_slug, string $binding = 'post' ): bool {
+		return $this->complete_logout(
+			$idp_slug,
+			array(
+				'SAMLResponse' => $saml_response_b64,
+				'binding'      => $binding,
+			)
+		);
 	}
 
 	/**

@@ -373,6 +373,18 @@ class Admin implements Module_Interface {
 			echo '</p></div>';
 		}
 
+		// Non-blocking, unlike 'error' above: the save succeeded, but the
+		// admin should know about a config state that will quietly limit
+		// what the site can do with it (e.g. handle_save_idp()'s
+		// fetch_userinfo-with-no-endpoint notice).
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['warning'] ) ) {
+			echo '<div class="notice notice-warning is-dismissible"><p>';
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			echo esc_html( sanitize_text_field( wp_unslash( $_GET['warning'] ) ) );
+			echo '</p></div>';
+		}
+
 		// Pending certificate approval notices.
 		$idp_list = $this->idp_config->list_all();
 		foreach ( $idp_list as $slug => $idp ) {
@@ -537,6 +549,10 @@ class Admin implements Module_Interface {
 				$this->handle_save_idp();
 				break;
 
+			case 'oidc_discover':
+				$this->handle_oidc_discovery();
+				break;
+
 			case 'import_metadata':
 				$this->handle_import_metadata();
 				break;
@@ -619,6 +635,9 @@ class Admin implements Module_Interface {
 	 * and redirects back with a success or error message.
 	 *
 	 * @since 1.0.0
+	 * @since 3.0.0 Locks `protocol` to its stored value on every existing
+	 *              IdP (only a brand-new IdP's posted protocol is trusted),
+	 *              and collects the nested `oidc` block for OIDC providers.
 	 *
 	 * @return void
 	 */
@@ -639,7 +658,29 @@ class Admin implements Module_Interface {
 			$slug = $this->idp_config->generate_slug( $name );
 		}
 
+		// Read the existing config once: it tells us whether this is an
+		// edit or a creation (needed for the protocol lock below), and it
+		// is the source for every "carry forward what the form doesn't
+		// send" case (cert bookkeeping, and — for OIDC — the client secret
+		// and JWKS cache).
+		$existing = $this->idp_config->get( $slug );
+
+		// Protocol is chosen once, at creation, and is immutable after
+		// that. The edit screen hides the control on an existing IdP, but
+		// a hidden control is not a check by itself — an existing IdP's
+		// protocol always comes from storage, never from the request, no
+		// matter what a crafted POST contains. Only a brand-new IdP's
+		// posted value is trusted, and even then only after validating it
+		// against the known protocol list.
+		if ( is_array( $existing ) ) {
+			$protocol = (string) ( $existing['protocol'] ?? 'saml' );
+		} else {
+			$posted_protocol = isset( $_POST['protocol'] ) ? sanitize_key( $_POST['protocol'] ) : 'saml';
+			$protocol        = in_array( $posted_protocol, IdP_Config::VALID_PROTOCOLS, true ) ? $posted_protocol : 'saml';
+		}
+
 		$data = array(
+			'protocol'      => $protocol,
 			'name'          => $name,
 			'entity_id'     => isset( $_POST['idp_entity_id'] ) ? esc_url_raw( wp_unslash( $_POST['idp_entity_id'] ) ) : '',
 			'metadata_url'  => isset( $_POST['idp_metadata_url'] ) ? esc_url_raw( wp_unslash( $_POST['idp_metadata_url'] ) ) : '',
@@ -659,6 +700,13 @@ class Admin implements Module_Interface {
 			'cert_grace_days'        => isset( $_POST['cert_grace_days'] ) ? absint( $_POST['cert_grace_days'] ) : 7,
 		);
 
+		// Only an OIDC IdP carries an `oidc` block — IdP_Config::sanitize_config()
+		// only stores one when the FINAL (post-lock) protocol is 'oidc', so this
+		// mirrors that and never lets a switch attempt smuggle one in.
+		if ( 'oidc' === $protocol ) {
+			$data['oidc'] = $this->collect_oidc_post_data( $existing );
+		}
+
 		// Certificate pinning: an explicit admin save IS the trust act. Clearing
 		// the anchor makes sanitize_config() re-seed it from the certificate on
 		// this form (checkbox on), or leave it empty (checkbox off) — so the pin
@@ -666,7 +714,6 @@ class Admin implements Module_Interface {
 		$data['pinned_fingerprint'] = '';
 
 		// Preserve programmatically-managed cert fields.
-		$existing = $this->idp_config->get( $slug );
 		if ( $existing ) {
 			$data['pending_certificates'] = $existing['pending_certificates'] ?? array();
 			$data['last_cert_check']      = $existing['last_cert_check'] ?? '';
@@ -684,13 +731,32 @@ class Admin implements Module_Interface {
 				Hook_API::fire_cert_pin_changed( $slug, $saved_config, $old_anchor, $new_anchor );
 			}
 
+			$redirect_args = array(
+				'page'    => self::MENU_SLUG,
+				'tab'     => 'idp',
+				'updated' => '1',
+			);
+
+			// The design assumed an admin saving fetch_userinfo on with no
+			// endpoint would be warned at save time; that warning was never
+			// implemented, so the field description promising "sign-in is
+			// refused" on a failed fetch was actively false for this state
+			// — the fetch is silently skipped (see OIDC_RP::merge_userinfo()),
+			// `groups` never arrives, and every user quietly lands on the
+			// default role. Surface it here instead of failing the save:
+			// this is a valid, saveable interim state (e.g. before
+			// discovery has run), just one the admin should know about.
+			$saved_oidc = is_array( $saved_config['oidc'] ?? null ) ? $saved_config['oidc'] : array();
+			if ( 'oidc' === $protocol
+				&& ! empty( $saved_oidc['fetch_userinfo'] )
+				&& empty( $saved_oidc['userinfo_endpoint'] )
+			) {
+				$redirect_args['warning'] = __( 'UserInfo fetch is enabled but no UserInfo endpoint is configured, so it will be skipped at sign-in rather than attempted. If role mapping depends on claims (such as groups) that this provider only sends via UserInfo, those claims will not arrive and users may be under-assigned. Run discovery or enter the endpoint manually.', 'open-access-sso' );
+			}
+
 			wp_safe_redirect(
 				add_query_arg(
-					array(
-						'page'    => self::MENU_SLUG,
-						'tab'     => 'idp',
-						'updated' => '1',
-					),
+					$redirect_args,
 					admin_url( 'admin.php' )
 				)
 			);
@@ -698,6 +764,150 @@ class Admin implements Module_Interface {
 		}
 
 		$this->redirect_with_error( 'idp', __( 'Failed to save IdP configuration.', 'open-access-sso' ) );
+	}
+
+	/**
+	 * Build the `oidc` config block from POSTed form fields.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @param array|null $existing The IdP's current stored config, or null if it does not exist yet.
+	 *
+	 * @return array Raw (pre-sanitize_config()) `oidc` block, ready to hand to IdP_Config::save().
+	 */
+	private function collect_oidc_post_data( ?array $existing ): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- this private helper is only ever called from handle_save_idp(), which verifies the 'oasso-save-idp' nonce (line 633) before reading any POST data, including calling this method. The sniff cannot see across the call boundary.
+		$existing_oidc = ( is_array( $existing ) && isset( $existing['oidc'] ) && is_array( $existing['oidc'] ) )
+			? $existing['oidc']
+			: array();
+
+		// The edit screen never renders the stored secret back to the browser
+		// — not even masked, since a masked value still reaches the page
+		// source — so the field posts blank on every ordinary edit, not just
+		// when an admin means to clear it. IdP_Config::save() merges the
+		// `oidc` block as a whole (wp_parse_args() is shallow, not per-key),
+		// so without this re-read a blank field would erase a real secret.
+		// NOT sanitized with sanitize_text_field(): a client secret is
+		// opaque bytes chosen by the OP, and sanitize_text_field() strips
+		// characters (e.g. `<`, `>`) that are legal in one and would
+		// silently corrupt it — the exact reason IdP_Config::sanitize_oidc_config()
+		// also leaves client_secret untouched. wp_unslash() alone is still
+		// required (WordPress slashes superglobals).
+		$posted_secret = isset( $_POST['oidc_client_secret'] ) ? (string) wp_unslash( $_POST['oidc_client_secret'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- opaque OP-issued secret; sanitizing would corrupt it (see IdP_Config::sanitize_oidc_config()). Encrypted at rest by IdP_Config::save().
+		$client_secret = '' !== $posted_secret ? $posted_secret : (string) ( $existing_oidc['client_secret'] ?? '' );
+
+		return array(
+			'issuer'                 => isset( $_POST['oidc_issuer'] ) ? esc_url_raw( wp_unslash( $_POST['oidc_issuer'] ) ) : '',
+			// No form field exposes this (discovery always uses the standard
+			// /.well-known/ path); carried forward so a future manual-override
+			// UI has somewhere to write it without a schema change.
+			'discovery_url'          => (string) ( $existing_oidc['discovery_url'] ?? '' ),
+			'client_id'              => isset( $_POST['oidc_client_id'] ) ? sanitize_text_field( wp_unslash( $_POST['oidc_client_id'] ) ) : '',
+			'client_secret'          => $client_secret,
+			'client_auth'            => isset( $_POST['oidc_client_auth'] ) ? sanitize_key( $_POST['oidc_client_auth'] ) : 'client_secret_basic',
+			'scopes'                 => isset( $_POST['oidc_scopes'] ) ? sanitize_text_field( wp_unslash( $_POST['oidc_scopes'] ) ) : '',
+			'authorization_endpoint' => isset( $_POST['oidc_authorization_endpoint'] ) ? esc_url_raw( wp_unslash( $_POST['oidc_authorization_endpoint'] ) ) : '',
+			'token_endpoint'         => isset( $_POST['oidc_token_endpoint'] ) ? esc_url_raw( wp_unslash( $_POST['oidc_token_endpoint'] ) ) : '',
+			'userinfo_endpoint'      => isset( $_POST['oidc_userinfo_endpoint'] ) ? esc_url_raw( wp_unslash( $_POST['oidc_userinfo_endpoint'] ) ) : '',
+			'jwks_uri'               => isset( $_POST['oidc_jwks_uri'] ) ? esc_url_raw( wp_unslash( $_POST['oidc_jwks_uri'] ) ) : '',
+			'end_session_endpoint'   => isset( $_POST['oidc_end_session_endpoint'] ) ? esc_url_raw( wp_unslash( $_POST['oidc_end_session_endpoint'] ) ) : '',
+			'id_token_signed_response_alg' => isset( $_POST['oidc_id_token_signed_response_alg'] ) ? sanitize_text_field( wp_unslash( $_POST['oidc_id_token_signed_response_alg'] ) ) : '',
+			'nameid_claim'                 => isset( $_POST['oidc_nameid_claim'] ) ? sanitize_text_field( wp_unslash( $_POST['oidc_nameid_claim'] ) ) : '',
+			'fetch_userinfo'               => isset( $_POST['oidc_fetch_userinfo'] ),
+			'claim_source_priority'        => isset( $_POST['oidc_claim_source_priority'] ) ? sanitize_key( $_POST['oidc_claim_source_priority'] ) : 'userinfo',
+
+			// None of these four are form fields — they are runtime state
+			// written by handle_oidc_discovery() and OIDC_Discovery's JWKS
+			// refresh. Carried forward for the same shallow-merge reason as
+			// client_secret above: an ordinary "rename this IdP" save must
+			// not silently wipe a working JWKS cache or discovery timestamp.
+			'jwks_cache'           => $existing_oidc['jwks_cache'] ?? array(),
+			'jwks_cache_ttl'       => $existing_oidc['jwks_cache_ttl'] ?? 43200,
+			'jwks_last_refresh'    => $existing_oidc['jwks_last_refresh'] ?? 0,
+			'discovery_fetched_at' => $existing_oidc['discovery_fetched_at'] ?? 0,
+		);
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+	}
+
+	/**
+	 * Handle "Fetch from discovery" for an OIDC provider.
+	 *
+	 * This IS the connectivity check for an OIDC IdP. There is no OIDC
+	 * counterpart to the SAML "Test Connection" action — that flow returns
+	 * the admin to an attribute-inspection screen, whereas an OIDC
+	 * equivalent would have to complete a real authorization round trip and
+	 * log the administrator in through the provider, replacing their own
+	 * session (see Login_Handler::handle_test_initiate(), which refuses a
+	 * non-SAML provider and points here instead). Discovery proves DNS,
+	 * TLS, reachability, and issuer match without any of that.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @return void
+	 */
+	private function handle_oidc_discovery(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Insufficient permissions.', 'open-access-sso' ) );
+		}
+
+		// Distinct from the surrounding form's oasso-save-idp nonce: the
+		// discovery button lives inside that same <form> (there is no
+		// nested <form> — see admin/views/partials/idp-fields-oidc.php),
+		// but a nonce is checked against one specific action string, so it
+		// needs a field name of its own rather than sharing _wpnonce.
+		check_admin_referer( 'oasso-oidc-discover', 'oasso_discover_nonce' );
+
+		$slug   = isset( $_POST['idp_slug'] ) ? sanitize_key( $_POST['idp_slug'] ) : '';
+		$config = empty( $slug ) ? null : $this->idp_config->get( $slug );
+
+		if ( null === $config || 'oidc' !== ( $config['protocol'] ?? 'saml' ) ) {
+			$this->redirect_with_error( 'idp', __( 'Discovery is only available for an existing OpenID Connect provider. Save the provider once, then run discovery.', 'open-access-sso' ) );
+			return;
+		}
+
+		// Discover against whatever issuer is currently in the form, not
+		// necessarily the one last saved — an admin fixing a typo expects
+		// clicking the button to use the corrected value.
+		$issuer = isset( $_POST['oidc_issuer'] )
+			? esc_url_raw( wp_unslash( $_POST['oidc_issuer'] ) )
+			: (string) ( $config['oidc']['issuer'] ?? '' );
+
+		try {
+			$endpoints = OIDC_Discovery::fetch( $issuer );
+		} catch ( \RuntimeException $e ) {
+			$this->redirect_with_error( 'idp', $e->getMessage() );
+			return;
+		}
+
+		// Read-modify-write the FULL stored config, not a partial `oidc`
+		// array: IdP_Config::save() merges shallowly, so handing it
+		// anything less would blank every sibling field (client_secret,
+		// scopes, ...) this request didn't happen to touch.
+		$oidc = is_array( $config['oidc'] ?? null ) ? $config['oidc'] : array();
+
+		$oidc['issuer']                = $issuer;
+		$oidc['discovery_fetched_at']  = time();
+		foreach ( $endpoints as $key => $value ) {
+			$oidc[ $key ] = $value;
+		}
+
+		$config['oidc'] = $oidc;
+
+		$this->idp_config->save( $slug, $config );
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'    => self::MENU_SLUG,
+					'tab'     => 'idp',
+					'action'  => 'edit',
+					'idp'     => $slug,
+					'updated' => '1',
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
 	}
 
 	/**
@@ -1484,7 +1694,23 @@ class Admin implements Module_Interface {
 		);
 
 		foreach ( $idp_list as $slug ) {
-			$payload['idps'][ $slug ]              = get_option( 'oasso_idp_' . $slug, array() );
+			$idp_export = $this->idp_config->get( $slug );
+			$idp_export = is_array( $idp_export ) ? $idp_export : array();
+
+			// The export used to read this option raw. That was safe while IdP
+			// configs held only public certificates and URLs — it stopped
+			// being safe the moment client_secret existed, because
+			// filter_settings_for_export() strips GLOBAL settings only, so the
+			// secret would have left in plaintext no matter what the
+			// include-secrets checkbox said. Reading through the accessor
+			// decrypts it; strip it back out here unless secrets were asked for.
+			if ( ! $include_secrets && isset( $idp_export['oidc'] ) && is_array( $idp_export['oidc'] ) ) {
+				foreach ( IdP_Config::SECRET_OIDC_KEYS as $secret_key ) {
+					$idp_export['oidc'][ $secret_key ] = '';
+				}
+			}
+
+			$payload['idps'][ $slug ]              = $idp_export;
 			$payload['attr_maps'][ $slug ]         = get_option( 'oasso_attr_map_' . $slug, array() );
 			$payload['role_rules'][ $slug ]        = get_option( 'oasso_role_rules_' . $slug, array() );
 			$payload['role_defaults'][ $slug ]     = get_option( 'oasso_role_default_' . $slug, '' );
@@ -1532,13 +1758,20 @@ class Admin implements Module_Interface {
 			$settings['allow_privileged_roles'] = true;
 		}
 
-		$this->clear_existing_configuration();
+		// Computed BEFORE clearing anything: clear_existing_configuration()
+		// must not delete the oasso_idp_{slug} option for a slug this import
+		// is about to re-save, or IdP_Config::save()'s protocol lock (see
+		// that method) never sees the prior config and its effect is lost on
+		// every import — silently allowing an import to flip an existing
+		// IdP's protocol, which the lock exists specifically to prevent.
+		$idps     = isset( $payload['idps'] ) && is_array( $payload['idps'] ) ? $payload['idps'] : array();
+		$idp_list = isset( $payload['idp_list'] ) && is_array( $payload['idp_list'] ) ? array_map( 'sanitize_key', $payload['idp_list'] ) : array_keys( $idps );
+		$idp_list = array_values( array_unique( array_filter( $idp_list ) ) );
+
+		$this->clear_existing_configuration( $idp_list );
 
 		update_option( 'oasso_settings', $settings );
 
-		$idps              = isset( $payload['idps'] ) && is_array( $payload['idps'] ) ? $payload['idps'] : array();
-		$idp_list          = isset( $payload['idp_list'] ) && is_array( $payload['idp_list'] ) ? array_map( 'sanitize_key', $payload['idp_list'] ) : array_keys( $idps );
-		$idp_list          = array_values( array_unique( array_filter( $idp_list ) ) );
 		$attr_maps         = isset( $payload['attr_maps'] ) && is_array( $payload['attr_maps'] ) ? $payload['attr_maps'] : array();
 		$role_rules        = isset( $payload['role_rules'] ) && is_array( $payload['role_rules'] ) ? $payload['role_rules'] : array();
 		$role_defaults     = isset( $payload['role_defaults'] ) && is_array( $payload['role_defaults'] ) ? $payload['role_defaults'] : array();
@@ -1614,14 +1847,28 @@ class Admin implements Module_Interface {
 	 * Clear stored plugin configuration before import.
 	 *
 	 * @since 1.0.0
+	 * @since 3.0.0 Added `$retained_slugs` — a slug the import is about to
+	 *              re-save keeps its `oasso_idp_{slug}` option in place so
+	 *              IdP_Config::save()'s protocol-immutability lock can see
+	 *              the prior config when it runs (see that method and
+	 *              apply_import_payload()). Every other per-slug option is
+	 *              still cleared unconditionally: the import loop overwrites
+	 *              them outright, so pre-clearing them changes nothing for a
+	 *              retained slug and correctly purges a dropped one.
+	 *
+	 * @param string[] $retained_slugs Slugs the import will re-save; their
+	 *                                 IdP config option is preserved rather
+	 *                                 than deleted.
 	 *
 	 * @return void
 	 */
-	private function clear_existing_configuration(): void {
+	private function clear_existing_configuration( array $retained_slugs = array() ): void {
 		$idp_list = oasso_get_idp_list();
 
 		foreach ( $idp_list as $slug ) {
-			delete_option( 'oasso_idp_' . $slug );
+			if ( ! in_array( $slug, $retained_slugs, true ) ) {
+				delete_option( 'oasso_idp_' . $slug );
+			}
 			delete_option( 'oasso_attr_map_' . $slug );
 			delete_option( 'oasso_role_rules_' . $slug );
 			delete_option( 'oasso_role_default_' . $slug );

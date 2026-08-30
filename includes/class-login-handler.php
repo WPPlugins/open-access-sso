@@ -145,27 +145,224 @@ class Login_Handler implements Module_Interface {
 	/**
 	 * Route incoming requests to the appropriate handler.
 	 *
-	 * Listens on WordPress `init` for the query parameters:
+	 * Listens on WordPress `init` for the query parameters, checked in this
+	 * order:
+	 * - `?oasso_test=1` — admin "Test Connection" round trip
 	 * - `?oasso_sso=1`  — initiate SSO with an IdP
-	 * - `?oasso_acs=1`  — Assertion Consumer Service (process SAML response)
+	 * - any protocol engine's login callback query var, resolved via the
+	 *   {@see Protocol_Registry} — e.g. `?oasso_acs=1` for SAML
 	 * - `?oasso_slo=1`  — Single Logout endpoint (IdP-initiated)
 	 *
 	 * @since 1.0.0
+	 * @since 3.0.0 The SAML ACS route (`?oasso_acs=1`) is now resolved
+	 *              through Protocol_Registry instead of being hard-coded
+	 *              here, so a new protocol engine never requires editing
+	 *              this method. Precedence is otherwise unchanged from
+	 *              pre-2.8.0: test, then sso, then (now via the registry)
+	 *              acs, then slo — so a request carrying both oasso_acs=1
+	 *              and oasso_slo=1 still resolves as ACS, as it always has.
 	 *
 	 * @return void
 	 */
 	public function handle_endpoints(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- These are public SAML endpoints; IdPs cannot generate WP nonces.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- These are public protocol endpoints; IdPs cannot generate WP nonces.
 		if ( isset( $_GET['oasso_test'] ) && '1' === $_GET['oasso_test'] ) {
 			$this->handle_test_initiate();
-		} elseif ( isset( $_GET['oasso_sso'] ) && '1' === $_GET['oasso_sso'] ) {
+			return;
+		}
+
+		if ( isset( $_GET['oasso_sso'] ) && '1' === $_GET['oasso_sso'] ) {
 			$this->handle_sso_initiate();
-		} elseif ( isset( $_GET['oasso_acs'] ) && '1' === $_GET['oasso_acs'] ) {
-			$this->handle_acs();
-		} elseif ( isset( $_GET['oasso_slo'] ) && '1' === $_GET['oasso_slo'] ) {
+			return;
+		}
+
+		// Every protocol's login callback routes through the registry, so
+		// adding a protocol never edits this method. This is checked before
+		// oasso_slo below to preserve the original precedence: a request
+		// carrying both oasso_acs=1 and oasso_slo=1 resolves as ACS, exactly
+		// as the old hard-coded elseif chain did.
+		$engine = Protocol_Registry::resolve_callback( wp_unslash( $_GET ) );
+
+		if ( $engine instanceof Protocol_Engine ) {
+			if ( 'saml' === $engine->get_protocol() ) {
+				// The SAML ACS carries orchestration this release deliberately
+				// does not disturb: the A5 uniform failure-timing floor, the
+				// test-mode relay state, and issuer-based IdP resolution.
+				$this->handle_acs();
+				return;
+			}
+
+			$this->handle_protocol_callback( $engine );
+			return;
+		}
+
+		// IdP-initiated SLO is SAML-only — LogoutRequest has no OIDC
+		// counterpart in this release (back-channel logout is deferred),
+		// so it stays an explicit route rather than an interface method.
+		if ( isset( $_GET['oasso_slo'] ) && '1' === $_GET['oasso_slo'] ) {
 			$this->handle_idp_slo();
+			return;
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	}
+
+	/**
+	 * Shared callback handler for non-SAML protocol engines.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @param Protocol_Engine $engine The engine that owns this callback.
+	 *
+	 * @return void Exits.
+	 */
+	private function handle_protocol_callback( Protocol_Engine $engine ): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Public protocol endpoint; the OP cannot generate a WP nonce. CSRF is covered by the state transient plus the browser-binding cookie (see OIDC_RP::assert_browser_binding()).
+		$request = array_map( 'sanitize_text_field', wp_unslash( $_GET ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$idp_slug = $engine->resolve_idp_from_callback( $request );
+
+		if ( '' === $idp_slug ) {
+			wp_safe_redirect( oasso_login_error_url( __( 'This sign-in attempt has expired. Please try again.', 'open-access-sso' ) ) );
+			exit;
+		}
+
+		$idp_config = $this->idp_config->get( $idp_slug );
+		$idp_config = is_array( $idp_config ) ? $idp_config : array();
+		$started    = microtime( true );
+
+		// Scope of this try is deliberate: it wraps ONLY complete_login().
+		// Both redirects below sit outside it (one before the try, one
+		// inside the catch block) rather than inside a try that catches
+		// \Throwable — a redirect signals itself to the test harness by
+		// throwing, and a surrounding catch ( \Throwable ) would silently
+		// absorb that signal. See the comment on OssaWpRedirectException in
+		// tests/bootstrap.php.
+		try {
+			$sso_data = $engine->complete_login( $idp_slug, $request );
+		} catch ( \Throwable $e ) {
+			// \Throwable, not \Exception: an \Error escaping a protocol
+			// engine (e.g. a malformed OP response tripping a TypeError)
+			// must still hit the failure floor, the audit hook, and the
+			// redirect below — not bypass all three by propagating further.
+			//
+			// NOT forced (unlike handle_acs()'s SAML twin would be tempted
+			// to be, but isn't): Debug_Logger caps at 200 entries, FIFO, in
+			// one wp_options row, with no per-event-type quota. This
+			// callback is an unauthenticated endpoint — forcing this entry
+			// would let anyone flood the debug log with bad `state` values
+			// and evict every other diagnostic. The durable trail is
+			// Hook_API::fire_login_failed() below, which writes an
+			// Audit_Log row regardless of debug_mode; this entry is
+			// supplementary detail, gated the same way its SAML twin is.
+			Debug_Logger::log(
+				'oidc_login_failed',
+				$e->getMessage(),
+				array( 'idp_slug' => $idp_slug )
+			);
+
+			Hook_API::fire_login_failed( $e->getMessage(), $idp_slug, $idp_config );
+
+			// The same uniform failure-timing floor handle_acs() applies to
+			// SAML (A5), via its existing helper/global pair rather than a
+			// second implementation of the same defence — two floors that
+			// can drift apart is worse than one.
+			oasso_enforce_min_duration( $started, $this->resolve_failure_floor_ms( $idp_slug, $idp_config ) );
+
+			wp_safe_redirect( oasso_login_error_url( $e->getMessage() ) );
+			exit;
+		}
+
+		// Test-mode interception. The flag was set server-side, in the
+		// transaction transient OIDC_RP::start_login() wrote at initiate
+		// time (see its $test_mode parameter) — it never travelled through
+		// `state`, the redirect URL, or any value the OP or the browser
+		// could see or replay, so neither of them can forge or strip it.
+		// This is deliberately unlike SAML, whose test mode is encoded in
+		// RelayState and round-trips through the IdP — see
+		// is_test_mode_relay_state() — because that channel simply isn't
+		// available here: an OIDC provider echoes `state`, not an opaque
+		// site-chosen URL, back to the callback. Checked, and acted on,
+		// strictly before process_sso_login() below: a test-mode response
+		// must never create or sign in a user.
+		if ( ! empty( $sso_data['test_mode'] ) ) {
+			$this->handle_protocol_test_response( $sso_data, $idp_slug );
+			return;
+		}
+
+		$this->process_sso_login( $sso_data, $idp_slug, (string) ( $sso_data['relay_state'] ?? '' ) );
+	}
+
+	/**
+	 * Handle a test-mode callback from a non-SAML protocol engine.
+	 *
+	 * The OIDC counterpart to handle_test_response() below, but simpler:
+	 * SAML's version has two authentication paths because its ACS is a
+	 * cross-origin POST, which browsers can drop the WP auth cookie from
+	 * outside a ~2-minute SameSite=Lax carve-out — see the docblock on
+	 * handle_test_response() and the "Test-connection cookie bug" project
+	 * memory. The OIDC callback is a top-level GET redirect, which Lax
+	 * permits unconditionally, so the admin's session cookie is reliably
+	 * present here and only the direct is_user_logged_in() check is
+	 * needed. (This is also why OIDC_RP never sends response_mode=form_post
+	 * — see the comment on that in OIDC_RP::start_login().)
+	 *
+	 * Never creates a user and never logs anyone in: this is called
+	 * instead of process_sso_login(), not before or after it.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @param array  $sso_data Validated data from the engine's complete_login(),
+	 *                         with the same {name_id, name_id_format,
+	 *                         session_index, attributes} shape SAML's test
+	 *                         path stores — see handle_test_response().
+	 * @param string $idp_slug The IdP slug this test was run against.
+	 *
+	 * @return void Exits after redirect.
+	 */
+	private function handle_protocol_test_response( array $sso_data, string $idp_slug ): void {
+		if ( ! is_user_logged_in() || ! current_user_can( 'manage_options' ) ) {
+			wp_safe_redirect( oasso_login_error_url( __( 'Test mode requires an active admin session.', 'open-access-sso' ) ) );
+			exit;
+		}
+
+		$user_id = get_current_user_id();
+
+		// Same shape handle_test_response() stores for SAML — the three
+		// screens that read oasso_test_results (attribute mapping, role
+		// mapping, WooCommerce) work unmodified for either protocol.
+		$test_result = array(
+			'idp_slug'       => $idp_slug,
+			'name_id'        => $sso_data['name_id'] ?? '',
+			'name_id_format' => $sso_data['name_id_format'] ?? '',
+			'session_index'  => $sso_data['session_index'] ?? '',
+			'attributes'     => $sso_data['attributes'] ?? array(),
+			'timestamp'      => time(),
+		);
+
+		$stored_results = get_user_meta( $user_id, 'oasso_test_results', true );
+		if ( ! is_array( $stored_results ) ) {
+			$stored_results = array();
+		}
+
+		$stored_results[ $idp_slug ] = $test_result;
+
+		update_user_meta( $user_id, 'oasso_test_results', $stored_results );
+		update_user_meta( $user_id, 'oasso_last_tested_idp', $idp_slug );
+
+		// Redirect to IdP list with test result expanded — same destination
+		// handle_test_response() uses for SAML.
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'        => 'open-access-sso',
+					'tab'         => 'idp',
+					'test_result' => $idp_slug,
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
 	}
 
 	/*
@@ -181,6 +378,8 @@ class Login_Handler implements Module_Interface {
 	 * from `$_GET['idp']` or falls back to the first enabled IdP.
 	 *
 	 * @since 1.0.0
+	 * @since 3.0.0 Wraps the engine's start_login() call in a \Throwable
+	 *              guard — see the comment on that try block below.
 	 *
 	 * @return void Exits after redirect or POST form output.
 	 */
@@ -218,12 +417,64 @@ class Login_Handler implements Module_Interface {
 
 		Debug_Logger::log( 'sso_initiated', 'SSO initiation started', array( 'idp_slug' => $idp_slug ) );
 
-		$saml_sp = new SAML_SP();
-		$result  = $saml_sp->create_authn_request( $idp_slug, $relay_state );
+		// Resolve through the registry rather than instantiating SAML_SP
+		// directly, so this works for whichever protocol the IdP declares.
+		$engine = Protocol_Registry::for_idp( $idp_slug );
 
-		$binding = $config['sso_binding'] ?? 'redirect';
+		if ( ! $engine instanceof Protocol_Engine ) {
+			wp_safe_redirect( oasso_login_error_url( __( 'That sign-in method is not available.', 'open-access-sso' ) ) );
+			exit;
+		}
 
-		if ( 'post' === $binding ) {
+		// Scope of this try is deliberate, mirroring handle_protocol_callback():
+		// it wraps ONLY the engine call. Both redirects below sit outside it
+		// — a redirect signals itself to the test harness by throwing, and a
+		// surrounding catch ( \Throwable ) would silently absorb that signal
+		// (see the comment on OssaWpRedirectException in tests/bootstrap.php).
+		try {
+			$result = $engine->start_login( $idp_slug, $relay_state );
+		} catch ( \Throwable $e ) {
+			// \Throwable, not \Exception: before this fix, ANY engine whose
+			// start_login() throws — an OIDC IdP between being saved and
+			// having discovery run (no authorization_endpoint yet), one with
+			// no client_id, one with a non-HTTPS endpoint, or a SAML IdP
+			// with no sso_url configured — turned wp-login.php into an
+			// uncaught-exception page for the WHOLE SITE whenever Force SSO
+			// sends every unauthenticated visitor here, on a host with no
+			// server logs to diagnose it from.
+			//
+			// NOT forced: matching handle_protocol_callback()'s SAML/OIDC
+			// callback twin, Debug_Logger's shared 200-entry FIFO must not
+			// be floodable from an endpoint reachable by anyone who can load
+			// wp-login.php. The durable trail is Hook_API::fire_login_failed()
+			// below, which writes an Audit_Log row regardless of debug_mode.
+			Debug_Logger::log(
+				'sso_initiate_failed',
+				$e->getMessage(),
+				array( 'idp_slug' => $idp_slug )
+			);
+
+			Hook_API::fire_login_failed( $e->getMessage(), $idp_slug, $config );
+
+			wp_safe_redirect( oasso_login_error_url( $e->getMessage() ) );
+			exit;
+		}
+
+		// Route on the ENGINE's own returned binding, not the admin-configured
+		// $config['sso_binding']: those can disagree, and only the engine's
+		// answer is safe to act on. SAML's start_login() always returns a
+		// binding that matches its config (see SAML_SP::encode_saml_message()),
+		// so this changes nothing for SAML — but an OIDC engine always
+		// returns 'redirect' (OIDC has no POST-binding concept) regardless of
+		// what $config['sso_binding'] says, and $config['sso_binding'] CAN be
+		// 'post' on an OIDC config: the settings form cannot set it, but
+		// Admin::apply_import_payload() passes an imported config straight
+		// through, so a crafted or foreign export can. Branching on
+		// $config['sso_binding'] here (rather than $result['binding']) would
+		// pass $result['saml_request'] — a key OIDC's start_login() never
+		// returns — to render_post_binding_form()'s non-nullable string
+		// parameter, a TypeError on every login attempt against that IdP.
+		if ( 'post' === ( $result['binding'] ?? 'redirect' ) ) {
 			// POST binding: output an auto-submit form.
 			$this->render_post_binding_form( $result['url'], $result['saml_request'], $relay_state );
 			exit;
@@ -280,13 +531,26 @@ class Login_Handler implements Module_Interface {
 	*/
 
 	/**
-	 * Initiate a test SSO flow for admins to inspect SAML attributes.
+	 * Initiate a test SSO flow for admins to inspect SAML attributes or
+	 * OpenID Connect claims.
 	 *
 	 * Triggered when `?oasso_test=1` is in the URL. Only available to
-	 * users with the `manage_options` capability. Reuses the standard
-	 * AuthnRequest flow but encodes test mode into the relay state.
+	 * users with the `manage_options` capability. Dispatches on the IdP's
+	 * configured protocol — see handle_test_initiate_saml() and
+	 * handle_test_initiate_oidc() below.
 	 *
 	 * @since 1.0.0
+	 * @since 3.0.0 Refused to run against an OIDC-protocol IdP outright.
+	 * @since 3.0.0 That refusal is gone. It rested on the assumption that
+	 *              an OIDC test connection could only be built by actually
+	 *              completing the authorization round trip and logging the
+	 *              admin in through the provider — but SAML's own test mode
+	 *              already disproves that: it completes a real round trip
+	 *              too, and stays safe by intercepting the response before
+	 *              it reaches process_sso_login() rather than by avoiding
+	 *              the round trip. handle_protocol_test_response() in
+	 *              class-login-handler.php applies the same intercept to
+	 *              the OIDC callback.
 	 *
 	 * @return void Exits after redirect or POST form output.
 	 */
@@ -325,6 +589,36 @@ class Login_Handler implements Module_Interface {
 			exit;
 		}
 
+		// Protocol-aware dispatch. Reads the config's own normalised
+		// `protocol` key (set by IdP_Config::get()) rather than sniffing
+		// for `sso_url`, which would misreport a half-configured SAML IdP
+		// as non-SAML.
+		if ( 'oidc' === ( $config['protocol'] ?? 'saml' ) ) {
+			$this->handle_test_initiate_oidc( $idp_slug );
+			return;
+		}
+
+		$this->handle_test_initiate_saml( $idp_slug );
+	}
+
+	/**
+	 * SAML half of handle_test_initiate().
+	 *
+	 * Encodes test mode into the relay state and records the admin's
+	 * identity in a side-channel transient, because SAML's ACS is a
+	 * cross-origin POST — see the docblock on handle_test_response() for
+	 * why that transient exists at all.
+	 *
+	 * @since 3.0.0 Extracted from handle_test_initiate() verbatim (no
+	 *              behaviour change) to make room for the OIDC dispatch
+	 *              above.
+	 *
+	 * @param string $idp_slug Target IdP slug. Caller has already confirmed
+	 *                         it exists, is enabled, and is SAML-protocol.
+	 *
+	 * @return void Exits after redirect or POST form output.
+	 */
+	private function handle_test_initiate_saml( string $idp_slug ): void {
 		// Build relay state with test mode indicator. The `oasso_test_mode=1`
 		// query param is the legacy detection signal — kept as a fallback for
 		// the case where the transient lookup (below) doesn't fire. The
@@ -365,15 +659,66 @@ class Login_Handler implements Module_Interface {
 			);
 		}
 
-		$binding = $config['sso_binding'] ?? 'redirect';
-
-		if ( 'post' === $binding ) {
+		// Route on the engine's own returned binding, not $config['sso_binding']
+		// — see the matching comment in handle_sso_initiate() for why. This
+		// path is guarded to SAML-only by the caller, so $result['binding']
+		// and $config['sso_binding'] agree today; reading the engine's
+		// answer keeps that true if this guard is ever loosened, rather
+		// than by coincidence.
+		if ( 'post' === ( $result['binding'] ?? 'redirect' ) ) {
 			$this->render_post_binding_form( $result['url'], $result['saml_request'], $relay_state );
 			exit;
 		}
 
 		// Redirect binding (default).
 		wp_redirect( $result['url'] ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirecting to external IdP SSO URL.
+		exit;
+	}
+
+	/**
+	 * OIDC half of handle_test_initiate().
+	 *
+	 * Runs the exact same authorization-code flow start_login() builds for
+	 * a real login — same PKCE, same nonce, same browser-binding cookie —
+	 * with test mode marked in the transaction transient rather than in
+	 * any value that leaves the server. See the $test_mode parameter on
+	 * {@see OIDC_RP::start_login()} for why that placement is what makes
+	 * the flag unforgeable, and handle_protocol_test_response() for where
+	 * the callback later reads it back.
+	 *
+	 * Deliberately no relay_state (passed as ''): the value plays no part
+	 * in test-mode detection here (unlike SAML's RelayState trick) and
+	 * handle_protocol_test_response() never uses it, so there is nothing
+	 * for it to carry.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @param string $idp_slug Target IdP slug. Caller has already confirmed
+	 *                         it exists, is enabled, and is OIDC-protocol.
+	 *
+	 * @return void Exits after redirect.
+	 */
+	private function handle_test_initiate_oidc( string $idp_slug ): void {
+		$oidc_rp = new OIDC_RP();
+
+		try {
+			$result = $oidc_rp->start_login( $idp_slug, '', true );
+		} catch ( \Throwable $e ) {
+			// A half-configured OIDC IdP (no discovery run yet, no client
+			// ID) is a completely ordinary state for an admin to be testing
+			// FROM — that is exactly what this button exists to diagnose —
+			// so this reports back to the IdP list rather than surfacing a
+			// fatal error page, mirroring the other configuration-error
+			// redirects earlier in handle_test_initiate().
+			wp_safe_redirect(
+				admin_url( 'admin.php?page=open-access-sso&tab=idp&error=' . rawurlencode( $e->getMessage() ) )
+			);
+			exit;
+		}
+
+		// OIDC_RP::start_login() always returns the redirect binding — OIDC
+		// has no POST-binding concept — so there is no binding branch here.
+		wp_redirect( $result['url'] ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirecting to external IdP authorization endpoint.
 		exit;
 	}
 
@@ -489,8 +834,10 @@ class Login_Handler implements Module_Interface {
 			return;
 		}
 
-		// Process the login with the validated SAML data.
-		$this->process_saml_login( $saml_data, $idp_slug, $relay_state );
+		// Process the login with the validated SAML data. Calls the
+		// protocol-neutral method directly — internal code has no reason
+		// to route through the deprecated process_saml_login() wrapper.
+		$this->process_sso_login( $saml_data, $idp_slug, $relay_state );
 	}
 
 	/**
@@ -678,19 +1025,20 @@ class Login_Handler implements Module_Interface {
 	 * 9. Redirect to relay state
 	 *
 	 * @since 1.0.0
+	 * @since 3.0.0 Renamed from process_saml_login(); protocol-neutral.
 	 *
-	 * @param array  $saml_data   Validated SAML data with keys: name_id, attributes, session_index.
-	 * @param string $idp_slug    The IdP slug that issued the assertion.
+	 * @param array  $sso_data    Validated data with keys: name_id, attributes, session_index.
+	 * @param string $idp_slug    The IdP that issued it.
 	 * @param string $relay_state The URL to redirect to after login.
 	 *
 	 * @return void Exits after redirect.
 	 */
-	public function process_saml_login( array $saml_data, string $idp_slug, string $relay_state = '' ): void {
+	public function process_sso_login( array $sso_data, string $idp_slug, string $relay_state = '' ): void {
 		$idp_config_data = $this->idp_config->get( $idp_slug );
 		$idp_config_arr  = is_array( $idp_config_data ) ? $idp_config_data : array();
-		$attributes      = $saml_data['attributes'] ?? array();
-		$name_id         = $saml_data['name_id'] ?? '';
-		$session_index   = $saml_data['session_index'] ?? '';
+		$attributes      = $sso_data['attributes'] ?? array();
+		$name_id         = $sso_data['name_id'] ?? '';
+		$session_index   = $sso_data['session_index'] ?? '';
 		$is_new_user     = false;
 
 		// Inject NameID as a virtual attribute so mapping rules can reference it.
@@ -813,6 +1161,14 @@ class Login_Handler implements Module_Interface {
 		update_user_meta( $user_id, 'oasso_name_id', $name_id );
 		update_user_meta( $user_id, 'oasso_session_index', $session_index );
 
+		// Retained solely to serve as the RP-initiated logout id_token_hint;
+		// handle_logout() deletes it the moment logout runs, so it never
+		// outlives the session it authenticated. Only OIDC's complete_login()
+		// returns this key, so the SAML path leaves it untouched.
+		if ( ! empty( $sso_data['id_token'] ) ) {
+			update_user_meta( $user_id, 'oasso_oidc_id_token', $sso_data['id_token'] );
+		}
+
 		// Step 7: Attribute mapping placeholder (Wave 3).
 		/**
 		 * Apply SAML attributes to the WordPress user profile.
@@ -885,6 +1241,19 @@ class Login_Handler implements Module_Interface {
 
 		wp_safe_redirect( $redirect_to );
 		exit;
+	}
+
+	/**
+	 * @since      1.0.0
+	 * @deprecated 3.0.0 Use process_sso_login().
+	 *
+	 * @param array  $saml_data   Validated SAML data.
+	 * @param string $idp_slug    The IdP slug.
+	 * @param string $relay_state Post-login redirect URL.
+	 * @return void
+	 */
+	public function process_saml_login( array $saml_data, string $idp_slug, string $relay_state = '' ): void {
+		$this->process_sso_login( $saml_data, $idp_slug, $relay_state );
 	}
 
 	/*
@@ -1428,10 +1797,22 @@ class Login_Handler implements Module_Interface {
 	/**
 	 * Handle SP-initiated Single Logout (SLO) when a user logs out of WordPress.
 	 *
-	 * Hooked to `wp_logout`. If the user logged in via SAML and the IdP
-	 * has an SLO URL configured, a LogoutRequest is sent to the IdP.
+	 * Hooked to `wp_logout`, at a priority Audit_Log::on_logout() (priority 5)
+	 * is deliberately ordered ahead of — see that method's docblock — so the
+	 * `logout` audit row for this user is already written by the time either
+	 * branch below can `exit()` mid-request.
+	 *
+	 * By the time this fires, WordPress has already destroyed the local
+	 * session and cleared the auth cookie (wp_logout() does that BEFORE
+	 * firing the `wp_logout` action). Both branches below only ever build a
+	 * redirect to the provider to end ITS session too; a failure in either
+	 * is caught and logged rather than left to disrupt the WordPress logout
+	 * that has already happened.
 	 *
 	 * @since 1.0.0
+	 * @since 3.0.0 Added the OIDC RP-initiated logout branch, dispatched
+	 *              through Protocol_Registry so this method needs no
+	 *              per-protocol knowledge beyond the initial split.
 	 *
 	 * @param int $user_id The ID of the user logging out.
 	 *
@@ -1447,6 +1828,18 @@ class Login_Handler implements Module_Interface {
 		$idp_slug = get_user_meta( $user_id, 'oasso_idp', true );
 
 		if ( empty( $idp_slug ) ) {
+			return;
+		}
+
+		$engine = Protocol_Registry::for_idp( $idp_slug );
+
+		// OIDC has its own contract (start_logout() may legitimately return
+		// no redirect at all) and its own hint to clean up, so it gets its
+		// own branch rather than being folded into the SAML-shaped code
+		// below, which keys off `slo_url` — a config key OIDC configs don't
+		// have.
+		if ( $engine instanceof Protocol_Engine && 'oidc' === $engine->get_protocol() ) {
+			$this->handle_oidc_logout( $engine, $idp_slug, (int) $user_id );
 			return;
 		}
 
@@ -1478,6 +1871,71 @@ class Login_Handler implements Module_Interface {
 			}
 		} catch ( \Exception $e ) {
 			// SLO failure should not prevent WordPress logout.
+			Debug_Logger::log( 'slo_error', $e->getMessage() );
+		}
+	}
+
+	/**
+	 * RP-initiated logout for an OIDC-protocol IdP.
+	 *
+	 * The OIDC mirror of the SAML branch in handle_logout(): both only ever
+	 * try to end the provider's session after WordPress has already ended
+	 * its own. They differ in one deliberate way — start_logout() here may
+	 * return an empty array rather than throw when the OP simply offers no
+	 * end_session_endpoint, per {@see Protocol_Engine::start_logout()}'s
+	 * documented contract. That is not a failure, so it produces no
+	 * Debug_Logger entry: there is nowhere to redirect to, and the user is
+	 * already signed out locally.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @param Protocol_Engine $engine   The OIDC engine handling this IdP.
+	 * @param string          $idp_slug The IdP slug.
+	 * @param int             $user_id  The user who was just logged out locally.
+	 *
+	 * @return void Exits after redirect, if a redirect is issued.
+	 */
+	private function handle_oidc_logout( Protocol_Engine $engine, string $idp_slug, int $user_id ): void {
+		// The raw ID token is retained only to serve as the id_token_hint
+		// below; it must not outlive the session it authenticated, so it is
+		// deleted here regardless of what happens next.
+		$id_token = (string) get_user_meta( $user_id, 'oasso_oidc_id_token', true );
+		delete_user_meta( $user_id, 'oasso_oidc_id_token' );
+
+		try {
+			$logout = $engine->start_logout(
+				$idp_slug,
+				array(
+					'id_token'    => $id_token,
+					// Deliberately NOT get_logout_return_url() (the referer)
+					// here — do not "fix" this to match the SAML branch
+					// above. RP-Initiated Logout requires
+					// post_logout_redirect_uri to be an EXACT match against
+					// what the admin registered at the OP, and
+					// admin/views/partials/idp-fields-oidc.php tells the
+					// admin to register home_url('/') — a stable value,
+					// unlike the referer (typically wp-admin/ when logging
+					// out from the admin bar), which the admin was never
+					// told to register at all. Sending anything else makes
+					// Okta, Entra, Keycloak and NAM all reject the request:
+					// the user is signed out of WordPress locally but lands
+					// on the provider's error page instead of completing
+					// RP-initiated logout. SAML's RelayState, in the branch
+					// above, legitimately wants the referer — that is a
+					// different mechanism with no exact-match requirement —
+					// so get_logout_return_url() itself must not change.
+					'relay_state' => home_url( '/' ),
+				)
+			);
+
+			if ( ! empty( $logout['url'] ) && 'redirect' === ( $logout['binding'] ?? '' ) ) {
+				wp_redirect( $logout['url'] ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- OP URL is external.
+				exit;
+			}
+		} catch ( \Exception $e ) {
+			// A genuinely unusable configuration (e.g. a non-HTTPS
+			// end_session_endpoint) must not block the WordPress logout
+			// that has already happened.
 			Debug_Logger::log( 'slo_error', $e->getMessage() );
 		}
 	}

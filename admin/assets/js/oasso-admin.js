@@ -24,6 +24,7 @@
 		initMediaPicker();
 		initRedirectRules();
 		initColorSync();
+		initProtocolToggle();
 		initCertStrategyToggle();
 		initCertCheckNow();
 		initAttrMappingDelegation();
@@ -438,6 +439,56 @@
 				colorPicker.value = hexInput.value;
 			}
 		} );
+	}
+
+	/* -----------------------------------------------------------------------
+	 * Protocol Field Set Toggle (Add New IdP screen only)
+	 * -------------------------------------------------------------------- */
+
+	/**
+	 * On the "Add New IdP" screen, page-idp-edit.php renders BOTH the SAML
+	 * and OIDC field sets (each once, in its own <tbody>) so this can show
+	 * whichever one matches the currently-selected protocol radio without a
+	 * round trip. An existing IdP has no protocol radios at all — protocol
+	 * is immutable there and only one field set is ever rendered server
+	 * side — so this is a no-op on the edit screen; the guard clause below
+	 * covers that rather than branching on a page identifier.
+	 *
+	 * Without JavaScript the OIDC <tbody> stays hidden via its plain HTML
+	 * `hidden` attribute (not applied by this function), so a no-JS admin
+	 * still sees a single, usable field set — the SAML one, matching the
+	 * SAML radio's default checked state — rather than both at once with
+	 * no way to choose.
+	 */
+	function initProtocolToggle() {
+		var radios = document.querySelectorAll( 'input[name="protocol"]' );
+		var panels = {
+			saml: document.getElementById( 'oasso-protocol-fields-saml' ),
+			oidc: document.getElementById( 'oasso-protocol-fields-oidc' )
+		};
+
+		if ( ! radios.length || ! panels.saml || ! panels.oidc ) {
+			return;
+		}
+
+		function sync() {
+			var selected = 'saml';
+			radios.forEach( function ( radio ) {
+				if ( radio.checked ) {
+					selected = radio.value;
+				}
+			} );
+			panels.saml.hidden = ( 'oidc' === selected );
+			panels.oidc.hidden = ( 'oidc' !== selected );
+		}
+
+		radios.forEach( function ( radio ) {
+			radio.addEventListener( 'change', sync );
+		} );
+
+		// Reflect whichever radio the browser restored on a back/forward
+		// navigation (not necessarily the "checked" markup default).
+		sync();
 	}
 
 	/* -----------------------------------------------------------------------

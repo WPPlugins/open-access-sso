@@ -1,21 +1,21 @@
 === Open Access SSO ===
 Contributors: idgold
 Donate link: https://ko-fi.com/idgold
-Tags: sso, saml, single-sign-on, login, authentication
+Tags: sso, saml, oidc, single-sign-on, authentication
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 2.7.1
+Stable tag: 3.0.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Free, privacy-first SAML 2.0 single sign-on for WordPress. Role mapping, access control, multi-IdP. No premium tier, no tracking.
+Free, privacy-first SAML 2.0 and OpenID Connect single sign-on for WordPress. Role mapping, access control, multi-IdP. No premium tier, no tracking.
 
 == Description ==
 
 **Let your team sign in to WordPress with the company login they already use — one click, no extra password to manage, reset, or chase down.**
 
-Open Access SSO connects your WordPress site to the identity provider your organisation already runs, so people log in through your trusted corporate sign-in instead of juggling yet another WordPress password. It works with any standard SAML 2.0 identity provider — including Microsoft Entra ID (Azure AD), Okta, OneLogin, Keycloak, ADFS, Shibboleth, and NetIQ Access Manager (now OpenText) — and it's completely free and open-source, with no premium tier, no license key, and no upsell.
+Open Access SSO connects your WordPress site to the identity provider your organisation already runs, so people log in through your trusted corporate sign-in instead of juggling yet another WordPress password. It works with any standard SAML 2.0 identity provider — the plugin's mature, fully-featured protocol — and, new in this release, with OpenID Connect providers too. That covers Microsoft Entra ID (Azure AD), Okta, OneLogin, Auth0, Keycloak, ADFS, Shibboleth, and NetIQ Access Manager (now OpenText), and it's completely free and open-source, with no premium tier, no license key, and no upsell.
 
 Everything below is included. Nothing is locked, metered, or "Pro."
 
@@ -23,7 +23,7 @@ Everything below is included. Nothing is locked, metered, or "Pro."
 
 * **Free, forever.** Every feature ships in the GPLv2-or-later codebase — full role mapping, multi-IdP, access control, and more, at no cost. No paid plan, no per-site license, no feature gates.
 * **Privacy-first by design.** No telemetry, no analytics, no "phone home," and no external CDN. Your configuration never leaves your site.
-* **Works with the identity provider you already have.** Point-and-click setup for any standards-compliant SAML 2.0 IdP — no developer required for normal use.
+* **Works with the identity provider you already have.** Point-and-click setup for any standards-compliant SAML 2.0 or OpenID Connect provider — no developer required for normal use.
 * **Emergency admin access.** A built-in bypass lets an admin get back in even if SSO is misconfigured — through a constant in `wp-config.php` or a pre-set bypass key.
 * **Open and original.** A clean-room, from-scratch implementation you can read and audit.
 
@@ -160,10 +160,6 @@ No. Open Access SSO is an independent open-source project. It is not affiliated 
 
 Open Access SSO is actively developed. Here's what's planned next.
 
-= Coming next: OpenID Connect (OIDC) =
-
-Single sign-on with OpenID Connect identity providers, alongside the existing SAML 2.0 support — connect to OIDC-based providers using the same role mapping, attribute mapping, and access-control features you already use for SAML.
-
 = Under consideration =
 
 * Automated user provisioning and deprovisioning (SCIM)
@@ -182,6 +178,17 @@ Have a feature request? Open an issue on the project repository.
 4. Per-page access control in the editor - restrict by role or require SSO login.
 
 == Changelog ==
+
+= 3.0.0 =
+* New: OpenID Connect (OIDC) Relying Party support. Open Access SSO is no longer SAML-only — configure an OpenID Connect provider (for example Entra ID, Okta, Auth0, or Keycloak) as an Identity Provider alongside your existing SAML providers, using the same role mapping, attribute mapping, and access-control features you already use for SAML. Supply the issuer URL and use "Fetch from Discovery" to populate the provider's endpoints automatically; sign-in uses the authorization-code flow with PKCE.
+* New: OIDC claims map onto the same Attribute Mapping and Role Mapping screens SAML attributes already use — a claim name plays the role a SAML attribute name would — and UserInfo is merged in, so a claim a provider only exposes there (commonly `groups`) still reaches role mapping.
+* New: the multi-IdP selector (the login chooser and the `?idp=slug` link) treats SAML and OIDC providers alike, so a site can mix both protocols with no special configuration.
+* New: RP-initiated logout for OIDC providers that support it, alongside the existing SAML Single Logout.
+* New: Test Connection now works against an OIDC provider too, so you can discover the exact claim names your provider sends — some send non-obvious names such as `mail` or `emp_type` — before configuring Attribute Mapping, the same one-click check SAML has always had.
+* Security: ID tokens are verified only with asymmetric signature algorithms (RS256/384/512, PS256/384/512, ES256/384/512). There is no HMAC or "none"-algorithm code path to disable — not merely a check that refuses them, but no code path that could reach them.
+* Security: if UserInfo is configured for a provider, a fetch that fails during sign-in stops the sign-in rather than continuing with an incomplete set of claims — a timed-out HTTP call can never silently downgrade a user's role.
+* Security: the OIDC login transaction is bound to the browser that started it (a single-use, time-limited server-side transaction plus a same-site cookie), on top of PKCE and a nonce.
+* Behavior: SAML sign-in is unchanged. The OIDC engine only registers once at least one Identity Provider is configured with protocol OpenID Connect — a SAML-only site runs no new code path.
 
 = 2.7.1 =
 * Fix: signing out via SSO is now recorded in the audit log. No sign-out has ever appeared there. WordPress clears the current user before it announces the sign-out, so the audit entry was looking up a user that was already gone; and once Single Logout was switched on, the redirect to the identity provider ended the request before the audit step ran at all.
@@ -290,6 +297,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 3.0.0 =
+SAML behaviour is unchanged — this major version reflects the plugin's identity, not a compatibility break. OpenID Connect activates only when you add an OpenID Connect identity provider.
 
 = 2.7.1 =
 Diagnostics only, no behaviour change to sign-in. Signing out via SSO is now recorded in the audit log — it never was before — and a completed Single Logout is now recorded in the debug log.

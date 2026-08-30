@@ -4,6 +4,9 @@
  *
  * @package OpenAccessSSO
  * @since   1.0.0
+ * @since   3.0.0 Protocol-specific fields moved into admin/views/partials/
+ *                idp-fields-{saml,oidc}.php; this file now renders the
+ *                fields shared by every protocol plus the protocol switch.
  *
  * @var string     $idp_slug   The IdP slug (empty for new IdPs).
  * @var array|null $idp_config The existing IdP configuration, or null for new IdPs.
@@ -48,6 +51,12 @@ $defaults = array(
 
 $config = $is_edit ? wp_parse_args( $idp_config, $defaults ) : $defaults;
 
+// Computed once, here, so both the Metadata Import gate (SAML-only) below
+// and the protocol switch/lock further down in the form can read it —
+// hoisted above everything else that depends on it rather than left where
+// it was first needed, so there is exactly one place this is decided.
+$oasso_protocol = $config['protocol'] ?? 'saml';
+
 // Load redirect rules for this IdP (only on edit).
 $redirect_rules   = array();
 $redirect_default = '';
@@ -89,7 +98,11 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 
 	<h2><?php echo esc_html( $page_title ); ?></h2>
 
-	<!-- Metadata Import Section -->
+	<?php if ( 'saml' === $oasso_protocol ) : ?>
+	<!-- Metadata Import Section. SAML-only: metadata XML has no OIDC
+	     equivalent (OIDC discovery, on the OIDC fields partial, is the
+	     analogous action for that protocol), and handle_import_metadata()
+	     only ever touches SAML-specific fields. -->
 	<div class="oasso-section">
 		<h3><?php esc_html_e( 'Import from Metadata', 'open-access-sso' ); ?></h3>
 		<p class="description">
@@ -131,6 +144,7 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 	</div>
 
 	<hr>
+	<?php endif; ?>
 
 	<!-- Manual Configuration Form -->
 	<div class="oasso-section">
@@ -155,314 +169,89 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 					</td>
 				</tr>
 
-				<tr>
-					<th scope="row">
-						<label for="idp_entity_id"><?php esc_html_e( 'Entity ID', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<input type="url" name="idp_entity_id" id="idp_entity_id" class="regular-text"
-								value="<?php echo esc_attr( $config['entity_id'] ); ?>"
-								placeholder="https://idp.example.com/entity">
-							<p class="description"><?php esc_html_e( 'The IdP\'s unique SAML identifier (the Issuer value in its responses). It must match what the IdP sends exactly, or assertions are rejected.', 'open-access-sso' ); ?></p>
-					</td>
-				</tr>
-
-				<tr>
-					<th scope="row">
-						<label for="idp_metadata_url"><?php esc_html_e( 'Metadata URL', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<input type="url" name="idp_metadata_url" id="idp_metadata_url" class="regular-text"
-								value="<?php echo esc_attr( $config['metadata_url'] ?? '' ); ?>"
-								placeholder="https://idp.example.com/metadata">
-						<p class="description">
-							<?php esc_html_e( 'Optional. The IdP metadata endpoint, used by the Certificate Management checks below to detect a rotated signing certificate. This is usually a different URL from the Entity ID.', 'open-access-sso' ); ?>
-						</p>
-					</td>
-				</tr>
-
-				<tr>
-					<th scope="row">
-						<label for="idp_sso_url"><?php esc_html_e( 'SSO URL', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<input type="url" name="idp_sso_url" id="idp_sso_url" class="regular-text"
-								value="<?php echo esc_attr( $config['sso_url'] ); ?>"
-								placeholder="https://idp.example.com/sso">
-						<p class="description">
-							<?php esc_html_e( 'The IdP endpoint that this site sends the AuthnRequest to when starting login. Required for SSO to work.', 'open-access-sso' ); ?>
-						</p>
-					</td>
-				</tr>
-
-				<tr>
-					<th scope="row">
-						<label for="idp_slo_url"><?php esc_html_e( 'SLO URL', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<input type="url" name="idp_slo_url" id="idp_slo_url" class="regular-text"
-								value="<?php echo esc_attr( $config['slo_url'] ); ?>"
-								placeholder="https://idp.example.com/slo">
-						<p class="description">
-							<?php esc_html_e( 'The IdP endpoint used for Single Logout. Optional; leave blank to log users out of WordPress only without notifying the IdP.', 'open-access-sso' ); ?>
-						</p>
-					</td>
-				</tr>
-
-				<tr>
-					<th scope="row">
-						<label for="idp_certificate"><?php esc_html_e( 'X.509 Certificate', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<textarea name="idp_certificate" id="idp_certificate" rows="8" class="large-text code"
-									placeholder="<?php esc_attr_e( 'Paste the IdP X.509 certificate here (PEM format or base64 body only).', 'open-access-sso' ); ?>"><?php echo esc_textarea( $config['certificate'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'The IdP\'s public signing certificate, used to verify SAML response signatures. Paste a full PEM block (including the BEGIN/END lines) or just the base64 body. Importing metadata fills this in for you.', 'open-access-sso' ); ?></p>
-					</td>
-				</tr>
-
-				<?php if ( ! empty( $config['cert_fingerprint'] ) ) : ?>
-				<tr>
-					<th scope="row">
-						<?php esc_html_e( 'Certificate Fingerprint', 'open-access-sso' ); ?>
-					</th>
-					<td>
-						<code style="word-break: break-all;"><?php echo esc_html( $config['cert_fingerprint'] ); ?></code>
-						<p class="description"><?php esc_html_e( 'SHA-256 fingerprint of the currently stored certificate.', 'open-access-sso' ); ?></p>
-					</td>
-				</tr>
-				<?php endif; ?>
-
-				<tr>
-					<th scope="row">
-						<?php esc_html_e( 'Certificate Pinning', 'open-access-sso' ); ?>
-					</th>
-					<td>
-						<label for="idp_cert_pinned">
-							<input type="checkbox" name="idp_cert_pinned" id="idp_cert_pinned" value="1"
-									<?php checked( $config['cert_pinned'] ); ?>>
-							<?php esc_html_e( 'Pin this certificate', 'open-access-sso' ); ?>
-						</label>
-						<p class="description">
-							<?php esc_html_e( 'Pinning anchors this IdP to the fingerprint of the certificate on this form at the moment you save. Signature verification fails if the stored certificate ever stops matching that anchor, and automatic rotation (Auto Trust / Grace Period) is disabled — a rotated certificate is queued for your approval instead. Only explicit actions move the anchor: saving this form, approving a pending certificate, or re-importing metadata.', 'open-access-sso' ); ?>
-						</p>
-					</td>
-				</tr>
-
-				<?php if ( ! empty( $config['cert_pinned'] ) && ! empty( $config['pinned_fingerprint'] ) ) : ?>
-				<tr>
-					<th scope="row">
-						<?php esc_html_e( 'Pinned Fingerprint (anchor)', 'open-access-sso' ); ?>
-					</th>
-					<td>
-						<code style="word-break: break-all;"><?php echo esc_html( $config['pinned_fingerprint'] ); ?></code>
-						<p class="description"><?php esc_html_e( 'The fingerprint this IdP is anchored to. Compare it with the certificate fingerprint above; they match on a healthy install.', 'open-access-sso' ); ?></p>
-						<?php if ( ( $config['cert_fingerprint'] ?? '' ) !== $config['pinned_fingerprint'] ) : ?>
-						<p style="color: #d63638; font-weight: 600;">
-							<?php esc_html_e( 'Warning: the stored certificate does not match the pinned fingerprint. SAML sign-ins for this IdP will fail until you re-save this form (re-pin) or restore the anchored certificate.', 'open-access-sso' ); ?>
-						</p>
-						<?php endif; ?>
-					</td>
-				</tr>
-				<?php endif; ?>
-
-				<!-- Certificate Management -->
-				<tr>
-					<th colspan="2">
-						<h3 style="margin-bottom: 0;"><?php esc_html_e( 'Certificate Management', 'open-access-sso' ); ?></h3>
-					</th>
-				</tr>
-
-				<tr>
-					<th scope="row">
-						<label for="cert_rotation_strategy"><?php esc_html_e( 'Rotation Strategy', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<select name="cert_rotation_strategy" id="cert_rotation_strategy">
-							<option value="manual" <?php selected( $config['cert_rotation_strategy'], 'manual' ); ?>>
-								<?php esc_html_e( 'Manual', 'open-access-sso' ); ?>
-							</option>
-							<option value="auto_trust" <?php selected( $config['cert_rotation_strategy'], 'auto_trust' ); ?>>
-								<?php esc_html_e( 'Auto Trust', 'open-access-sso' ); ?>
-							</option>
-							<option value="grace_period" <?php selected( $config['cert_rotation_strategy'], 'grace_period' ); ?>>
-								<?php esc_html_e( 'Grace Period', 'open-access-sso' ); ?>
-							</option>
-							<option value="require_approval" <?php selected( $config['cert_rotation_strategy'], 'require_approval' ); ?>>
-								<?php esc_html_e( 'Require Approval', 'open-access-sso' ); ?>
-							</option>
-						</select>
-						<p id="oasso-pin-strategy-warning" style="color: #d63638; font-weight: 600; <?php echo ( ! empty( $config['cert_pinned'] ) && in_array( $config['cert_rotation_strategy'], array( 'auto_trust', 'grace_period' ), true ) ) ? '' : 'display:none;'; ?>">
-							<?php esc_html_e( 'This IdP is pinned — Auto Trust and Grace Period cannot rotate its certificate. A new certificate will be queued for your approval instead.', 'open-access-sso' ); ?>
-						</p>
-						<p class="description">
-							<?php esc_html_e( 'What to do when a new signing certificate is detected at the metadata URL. Manual: notify the admin and keep using the current certificate (re-import by hand). Auto Trust: replace the stored certificate immediately (overrides pinning — avoid for pinned IdPs). Grace Period: trust both old and new certificates for the number of days set below, then auto-promote the new one. Require Approval: queue the new certificate for you to approve under Pending Certificates before it is trusted (recommended for pinned IdPs).', 'open-access-sso' ); ?>
-						</p>
-					</td>
-				</tr>
-
-				<tr id="oasso-cert-grace-days-row" style="<?php echo 'grace_period' === $config['cert_rotation_strategy'] ? '' : 'display:none;'; ?>">
-					<th scope="row">
-						<label for="cert_grace_days"><?php esc_html_e( 'Grace Period Days', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<input type="number" name="cert_grace_days" id="cert_grace_days"
-							min="1" max="90" value="<?php echo absint( $config['cert_grace_days'] ); ?>"
-							class="small-text">
-						<p class="description">
-							<?php esc_html_e( 'Number of days both old and new certificates are trusted simultaneously during rotation (1–90).', 'open-access-sso' ); ?>
-						</p>
-					</td>
-				</tr>
-
-				<tr>
-					<th scope="row">
-						<label for="cert_rotation_cron"><?php esc_html_e( 'Automatic Check', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<select name="cert_rotation_cron" id="cert_rotation_cron">
-							<option value="disabled" <?php selected( $config['cert_rotation_cron'], 'disabled' ); ?>>
-								<?php esc_html_e( 'Disabled', 'open-access-sso' ); ?>
-							</option>
-							<option value="daily" <?php selected( $config['cert_rotation_cron'], 'daily' ); ?>>
-								<?php esc_html_e( 'Daily', 'open-access-sso' ); ?>
-							</option>
-							<option value="weekly" <?php selected( $config['cert_rotation_cron'], 'weekly' ); ?>>
-								<?php esc_html_e( 'Weekly', 'open-access-sso' ); ?>
-							</option>
-						</select>
-						<p class="description">
-							<?php esc_html_e( 'How often a scheduled background task fetches the Metadata URL above to look for a rotated certificate, applying the rotation strategy when one is found. Requires a Metadata URL to be set.', 'open-access-sso' ); ?>
-						</p>
-					</td>
-				</tr>
+				<?php
+				// Protocol is chosen once, at creation, and is immutable after
+				// that (Admin::handle_save_idp() enforces this server-side —
+				// the UI hiding the control below is not itself a check). The
+				// SAML-specific and OIDC-specific fields below live in their
+				// own partials so this file doesn't have to branch on
+				// protocol for every field; see admin/views/partials/.
+				// ($oasso_protocol itself is computed once, near the top of
+				// this file, before it is first needed by the Metadata
+				// Import gate.)
+				?>
 
 				<?php if ( $is_edit ) : ?>
+				<input type="hidden" name="protocol" value="<?php echo esc_attr( $oasso_protocol ); ?>" />
+				<?php else : ?>
 				<tr>
-					<th scope="row">
-						<?php esc_html_e( 'Check Now', 'open-access-sso' ); ?>
-					</th>
+					<th scope="row"><?php esc_html_e( 'Protocol', 'open-access-sso' ); ?></th>
 					<td>
-						<button type="button" class="button button-secondary oasso-cert-check-now"
-							data-slug="<?php echo esc_attr( $idp_slug ); ?>"
-							data-nonce="<?php echo esc_attr( wp_create_nonce( 'oasso-check-cert-' . $idp_slug ) ); ?>">
-							<?php esc_html_e( 'Check Certificate', 'open-access-sso' ); ?>
-						</button>
-						<span class="oasso-cert-check-result" style="margin-left: 10px;"></span>
-							<p class="description"><?php esc_html_e( 'Fetch the Metadata URL now and run the rotation strategy if a new certificate is found, without waiting for the scheduled check.', 'open-access-sso' ); ?></p>
-						<?php if ( ! empty( $config['last_cert_check'] ) ) : ?>
+						<label>
+							<input type="radio" name="protocol" value="saml" checked="checked" />
+							<?php esc_html_e( 'SAML 2.0', 'open-access-sso' ); ?>
+						</label><br />
+						<label>
+							<input type="radio" name="protocol" value="oidc" />
+							<?php esc_html_e( 'OpenID Connect', 'open-access-sso' ); ?>
+						</label>
 						<p class="description">
-							<?php
-							printf(
-								/* translators: %s: date/time of last check */
-								esc_html__( 'Last checked: %s', 'open-access-sso' ),
-								esc_html( $config['last_cert_check'] )
-							);
-							?>
+							<?php esc_html_e( 'This cannot be changed later. To switch protocol, delete this provider and add a new one.', 'open-access-sso' ); ?>
 						</p>
-						<?php endif; ?>
+						<noscript>
+							<p class="description">
+								<?php esc_html_e( 'JavaScript is required for the field set below to switch automatically when you choose a protocol. Without it, only the SAML 2.0 fields are shown here: to configure an OpenID Connect provider, save this form now, then edit the new provider — its OpenID Connect fields will then be shown.', 'open-access-sso' ); ?>
+							</p>
+						</noscript>
 					</td>
 				</tr>
 				<?php endif; ?>
 
-				<?php if ( ! empty( $config['pending_certificates'] ) ) : ?>
-				<tr>
-					<th scope="row">
-						<?php esc_html_e( 'Pending Certificates', 'open-access-sso' ); ?>
-					</th>
-					<td>
-						<p class="description"><?php esc_html_e( 'New certificates detected at the metadata URL that are awaiting a decision. Approve one to make it the active signing certificate; reject one to discard it and keep the current certificate.', 'open-access-sso' ); ?></p>
-							<table class="widefat striped">
-							<thead>
-								<tr>
-									<th><?php esc_html_e( 'Fingerprint', 'open-access-sso' ); ?></th>
-									<th><?php esc_html_e( 'Detected', 'open-access-sso' ); ?></th>
-									<th><?php esc_html_e( 'Status', 'open-access-sso' ); ?></th>
-									<th><?php esc_html_e( 'Actions', 'open-access-sso' ); ?></th>
-								</tr>
-							</thead>
-							<tbody>
-								<?php foreach ( $config['pending_certificates'] as $pending ) : ?>
-								<tr>
-									<td><code style="word-break:break-all;"><?php echo esc_html( $pending['fingerprint'] ?? '' ); ?></code></td>
-									<td><?php echo esc_html( $pending['detected_at'] ?? '' ); ?></td>
-									<td><?php echo esc_html( $pending['status'] ?? 'pending' ); ?></td>
-									<td>
-										<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" style="display:inline;">
-											<?php wp_nonce_field( 'oasso-cert-action-' . $idp_slug ); ?>
-											<input type="hidden" name="oasso_action" value="approve_cert">
-											<input type="hidden" name="idp_slug" value="<?php echo esc_attr( $idp_slug ); ?>">
-											<input type="hidden" name="cert_fingerprint" value="<?php echo esc_attr( $pending['fingerprint'] ?? '' ); ?>">
-											<button type="submit" class="button button-small button-primary">
-												<?php esc_html_e( 'Approve', 'open-access-sso' ); ?>
-											</button>
-										</form>
-										<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" style="display:inline; margin-left: 4px;">
-											<?php wp_nonce_field( 'oasso-cert-action-' . $idp_slug ); ?>
-											<input type="hidden" name="oasso_action" value="reject_cert">
-											<input type="hidden" name="idp_slug" value="<?php echo esc_attr( $idp_slug ); ?>">
-											<input type="hidden" name="cert_fingerprint" value="<?php echo esc_attr( $pending['fingerprint'] ?? '' ); ?>">
-											<button type="submit" class="button button-small">
-												<?php esc_html_e( 'Reject', 'open-access-sso' ); ?>
-											</button>
-										</form>
-									</td>
-								</tr>
-								<?php endforeach; ?>
-							</tbody>
-						</table>
-					</td>
-				</tr>
+				<?php
+				/*
+				 * On the "Add New IdP" screen the admin has not chosen a
+				 * protocol server-side yet — $oasso_protocol is only a
+				 * default — so BOTH partials are rendered, each once, in
+				 * its own <tbody> (a <table> may contain more than one;
+				 * the loose <tr>s elsewhere in this table are simply
+				 * wrapped in an anonymous one by the browser). oasso-admin.js's
+				 * initProtocolToggle() shows/hides them as the radio above
+				 * changes. Without JavaScript the OIDC tbody's `hidden`
+				 * attribute (a plain HTML attribute, not JS-applied) is
+				 * the only thing in effect, so the SAML fields are what
+				 * shows by default — matching the SAML radio being
+				 * checked by default above — and the noscript note points
+				 * a no-JS admin who wants OIDC at the save-then-edit path
+				 * that already works.
+				 *
+				 * Whichever tbody stays hidden is still submitted with the
+				 * form (the `hidden` attribute does not remove a field from
+				 * POST — only `disabled` does), but that cannot pollute
+				 * stored config: Admin::handle_save_idp() decides the
+				 * protocol for a new IdP from the single posted `protocol`
+				 * radio value alone, and only calls
+				 * collect_oidc_post_data() — the only path that reads any
+				 * oidc_* field — when that resolved protocol is 'oidc'.
+				 * The SAML-shaped top-level fields (entity_id, sso_url, …)
+				 * are stored regardless of protocol, same as before this
+				 * fix, but are simply never read back for an OIDC IdP.
+				 *
+				 * On an existing IdP nothing here changes: protocol is
+				 * immutable (enforced server-side, not just hidden in the
+				 * UI) and exactly one partial — the stored protocol's —
+				 * is rendered, same as before this fix.
+				 */
+				?>
+				<?php if ( $is_edit ) : ?>
+					<?php require __DIR__ . '/partials/idp-fields-' . ( 'oidc' === $oasso_protocol ? 'oidc' : 'saml' ) . '.php'; ?>
+				<?php else : ?>
+					<tbody id="oasso-protocol-fields-saml">
+						<?php require __DIR__ . '/partials/idp-fields-saml.php'; ?>
+					</tbody>
+					<tbody id="oasso-protocol-fields-oidc" hidden>
+						<?php require __DIR__ . '/partials/idp-fields-oidc.php'; ?>
+					</tbody>
 				<?php endif; ?>
-
-				<tr>
-					<th scope="row">
-						<label for="idp_sso_binding"><?php esc_html_e( 'SSO Binding', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<p class="description"><?php esc_html_e( 'How the AuthnRequest is sent to the SSO URL. HTTP-Redirect is the common default; choose HTTP-POST only if your IdP requires it. Match the binding the IdP advertises for its SSO endpoint.', 'open-access-sso' ); ?></p>
-							<select name="idp_sso_binding" id="idp_sso_binding">
-							<option value="redirect" <?php selected( $config['sso_binding'], 'redirect' ); ?>>
-								<?php esc_html_e( 'HTTP-Redirect', 'open-access-sso' ); ?>
-							</option>
-							<option value="post" <?php selected( $config['sso_binding'], 'post' ); ?>>
-								<?php esc_html_e( 'HTTP-POST', 'open-access-sso' ); ?>
-							</option>
-						</select>
-					</td>
-				</tr>
-
-				<tr>
-					<th scope="row">
-						<label for="idp_slo_binding"><?php esc_html_e( 'SLO Binding', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<p class="description"><?php esc_html_e( 'How logout messages are exchanged with the SLO URL. Only used when an SLO URL is set; match the binding the IdP advertises for its logout endpoint.', 'open-access-sso' ); ?></p>
-							<select name="idp_slo_binding" id="idp_slo_binding">
-							<option value="redirect" <?php selected( $config['slo_binding'], 'redirect' ); ?>>
-								<?php esc_html_e( 'HTTP-Redirect', 'open-access-sso' ); ?>
-							</option>
-							<option value="post" <?php selected( $config['slo_binding'], 'post' ); ?>>
-								<?php esc_html_e( 'HTTP-POST', 'open-access-sso' ); ?>
-							</option>
-						</select>
-					</td>
-				</tr>
-
-				<tr>
-					<th scope="row">
-						<label for="idp_nameid_format"><?php esc_html_e( 'NameID Format', 'open-access-sso' ); ?></label>
-					</th>
-					<td>
-						<p class="description"><?php esc_html_e( 'The NameID format this site requests for the user identifier in the AuthnRequest. It must be one the IdP supports. Email Address is the most common; persistent or transient formats supply an opaque ID rather than an email.', 'open-access-sso' ); ?></p>
-							<select name="idp_nameid_format" id="idp_nameid_format">
-							<?php foreach ( $nameid_formats as $value => $label ) : ?>
-								<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $config['nameid_format'], $value ); ?>>
-									<?php echo esc_html( $label ); ?>
-								</option>
-							<?php endforeach; ?>
-						</select>
-					</td>
-				</tr>
 
 				<tr>
 					<th scope="row">
@@ -554,9 +343,15 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 	<hr>
 	<div class="oasso-section">
 		<h3><?php esc_html_e( 'Attribute Mapping', 'open-access-sso' ); ?></h3>
-		<p class="description">
-			<?php esc_html_e( 'Map SAML assertion attributes from this IdP to WordPress user profile fields. Mapped values are written on each login; changing an existing user\'s email also requires the "Allow email overwrite" setting to be enabled. Run a Test Connection from the IdP list first to populate the attribute dropdowns with the exact names this IdP sends.', 'open-access-sso' ); ?>
-		</p>
+		<?php if ( 'oidc' === $oasso_protocol ) : ?>
+			<p class="description">
+				<?php esc_html_e( 'Map claims from this provider\'s ID token (and UserInfo response, if enabled above) to WordPress user profile fields. Mapped values are written on each login; changing an existing user\'s email also requires the "Allow email overwrite" setting to be enabled. Run a Test Connection from the IdP list first to populate the claim dropdowns with the exact names this provider sends — including any claim, such as group membership, that only arrives via UserInfo.', 'open-access-sso' ); ?>
+			</p>
+		<?php else : ?>
+			<p class="description">
+				<?php esc_html_e( 'Map SAML assertion attributes from this IdP to WordPress user profile fields. Mapped values are written on each login; changing an existing user\'s email also requires the "Allow email overwrite" setting to be enabled. Run a Test Connection from the IdP list first to populate the attribute dropdowns with the exact names this IdP sends.', 'open-access-sso' ); ?>
+			</p>
+		<?php endif; ?>
 
 		<?php
 		// Load existing mapping rules for this IdP.
@@ -595,7 +390,22 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 
 		<?php if ( ! $has_attr_known ) : ?>
 			<p class="description" style="color: #dba617;">
-				<?php esc_html_e( 'No test results found. Run a test connection from the IdP list to populate attribute dropdowns.', 'open-access-sso' ); ?>
+				<?php
+				if ( 'oidc' === $oasso_protocol ) {
+					// Was: "Claim names are not auto-discovered for OpenID
+					// Connect providers." That was true before Test
+					// Connection was extended to OIDC — "Fetch from
+					// discovery" (on the fields above) only confirms the
+					// provider's endpoints, it never learned claim names.
+					// It no longer is: Test Connection now runs a real
+					// authorization round trip, including the UserInfo
+					// merge, and records the claims it gets back for this
+					// screen to read — see Login_Handler::handle_test_initiate_oidc().
+					esc_html_e( 'No test results found. Run a Test Connection from the IdP list to populate the claim dropdowns with the exact names this provider sends, or enter a claim name manually below.', 'open-access-sso' );
+				} else {
+					esc_html_e( 'No test results found. Run a test connection from the IdP list to populate attribute dropdowns.', 'open-access-sso' );
+				}
+				?>
 			</p>
 		<?php endif; ?>
 
@@ -605,7 +415,11 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 			<input type="hidden" name="idp_slug" value="<?php echo esc_attr( $idp_slug ); ?>" />
 
 			<?php
-			// Set up variables for the shared partial.
+			// Set up variables for the shared partial. $oasso_protocol is
+			// already in scope (computed near the top of this file) — passed
+			// through explicitly rather than left for the partial to infer,
+			// so the partial's copy can never drift from what this screen
+			// actually knows the provider's protocol to be.
 			$oasso_mapping_rules = $attr_mapping_rules;
 			$oasso_known_attrs   = $attr_known_attrs;
 			$oasso_has_known     = $has_attr_known;
@@ -646,7 +460,11 @@ $back_url = admin_url( 'admin.php?page=open-access-sso&tab=idp' );
 	window.oassoRedirectConfig = {
 		// knownAttrs are raw IdP-supplied SAML attribute NAMES captured by a Test
 		// Connection — untrusted. oasso_inline_json() hex-escapes < > & ' " so a
-		// name containing </script> cannot break out of this inline-script block;
+		// name containing a closing script tag cannot break out of this
+		// inline-script block (spelled out rather than written literally:
+		// wp_add_inline_script() greps its payload for that substring and
+		// emits a "called incorrectly" notice on every page load if it
+		// appears, even inside a comment);
 		// the JS still receives the exact name after JSON.parse. The runtime sink
 		// (buildAttrKeyCell in oasso-admin.js) escapes them again for innerHTML.
 		knownAttrs: <?php echo oasso_inline_json( $redirect_known_attrs ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- oasso_inline_json returns breakout-safe JSON. ?>,

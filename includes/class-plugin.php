@@ -20,6 +20,8 @@ require_once OASSO_PLUGIN_DIR . 'includes/class-cert-checker.php';
 require_once OASSO_PLUGIN_DIR . 'includes/class-block-visibility.php';
 require_once OASSO_PLUGIN_DIR . 'includes/class-media-restriction.php';
 require_once OASSO_PLUGIN_DIR . 'includes/class-media-relocator.php';
+require_once OASSO_PLUGIN_DIR . 'includes/interface-protocol-engine.php';
+require_once OASSO_PLUGIN_DIR . 'includes/class-protocol-registry.php';
 
 /**
  * Class Plugin
@@ -155,6 +157,40 @@ class Plugin {
 	}
 
 	/**
+	 * Register the protocol engines this site actually needs.
+	 *
+	 * SAML always registers. OIDC registers only when at least one
+	 * configured IdP declares it — so a pure-SAML site gains no OIDC
+	 * callback route and no new front-end surface at all, and there is no
+	 * module toggle an administrator could forget to flip.
+	 *
+	 * Deliberately NOT gated on `enabled`: an OP an administrator is still
+	 * setting up must remain testable (the admin "Test Connection" flow
+	 * needs the engine registered), and a disabled IdP is already refused
+	 * at login regardless of whether its engine is registered.
+	 *
+	 * Public and static so it is independently testable — Plugin's
+	 * constructor is private, and tests need to call this without booting
+	 * the whole singleton.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @return void
+	 */
+	public static function register_protocol_engines(): void {
+		Protocol_Registry::register( new SAML_SP() );
+
+		foreach ( oasso_get_idp_list() as $slug ) {
+			$config = oasso_get_idp_config( $slug );
+
+			if ( is_array( $config ) && 'oidc' === ( $config['protocol'] ?? 'saml' ) ) {
+				Protocol_Registry::register( new OIDC_RP() );
+				return; // One OIDC IdP is enough to justify registering the engine.
+			}
+		}
+	}
+
+	/**
 	 * Load feature modules.
 	 *
 	 * Each module is instantiated only when its corresponding class file
@@ -162,10 +198,16 @@ class Plugin {
 	 * Add new modules here as the plugin grows.
 	 *
 	 * @since 1.0.0
+	 * @since 3.0.0 Registers protocol engines with Protocol_Registry before
+	 *              Login_Handler, which now dispatches callbacks through it.
 	 *
 	 * @return void
 	 */
 	private function load_modules() {
+		// Register protocol engines before Login_Handler, which dispatches
+		// through the registry.
+		self::register_protocol_engines();
+
 		// Core: Login Handler — always loaded.
 		$this->register_module( new Login_Handler() );
 
@@ -451,6 +493,14 @@ class Plugin {
 	 * failure would manifest as silent SAML signature/decryption failures.
 	 *
 	 * @since 1.4.9
+	 * @since 3.0.0 Also checks the per-IdP OIDC client_secret decrypt-failure
+	 *              transient set by IdP_Config::decrypt_secrets(). That key
+	 *              is not in ENCRYPTED_SETTING_KEYS — it isn't a
+	 *              oasso_settings field, it's a per-slug IdP option — so it
+	 *              needs its own loop rather than folding into the one
+	 *              above. On a managed host with no DB or server-log access
+	 *              this notice is the only diagnostic surface, so a silent
+	 *              miss here means a silently broken OIDC login.
 	 *
 	 * @return void
 	 */
@@ -470,6 +520,25 @@ class Plugin {
 					/* translators: %s: settings key name */
 					__( 'Open Access SSO could not decrypt the stored value of "%s". Your WordPress AUTH_KEY may have been rotated. Re-enter this value on the Service Provider settings page to recover.', 'open-access-sso' ),
 					$key
+				)
+			);
+			echo '</p></div>';
+		}
+
+		// Per-IdP OIDC client_secret failures. Named per slug (never the
+		// secret or ciphertext itself — a slug isn't sensitive) so an admin
+		// running several IdPs knows exactly which one needs re-entry.
+		foreach ( oasso_get_idp_list() as $idp_slug ) {
+			if ( ! get_transient( 'oasso_decrypt_failed_client_secret_' . $idp_slug ) ) {
+				continue;
+			}
+
+			echo '<div class="notice notice-error"><p>';
+			echo esc_html(
+				sprintf(
+					/* translators: %s: IdP slug */
+					__( 'Open Access SSO could not decrypt the stored client secret for the identity provider "%s". Your WordPress AUTH_KEY may have been rotated. Re-enter the client secret on that provider\'s settings page to recover.', 'open-access-sso' ),
+					$idp_slug
 				)
 			);
 			echo '</p></div>';

@@ -31,9 +31,12 @@ class IdP_Config {
 	 * Default configuration keys and their initial values.
 	 *
 	 * @since 1.0.0
+	 * @since 3.0.0 Added `protocol`; visibility widened to public so views
+	 *              and tests can read the schema from one place.
 	 * @var array
 	 */
-	private const DEFAULTS = array(
+	public const DEFAULTS = array(
+		'protocol'         => 'saml',
 		'name'             => '',
 		'entity_id'        => '',
 		'metadata_url'     => '',
@@ -58,12 +61,73 @@ class IdP_Config {
 	);
 
 	/**
+	 * OIDC-specific configuration, nested under the `oidc` key.
+	 *
+	 * Nested rather than flattened so no OIDC key can ever shadow a SAML
+	 * one, and so sanitisation branches exactly once.
+	 *
+	 * @since 3.0.0
+	 * @var array
+	 */
+	public const OIDC_DEFAULTS = array(
+		'issuer'                       => '',
+		'discovery_url'                => '',
+		'client_id'                    => '',
+		'client_secret'                => '',
+		'client_auth'                  => 'client_secret_basic',
+		'scopes'                       => 'openid profile email',
+		'authorization_endpoint'       => '',
+		'token_endpoint'               => '',
+		'userinfo_endpoint'            => '',
+		'jwks_uri'                     => '',
+		'end_session_endpoint'         => '',
+		'jwks_cache'                   => array(),
+		'jwks_cache_ttl'               => 43200,
+		'jwks_last_refresh'            => 0,
+		'discovery_fetched_at'         => 0,
+		'id_token_signed_response_alg' => '',
+		'fetch_userinfo'               => true,
+		'claim_source_priority'        => 'userinfo',
+		'nameid_claim'                 => 'sub',
+		'pkce_method'                  => 'S256',
+	);
+
+	/**
+	 * Protocols this plugin can drive.
+	 *
+	 * @since 3.0.0
+	 * @var string[]
+	 */
+	public const VALID_PROTOCOLS = array( 'saml', 'oidc' );
+
+	/**
+	 * OIDC client authentication methods.
+	 *
+	 * @since 3.0.0
+	 * @var string[]
+	 */
+	public const VALID_CLIENT_AUTH = array( 'client_secret_basic', 'client_secret_post', 'none' );
+
+	/**
 	 * Valid binding types.
 	 *
 	 * @since 1.0.0
 	 * @var string[]
 	 */
 	private const VALID_BINDINGS = array( 'redirect', 'post' );
+
+	/**
+	 * Keys inside the `oidc` block that are encrypted at rest.
+	 *
+	 * Only genuine secrets. client_id is not one — it travels in the
+	 * authorization URL in plain sight, and encrypting it would obscure
+	 * diagnostics for no gain. Same reasoning that keeps the IdP's public
+	 * certificate out of ENCRYPTED_SETTING_KEYS.
+	 *
+	 * @since 3.0.0
+	 * @var string[]
+	 */
+	public const SECRET_OIDC_KEYS = array( 'client_secret' );
 
 	/**
 	 * Retrieve the configuration for a single IdP.
@@ -81,6 +145,19 @@ class IdP_Config {
 			return null;
 		}
 
+		// A config saved before 2.8.0 has no `protocol` key. Reading it as
+		// SAML here IS the migration — there is no upgrade routine, and an
+		// upgrade routine that never runs cannot fail.
+		if ( ! isset( $config['protocol'] ) || ! in_array( $config['protocol'], self::VALID_PROTOCOLS, true ) ) {
+			$config['protocol'] = 'saml';
+		}
+
+		// Since 2.8.0: the stored option may hold an encrypted client_secret.
+		// Every reader — including oasso_get_idp_config() and
+		// Protocol_Registry::for_idp() via that helper — goes through this
+		// accessor, so this is the one place plaintext needs to reappear.
+		$config = self::decrypt_secrets( $config, $slug );
+
 		return $config;
 	}
 
@@ -91,6 +168,10 @@ class IdP_Config {
 	 * adds the slug to the IdP list if it is not already present.
 	 *
 	 * @since 1.0.0
+	 * @since 3.0.0 Locks `protocol` to its stored value for an existing IdP,
+	 *              regardless of what `$data` carries — the single choke
+	 *              point every caller (form save, import, and any future
+	 *              one) funnels through.
 	 *
 	 * @param string $slug The IdP slug.
 	 * @param array  $data Configuration data (see DEFAULTS for valid keys).
@@ -106,8 +187,33 @@ class IdP_Config {
 
 		// Merge with existing config (if updating) or defaults (if new).
 		$existing = $this->get( $slug );
-		$base     = is_array( $existing ) ? $existing : self::DEFAULTS;
-		$config   = $this->sanitize_config( wp_parse_args( $data, $base ) );
+
+		// Protocol is immutable once an IdP exists. Admin::handle_save_idp()
+		// already enforced this for its own form submission by reading
+		// protocol from storage rather than $_POST — but that guard lived in
+		// one caller, and Admin::apply_import_payload() passed an imported
+		// config's protocol straight through, letting an import flip an
+		// existing SAML IdP to OIDC (or back). That strands fields the other
+		// protocol never populates (sso_url/certificate vs.
+		// client_id/endpoints) and lets a user previously linked by
+		// (name_id, idp_slug) become matchable under the other protocol's
+		// identity claim — the half-migrated state this plugin's design
+		// deliberately disallows. Locking it here, in the one place every
+		// caller's save() call funnels through, closes it for every caller
+		// at once rather than requiring each one to remember its own guard.
+		if ( is_array( $existing ) ) {
+			$data['protocol'] = $existing['protocol'];
+		}
+
+		$base   = is_array( $existing ) ? $existing : self::DEFAULTS;
+		$config = $this->sanitize_config( wp_parse_args( $data, $base ) );
+
+		// Encrypt secrets at the single choke point rather than through
+		// per-slug option filters: save() is what ADDS a new slug to the
+		// list, so a filter registered from that list at boot would not yet
+		// exist for a brand-new IdP — and the very first save would write
+		// the secret in plaintext.
+		$config = self::encrypt_secrets( $config );
 
 		$saved = update_option( 'oasso_idp_' . $slug, $config );
 
@@ -465,6 +571,9 @@ class IdP_Config {
 	private function sanitize_config( array $config ): array {
 		$sanitized = array();
 
+		$protocol              = (string) ( $config['protocol'] ?? 'saml' );
+		$sanitized['protocol'] = in_array( $protocol, self::VALID_PROTOCOLS, true ) ? $protocol : 'saml';
+
 		$sanitized['name']         = sanitize_text_field( $config['name'] ?? '' );
 		$sanitized['entity_id']    = sanitize_text_field( $config['entity_id'] ?? '' );
 		$sanitized['metadata_url'] = esc_url_raw( $config['metadata_url'] ?? '' );
@@ -561,7 +670,82 @@ class IdP_Config {
 		$last_check                    = sanitize_text_field( $config['last_cert_check'] ?? '' );
 		$sanitized['last_cert_check']  = preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/', $last_check ) ? $last_check : '';
 
+		// Only an OIDC IdP carries an OIDC block; a SAML IdP must not grow
+		// an empty one, or exports and diffs become noise.
+		if ( 'oidc' === $sanitized['protocol'] ) {
+			$sanitized['oidc'] = $this->sanitize_oidc_config( (array) ( $config['oidc'] ?? array() ) );
+		}
+
 		return $sanitized;
+	}
+
+	/**
+	 * Sanitise the nested OIDC configuration.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @param array $oidc Raw OIDC configuration.
+	 *
+	 * @return array Sanitised, with every OIDC_DEFAULTS key present.
+	 */
+	private function sanitize_oidc_config( array $oidc ): array {
+		$in  = wp_parse_args( $oidc, self::OIDC_DEFAULTS );
+		$out = array();
+
+		// Issuer identity and endpoints. esc_url_raw keeps the scheme check
+		// honest; the HTTPS requirement is enforced at fetch time so an
+		// admin can still save a half-finished config.
+		$out['issuer']        = esc_url_raw( (string) $in['issuer'] );
+		$out['discovery_url'] = esc_url_raw( (string) $in['discovery_url'] );
+
+		foreach ( array( 'authorization_endpoint', 'token_endpoint', 'userinfo_endpoint', 'jwks_uri', 'end_session_endpoint' ) as $endpoint ) {
+			$out[ $endpoint ] = esc_url_raw( (string) $in[ $endpoint ] );
+		}
+
+		$out['client_id'] = sanitize_text_field( (string) $in['client_id'] );
+
+		// NOT sanitised: a client secret is opaque bytes chosen by the OP.
+		// sanitize_text_field() strips characters that are legal in one and
+		// would silently corrupt it. Encrypted at rest in save() (Task 6).
+		$out['client_secret'] = (string) $in['client_secret'];
+
+		$client_auth        = (string) $in['client_auth'];
+		$out['client_auth'] = in_array( $client_auth, self::VALID_CLIENT_AUTH, true ) ? $client_auth : 'client_secret_basic';
+
+		// Scopes: space-delimited tokens, `openid` always present because
+		// without it the OP is not doing OIDC at all.
+		$scopes = preg_split( '/\s+/', (string) $in['scopes'], -1, PREG_SPLIT_NO_EMPTY );
+		$scopes = array_values( array_unique( array_filter( (array) $scopes, static fn( $s ) => (bool) preg_match( '/^[\x21\x23-\x5B\x5D-\x7E]+$/', $s ) ) ) );
+		if ( ! in_array( 'openid', $scopes, true ) ) {
+			array_unshift( $scopes, 'openid' );
+		}
+		$out['scopes'] = implode( ' ', $scopes );
+
+		// OIDC_Token::ALLOWED_ALGORITHMS is the single canonical allowlist —
+		// asymmetric algorithms only, no HMAC, no `none`. Sanitisation here
+		// must defer to it rather than keep its own copy, or the two can
+		// drift and this form could accept an algorithm the verifier would
+		// never implement (or vice versa).
+		$alg                                  = strtoupper( sanitize_text_field( (string) $in['id_token_signed_response_alg'] ) );
+		$out['id_token_signed_response_alg']  = in_array( $alg, OIDC_Token::ALLOWED_ALGORITHMS, true ) ? $alg : '';
+
+		$priority                     = (string) $in['claim_source_priority'];
+		$out['claim_source_priority'] = in_array( $priority, array( 'userinfo', 'id_token' ), true ) ? $priority : 'userinfo';
+
+		$out['nameid_claim']   = sanitize_text_field( (string) $in['nameid_claim'] );
+		$out['nameid_claim']   = '' !== $out['nameid_claim'] ? $out['nameid_claim'] : 'sub';
+		$out['fetch_userinfo'] = (bool) $in['fetch_userinfo'];
+
+		// S256 only. `plain` exists in RFC 7636 and is worthless against the
+		// attack PKCE defends, so it is not offered.
+		$out['pkce_method'] = 'S256';
+
+		$out['jwks_cache']           = is_array( $in['jwks_cache'] ) ? $in['jwks_cache'] : array();
+		$out['jwks_cache_ttl']       = max( 300, min( 604800, (int) $in['jwks_cache_ttl'] ) );
+		$out['jwks_last_refresh']    = (int) $in['jwks_last_refresh'];
+		$out['discovery_fetched_at'] = (int) $in['discovery_fetched_at'];
+
+		return $out;
 	}
 
 	/**
@@ -651,5 +835,74 @@ class IdP_Config {
 		for ( $i = 0; $i < $nodes->length; $i++ ) {
 			yield $nodes->item( $i );
 		}
+	}
+
+	/**
+	 * Encrypt every key in SECRET_OIDC_KEYS before the config is persisted.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @param array $config IdP configuration.
+	 * @return array
+	 */
+	private static function encrypt_secrets( array $config ): array {
+		if ( ! isset( $config['oidc'] ) || ! is_array( $config['oidc'] ) ) {
+			return $config;
+		}
+
+		foreach ( self::SECRET_OIDC_KEYS as $key ) {
+			$value = $config['oidc'][ $key ] ?? '';
+
+			// Crypto::encrypt() returns '' for '' and refuses to double-wrap,
+			// so a read-modify-write round trip is stable.
+			if ( is_string( $value ) && '' !== $value ) {
+				$config['oidc'][ $key ] = Crypto::encrypt( $value );
+			}
+		}
+
+		return $config;
+	}
+
+	/**
+	 * Decrypt every key in SECRET_OIDC_KEYS when the config is read back.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @param array  $config IdP configuration.
+	 * @param string $slug   IdP slug, for the failure notice.
+	 * @return array
+	 */
+	private static function decrypt_secrets( array $config, string $slug ): array {
+		if ( ! isset( $config['oidc'] ) || ! is_array( $config['oidc'] ) ) {
+			return $config;
+		}
+
+		foreach ( self::SECRET_OIDC_KEYS as $key ) {
+			$value = $config['oidc'][ $key ] ?? '';
+
+			if ( ! is_string( $value ) || '' === $value || ! Crypto::is_encrypted( $value ) ) {
+				continue;
+			}
+
+			$plain = Crypto::decrypt( $value );
+
+			if ( null === $plain ) {
+				// Almost always a rotated AUTH_KEY/AUTH_SALT. Surface empty so
+				// the token exchange fails loudly with a clear error rather
+				// than sending ciphertext to the OP as if it were the secret.
+				// Plugin::render_decrypt_failure_notice() checks this exact
+				// transient key by name (it is not in ENCRYPTED_SETTING_KEYS,
+				// which is oasso_settings-only) and names this IdP slug in an
+				// admin notice — the same diagnostic surface the SP private
+				// key has had since 1.4.9, now genuinely extended to cover it.
+				set_transient( 'oasso_decrypt_failed_client_secret_' . $slug, 1, HOUR_IN_SECONDS );
+				$config['oidc'][ $key ] = '';
+				continue;
+			}
+
+			$config['oidc'][ $key ] = $plain;
+		}
+
+		return $config;
 	}
 }

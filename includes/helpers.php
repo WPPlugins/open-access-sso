@@ -156,13 +156,23 @@ function oasso_is_module_enabled( $module_slug ) {
  * Retrieve the configuration array for a specific Identity Provider.
  *
  * @since 1.0.0
+ * @since 3.0.0 Delegates to IdP_Config::get() instead of reading the option
+ *              raw. Since 2.8.0 the per-IdP option can hold an encrypted
+ *              client_secret, so every read has to go through the accessor
+ *              or callers (including Protocol_Registry::for_idp(), which
+ *              reads through this helper) would receive ciphertext.
  *
  * @param string $slug The IdP slug.
  *
  * @return mixed The IdP configuration array, or false if not found.
  */
 function oasso_get_idp_config( $slug ) {
-	return get_option( 'oasso_idp_' . $slug );
+	$config = ( new \OpenAccessSSO\IdP_Config() )->get( (string) $slug );
+
+	// Keep the false-on-missing return: existing callers test it loosely
+	// (e.g. `if ( ! oasso_get_idp_config( $slug ) )`), and changing that is a
+	// behaviour change this task has no reason to make.
+	return null === $config ? false : $config;
 }
 
 /**
@@ -788,4 +798,53 @@ function oasso_enforce_min_duration( float $started, int $floor_ms ): void {
 	if ( $remaining_us > 0 ) {
 		usleep( $remaining_us );
 	}
+}
+
+/*
+|--------------------------------------------------------------------------
+| Attribute Mapping Copy
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Column header for the Attribute Mapping table's first column.
+ *
+ * SAML calls this concept an "attribute"; OpenID Connect calls the same
+ * concept a "claim". Attribute_Mapper's rule shape (the `saml_attr` key in
+ * every mapping rule) is identical for both protocols — a claim name is
+ * simply mapped where a SAML attribute name would be — so only this label
+ * needs to track which protocol the IdP actually uses. Pulled out as a
+ * standalone function, rather than left as an inline ternary in the view,
+ * so it can be unit-tested without rendering admin markup.
+ *
+ * @since 3.0.0
+ *
+ * @param string $protocol 'saml' or 'oidc'. Anything else is treated as 'saml'.
+ *
+ * @return string Translated column label.
+ */
+function oasso_attr_mapping_column_label( string $protocol ): string {
+	return 'oidc' === $protocol
+		? __( 'Claim', 'open-access-sso' )
+		: __( 'SAML Attribute', 'open-access-sso' );
+}
+
+/**
+ * Placeholder text for a free-typed attribute/claim name field.
+ *
+ * The SAML example is a real ADFS claim-type URI — a reasonable example
+ * because SAML attribute names are often exactly this verbose. Showing an
+ * OIDC administrator that same URI would mislead rather than help: OIDC
+ * claim names are short, bare tokens (`email`, `groups`, ...).
+ *
+ * @since 3.0.0
+ *
+ * @param string $protocol 'saml' or 'oidc'. Anything else is treated as 'saml'.
+ *
+ * @return string Translated placeholder text.
+ */
+function oasso_attr_mapping_custom_placeholder( string $protocol ): string {
+	return 'oidc' === $protocol
+		? __( 'e.g. groups', 'open-access-sso' )
+		: __( 'e.g. http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress', 'open-access-sso' );
 }

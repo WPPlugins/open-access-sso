@@ -18,6 +18,11 @@
             "tests/"
         ]
     },
+    "autoload-dev": {
+        "psr-4": {
+            "OpenAccessSSO\\Tests\\Support\\": "tests/Support/"
+        }
+    },
     "config": {
         "optimize-autoloader": true,
         "sort-packages": true

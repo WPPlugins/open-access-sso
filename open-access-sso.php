@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Open Access SSO
  * Plugin URI:        https://codeberg.org/idgold/open-access-sso
- * Description:       Open-source SAML 2.0 SSO and access control. Map identity-provider attributes to WordPress roles. Multi-IdP, GPL-licensed.
- * Version:           2.7.1
+ * Description:       Open-source SAML 2.0 and OpenID Connect SSO with access control. Map identity-provider attributes and claims to WordPress roles. Multi-IdP, GPL-licensed.
+ * Version:           3.0.0
  * Requires at least: 6.0
  * Requires PHP:      8.1
  * Author:            idgold
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 |--------------------------------------------------------------------------
 */
 
-define( 'OASSO_VERSION', '2.7.1' );
+define( 'OASSO_VERSION', '3.0.0' );
 define( 'OASSO_PLUGIN_FILE', __FILE__ );
 define( 'OASSO_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'OASSO_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

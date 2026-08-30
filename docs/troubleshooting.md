@@ -1,12 +1,12 @@
 # Troubleshooting Guide
 
-This guide is for WordPress administrators running **Open Access SSO** (version 2.1.4 and later). It explains the plugin's two diagnostic logs and the Test Connection tool, walks through the most common SSO problems and their fixes, and ends with a checklist of what to capture before asking for help.
+This guide is for WordPress administrators running **Open Access SSO** (version 2.1.4 and later). It explains the plugin's two diagnostic logs and the Test Connection tool, walks through the most common SSO problems and their fixes for both protocols the plugin supports (SAML 2.0 and OpenID Connect), and ends with a checklist of what to capture before asking for help.
 
-The plugin is privacy-first: it sends **no** telemetry, analytics, or phone-home traffic and loads **no** external CDN assets. The only outbound HTTP requests are the admin-initiated IdP-metadata fetch and the opt-in per-IdP certificate-rotation cron that re-fetches that same metadata URL. All configuration is stored in `wp_options`; the SP private keys are encrypted at rest.
+The plugin is privacy-first: it sends **no** telemetry, analytics, or phone-home traffic and loads **no** external CDN assets. For a SAML IdP, the only outbound HTTP requests are the admin-initiated IdP-metadata fetch and the opt-in per-IdP certificate-rotation cron that re-fetches that same metadata URL. For an OpenID Connect provider, three more outbound calls exist during login itself — discovery, JWKS refresh, and (if enabled) UserInfo — see [section 3](#3-openid-connect-issues). All configuration is stored in `wp_options`; the SP private keys are encrypted at rest.
 
 A few conventions used throughout:
 
-- "SP" is your site (the SAML Service Provider); "IdP" is your identity provider (Entra ID / Azure AD, Okta, Google Workspace, OneLogin, Auth0, ADFS, Keycloak, Shibboleth, SimpleSAMLphp, PingFederate, NetIQ Access Manager (now OpenText), or any other SAML 2.0 IdP).
+- "SP" is your site as a SAML Service Provider; "RP" is your site as an OpenID Connect Relying Party. Either way, "IdP" is your identity provider — Entra ID / Azure AD, Okta, Google Workspace, OneLogin, Auth0, ADFS, Keycloak, Shibboleth, SimpleSAMLphp, PingFederate, NetIQ Access Manager (now OpenText), or any other SAML 2.0 IdP or OpenID Connect provider (OP).
 - The admin lives under a single top-level menu, **Open Access SSO**. Tabs referenced below (Dashboard, Identity Providers, Service Provider, Role Mapping, Access Control, Audit Log, Debug Log) are tabs on that page.
 - Settings shown with a backtick name (for example `require_audience`) are stored keys; the UI label is given alongside where one exists.
 
@@ -58,9 +58,11 @@ Test Connection lets an administrator run a complete SSO round-trip to the IdP a
 
 **Run it.** On the **Identity Providers** tab, use the Test link for the IdP you want to check. You must be logged in as an administrator (`manage_options`); the test endpoint is admin-only and nonce-protected.
 
-**What it does.** It issues a normal signed AuthnRequest, you authenticate at the IdP as usual, and the IdP posts the response back to the ACS endpoint. The plugin runs the **full** validation pipeline (signature, conditions, audience, expiry, replay, decryption) — so a test that *fails* tells you about the same problems a real login would hit. On success, instead of logging anyone in, it stores the returned **NameID**, **NameID format**, **SessionIndex**, and the full **attribute set** and redirects you back to the Identity Providers list with the result expanded. No WordPress session is created, no user is created or modified, and no roles are applied.
+**What it does.** For a SAML IdP, it issues a normal signed AuthnRequest, you authenticate at the IdP as usual, and the IdP posts the response back to the ACS endpoint. The plugin runs the **full** validation pipeline (signature, conditions, audience, expiry, replay, decryption) — so a test that *fails* tells you about the same problems a real login would hit. On success, instead of logging anyone in, it stores the returned **NameID**, **NameID format**, **SessionIndex**, and the full **attribute set** and redirects you back to the Identity Providers list with the result expanded. No WordPress session is created, no user is created or modified, and no roles are applied.
 
-Use Test Connection to confirm the IdP is actually sending the attributes you expect (for example a `groups` or `email` attribute) before you build attribute mappings or role rules against them.
+For an OpenID Connect provider, Test Connection runs the same **authorization code flow with PKCE** a real login uses — you authenticate at the provider, it redirects back to the plugin's callback, and the plugin exchanges the code for tokens, verifies the ID token's signature and claims, and (if UserInfo is enabled) fetches and merges it — the identical pipeline described in [section 3](#3-openid-connect-issues). It stores the resulting claim set the same way SAML stores its attribute set. This is the intended way to learn a provider's exact claim names — do not guess them.
+
+Use Test Connection to confirm the IdP is actually sending the attributes/claims you expect (for example a `groups` or `email`/`mail` attribute) before you build attribute mappings or role rules against them.
 
 > Note on browsers and cookies: the test result is tied to your admin identity at the moment you start the test, so it does not depend on your auth cookie surviving the cross-origin POST back from the IdP. If a test ever reports "Test mode requires an active admin session," start the test again from the admin (do not bookmark or reuse an old test link).
 
@@ -221,7 +223,157 @@ These are content-restriction behaviors that surprise admins. Here is the **curr
 
 ---
 
-## 3. Import-only escape hatches
+## 3. OpenID Connect issues
+
+OpenID Connect logins go through a different pipeline than SAML — authorization code
+exchange, ID token signature verification, claim validation, and (optionally) a
+UserInfo fetch — so its failures look different and land in the Debug Log under a
+different set of event names. This section covers those event names and the failure
+modes that come up in real deployments; §2 above still applies to anything that isn't
+protocol-specific (Force SSO lockouts, role-mapping mechanics, message size limits, and
+so on).
+
+### OpenID Connect debug log events
+
+On a managed host with no server-level logs, the Debug Log (§1.1 — turn on `debug_mode`
+first) is frequently the *only* diagnostic surface for an OpenID Connect failure. These
+are the events an OIDC login can write, and what each one means:
+
+| Event | Meaning |
+|---|---|
+| `oidc_op_error` | The provider refused the sign-in **before issuing a token** — it redirected back to the callback with an `error` parameter instead of a code. Usually a wrong redirect URI, client ID, or scope rejected at the authorization endpoint itself. |
+| `oidc_token_exchange_failed` | The code-for-token POST to the token endpoint was rejected. Usually a wrong client secret, a client-authentication method the provider doesn't accept, or (see item 1 below) a provider-side client misconfiguration reported in a non-JSON body. |
+| `oidc_login_failed` | A token was received but something afterward refused it — signature verification, claim validation (issuer, audience, nonce, expiry), or the subject claim was missing/malformed. This is a catch-all for anything that goes wrong inside the callback; it is only written while `debug_mode` is on, unlike the forced events above and below it, so if you need to see it, turn on Debug Logging *before* reproducing the failure. |
+| `oidc_userinfo_failed` | A UserInfo fetch was attempted and failed (transport error, non-200, unparsable body, or a `sub` mismatch). Sign-in is refused deliberately here — the plugin will not fall back to signing you in on the ID token's claims alone, because that would silently drop UserInfo-only claims (most commonly `groups`) and could silently downgrade a user to the default role. |
+| `oidc_userinfo_skipped` | `fetch_userinfo` is enabled but no UserInfo endpoint is configured for this provider. This is a configuration state, not a failure — login proceeds on the ID token's claims alone, but role mapping may be incomplete if the rules you wrote depend on a UserInfo-only claim. |
+| `oidc_jwks_refresh_failed` | The plugin could not fetch the provider's signing key set (JWKS). Login continues on the previously cached key set if one exists, so this is often a leading indicator rather than an immediate login failure — investigate before the cache fully ages out. |
+| `oidc_login_validated` | Success. The context records the **algorithm**, **key ID**, and — most usefully for troubleshooting — the full list of **claim names** the token (and UserInfo response, if fetched) carried. This is the quickest way to see exactly what a provider actually sends, faster than reading a raw token by hand. |
+
+Four of these (`oidc_op_error`, `oidc_token_exchange_failed`, `oidc_userinfo_failed`,
+`oidc_jwks_refresh_failed`) are written **regardless of whether Debug Logging is
+on** — they are rare, bounded events that the plugin forces into the log because they
+matter enough to always capture. The other three (`oidc_login_failed`,
+`oidc_userinfo_skipped`, `oidc_login_validated`) only appear while `debug_mode` is on,
+the same as the SAML events in §1.1.
+
+### 1. `client jwks is missing` (HTTP 400 at the token endpoint)
+
+**Symptom:** the token exchange fails immediately after an otherwise normal-looking
+sign-in at the provider. The Debug Log shows `oidc_token_exchange_failed` with a `body`
+context field containing the literal text `client jwks is missing` (not JSON — some
+providers, notably NetIQ Access Manager, return this as a plain-text HTTP 400 body
+rather than the `{"error": "..."}` shape most OPs use).
+
+**Cause:** the provider's client registration has **ID token encryption enabled**. When
+a client is registered to receive encrypted (JWE) ID tokens, the provider needs the
+client's own public key to encrypt to — that's what it means by "jwks is missing." Open
+Access SSO is a secret-authenticated confidential client with no keypair of its own, and
+it **does not support encrypted ID tokens**: it only ever verifies a signed ID token.
+There is nothing to configure on the plugin side that fixes this — the client simply
+cannot satisfy a provider that insists on encrypting to it.
+
+**Fix:** on the provider's client configuration, clear the **ID token encryption
+algorithm** (or equivalent "encrypt ID token" setting) so it issues a signed-only ID
+token. This is a provider-side setting; if you don't administer the provider yourself,
+this is the one thing to ask for specifically. This exact error has cost a real
+deployment an afternoon before the cause was identified — it is worth checking first,
+before deeper protocol debugging.
+
+### 2. The provider's discovery document can understate what it actually signs with
+
+**Symptom:** OpenID Connect logins work, but only until an administrator pins the **ID
+token signature algorithm** setting on the IdP edit screen to whatever the provider's
+discovery document advertises under `id_token_signing_alg_values_supported` — after
+which every login starts failing with *"This provider is pinned to signature algorithm
+…​but the token used …"*.
+
+**Cause:** a provider's discovery document is a *declaration*, not a guarantee, and it
+can lag what the provider actually does. One real-world example: NetIQ Access Manager's
+discovery document advertises `id_token_signing_alg_values_supported: ["RS256"]`, but
+the tokens it actually issues are signed with **RS512**. Left unset, this is harmless —
+the plugin's default is to accept **any** algorithm on its allowlist (RS256/384/512,
+PS256/384/512, ES256/384/512; see
+[Security and Hardening](security-and-hardening.md#5-openid-connect-280)) and simply
+records whichever one a given token used. Pinning the field to what discovery claims
+turns that mismatch into a hard failure on every login.
+
+**Fix:** leave **ID token signature algorithm** at its default (**"Any supported
+algorithm"**) unless you have a specific reason to pin it — for example, deliberately
+rejecting a downgrade to a weaker algorithm on a provider you know signs consistently.
+If a login is failing with a pinned-algorithm error, check `oidc_login_validated`
+entries from before the pin was set (or a fresh Test Connection) to see the algorithm
+actually in use, and either match the pin to that or remove the pin.
+
+### 3. Claim names vary and are rarely guessable
+
+**Symptom:** attribute mapping or role mapping rules never match anything, even though
+the provider is clearly issuing tokens (`oidc_login_validated` appears in the Debug
+Log).
+
+**Cause:** unlike SAML, where this plugin ships built-in defaults for the common
+Microsoft claim URIs, OpenID Connect claim names are provider-specific and often not
+what you'd guess. A representative example from an LDAP-backed NetIQ deployment: email
+arrives as `mail`, not `email`, alongside `cn`, custom claims such as `engFullName`,
+`hebFullName`, and `emp_type`, and group membership as `groups`. Nothing about the OIDC
+spec requires a provider to use `email`/`given_name`/`family_name` even when it has
+perfectly good equivalent data.
+
+**Fix:** don't guess. Run **Test Connection** (§1.3) for the IdP and read the exact
+claim names back from the result, or from a `oidc_login_validated` Debug Log entry's
+`claim_keys` context field — both show precisely what the provider sent for that login.
+Build Attribute Mapping and Role Mapping rules against those exact names.
+
+### 4. `redirect_uri` mismatch
+
+**Symptom:** the sign-in at the provider appears to succeed — you authenticate, and the
+browser is redirected back toward your site — but the token exchange fails with an HTTP
+400 from the token endpoint (`oidc_token_exchange_failed`, typically with an
+`invalid_grant` or `invalid_request` error).
+
+**Cause:** the `redirect_uri` the plugin sends in the token exchange must match, **byte
+for byte**, the one it sent in the original authorization request, and both must match
+what's registered at the provider — scheme, host, port, path, query string, and any
+trailing character, all identical. The plugin always uses the same value,
+`https://your-site.example/?oasso_oidc_cb=1` (see
+[Identity Provider Setup](identity-provider-setup.md#your-openid-connect-rp-details)),
+computed from your site's home URL — so this almost always means what's registered at
+the provider doesn't match that, most often because of an `http://` vs `https://`
+difference, a `www.` mismatch, a non-default port, or a stray trailing slash.
+
+**Fix:** open the IdP edit screen, copy the **Redirect URI** field exactly (use the Copy
+button rather than retyping it), and confirm it is registered at the provider
+character-for-character. If your site is reachable at more than one hostname (a `www`
+redirect, a staging alias), make sure the one WordPress actually resolves as its home
+URL is the one registered — that's the value the plugin computes and sends, regardless
+of which hostname the browser used to reach the login page.
+
+### 5. Roles are not being assigned (OIDC)
+
+**Symptom:** SSO users all land on the default role, even though Role Mapping has rules
+that should match, and the login itself succeeds (`oidc_login_validated` appears, no
+error).
+
+**Cause:** the most common cause specific to OpenID Connect is that the role rule keys
+on a claim — almost always `groups` — that the provider only ever includes in the
+**UserInfo** response, not in the ID token. This is the default behavior on **Entra ID**
+once a user belongs to more than roughly 150 groups (Entra omits `groups` from the ID
+token past that point) and on **Okta** generally (Okta commonly scopes `groups` to
+UserInfo only, not the ID token, unless specifically configured otherwise). If **Fetch
+the UserInfo endpoint** is turned off for that IdP, or no UserInfo endpoint is
+configured at all, the login still succeeds on the ID token's claims — quietly, with no
+error — and the role rule simply never sees the claim it's looking for.
+
+**Fix:** on the IdP edit screen, confirm **Fetch the UserInfo endpoint** is enabled and
+that a **UserInfo endpoint** is actually populated (run **Fetch from discovery**, or
+check the `oidc_userinfo_skipped` event in the Debug Log, which fires exactly when this
+is the problem). Then re-run **Test Connection** and confirm `groups` (or whichever
+claim your rule uses) is present in the returned claim set before re-checking the Role
+Mapping rule itself against §2.6's general causes (priority order, match type, an
+invalid regex silently dropped on save).
+
+---
+
+## 4. Import-only escape hatches
 
 A few relaxations have **no settings-UI checkbox** by design, because they weaken security. They are recognized only by the configuration **import** sanitizer, so you set them by importing a config JSON (Import / Export tab) that includes the key, or via a filter. Each writes a warning to the Debug Log whenever it is actually honored:
 
@@ -232,23 +384,23 @@ Prefer fixing the IdP over enabling either of these. Re-export your config to co
 
 ---
 
-## 4. What to capture before asking for help
+## 5. What to capture before asking for help
 
 When you open a support request (or a Codeberg issue), include the following. It lets a maintainer diagnose without a second round-trip — and **never** paste secrets.
 
 - **Plugin version** (from the Plugins screen; this guide assumes 2.1.4+) and **WordPress + PHP versions**.
-- **Which IdP** (Entra ID, Okta, NetIQ Access Manager, Keycloak, etc.) and which **binding** (Redirect or POST) for SSO/SLO.
+- **Which IdP** (Entra ID, Okta, NetIQ Access Manager, Keycloak, etc.), **which protocol** (SAML or OpenID Connect), and for SAML which **binding** (Redirect or POST) for SSO/SLO.
 - **What you did and what happened** — the exact step, the on-screen error, and whether it ever worked (for example "broke after upgrading from 2.0.x").
-- **Debug Log lines.** Enable `debug_mode`, reproduce the failure once, then copy the relevant rows from the **Debug Log** tab — especially the latest `acs_received` and `response_error` entries and the expanded **Context** for the failure. Include the **Time (UTC)** and **Event** columns.
+- **Debug Log lines.** Enable `debug_mode`, reproduce the failure once, then copy the relevant rows from the **Debug Log** tab. For SAML, especially the latest `acs_received` and `response_error` entries; for OpenID Connect, the latest `oidc_op_error`, `oidc_token_exchange_failed`, `oidc_login_failed`, or `oidc_userinfo_failed` entry (see §3's event table) — and the expanded **Context** for the failure either way. Include the **Time (UTC)** and **Event** columns.
 - **Audit Log row** for the attempt if relevant (`login_failed` / `login_denied`), which carries the IdP slug and outcome.
-- **Test Connection result** — the returned **attribute keys** (you usually only need the keys/structure, not the live values) so mapping/role problems can be reproduced.
-- **Your relevant settings** — `require_audience`, `require_assertion_expiry`, `clock_skew`, the IdP's rotation strategy/pinning, and whether either import-only escape hatch is set. The **Import / Export** tab can export your config **without** secrets — do that, not a full export.
+- **Test Connection result** — the returned **attribute/claim keys** (you usually only need the keys/structure, not the live values) so mapping/role problems can be reproduced.
+- **Your relevant settings** — for SAML, `require_audience`, `require_assertion_expiry`, `clock_skew`, the IdP's rotation strategy/pinning; for OpenID Connect, whether **ID token signature algorithm** is pinned or left at default, and whether **Fetch the UserInfo endpoint** is enabled — and whether either import-only escape hatch is set. The **Import / Export** tab can export your config **without** secrets — do that, not a full export.
 
 **Do NOT include**, in logs, exports, or screenshots:
 
-- The **SP private key** or SP encryption key (encrypted at rest; never appears in a non-secret export — keep it that way).
+- The **SP private key** or SP encryption key (encrypted at rest; never appears in a non-secret export — keep it that way), or an OpenID Connect **client secret**.
 - The **bypass secret key** (`bypass_secret_key`) or any `oasso_bypass` cookie value.
-- A **full SAML Response/assertion** containing live personal data — redact attribute *values* (names, emails, group lists) and IP addresses; the attribute *keys* and the error message are what matter.
+- A **full SAML Response/assertion**, or a raw **ID token/access token**, containing live personal data — redact attribute/claim *values* (names, emails, group lists) and IP addresses; the attribute/claim *keys* and the error message are what matter.
 - WordPress salts/keys from `wp-config.php`.
 
 ---

@@ -3,33 +3,51 @@
 This guide explains how to connect an Identity Provider (IdP) to Open Access SSO so
 your users can log in to WordPress with their existing organizational accounts.
 
-Open Access SSO is a SAML 2.0 **Service Provider (SP)**. It works with any standards
-compliant SAML 2.0 IdP. This guide gives concrete steps for the most common ones —
-Microsoft Entra ID (Azure AD), Okta, NetIQ Access Manager (now OpenText), and Keycloak —
-followed by a generic fallback that applies to every other IdP (Google Workspace,
-OneLogin, Auth0, ADFS, Shibboleth, SimpleSAMLphp, PingFederate, and so on).
+Open Access SSO is a **SAML 2.0 Service Provider** and an **OpenID Connect Relying
+Party**. It works with any standards-compliant SAML 2.0 IdP or OpenID Connect provider
+(OP). This guide gives concrete steps for the most common providers — Microsoft Entra ID
+(Azure AD), Okta, NetIQ Access Manager (now OpenText), and Keycloak, each of which
+supports both protocols — followed by a generic fallback for each protocol that applies
+to every other provider (Google Workspace, OneLogin, Auth0, ADFS, Shibboleth,
+SimpleSAMLphp, PingFederate, and so on).
+
+**Choosing a protocol.** If a provider supports both, either works; OpenID Connect is
+generally simpler to register (no XML metadata exchange, no certificates to paste) and
+is the newer of the two, while SAML remains the safer default for providers with mature
+enterprise SSO tooling built around it. Whichever you pick, **the protocol is chosen when
+you create the IdP in the plugin and cannot be changed afterwards** — the two protocols
+store different fields and key user identity differently, so switching midstream isn't a
+form of "edit," it's a different provider. To switch protocol for a provider you've
+already connected, delete it and add it again with the same real-world provider on the
+other protocol.
 
 ---
 
 ## The general flow
 
-Connecting any IdP follows the same five steps. The IdP-side wording differs from
-product to product, but the data you exchange is always the same.
+Connecting any IdP follows the same five steps, whether it speaks SAML or OpenID
+Connect. The provider-side wording differs from product to product, but the data you
+exchange is always the same shape.
 
 1. **Add the IdP in the plugin.** In WordPress admin, go to
-   **Open Access SSO → Identity Providers → Add New**. You can either import the IdP's
-   metadata (XML file or URL) to auto-fill most fields, or enter them by hand.
-2. **Give the IdP your SP details.** Open the **Service Provider** tab and copy the
-   Entity ID, ACS URL, SLO URL, and/or the full SP metadata XML. Register these at the
-   IdP as a new application / trust.
-3. **Bring the IdP's details back into the plugin.** Copy the IdP's Entity ID, Sign-On
-   URL, Logout URL, and signing certificate into the IdP record (or let metadata import
-   fill them).
-4. **Map attributes and roles.** Tell the plugin which SAML attributes carry the user's
-   email, name, and group membership, and (optionally) how groups map to WordPress
-   roles.
+   **Open Access SSO → Identity Providers → Add New**, and choose a protocol. For SAML,
+   you can either import the IdP's metadata (XML file or URL) to auto-fill most fields,
+   or enter them by hand. For OpenID Connect, you can run **discovery** against the
+   provider's issuer URL to auto-fill its endpoints, or enter them by hand.
+2. **Give the provider your SP/RP details.** For SAML, open the **Service Provider** tab
+   and copy the Entity ID, ACS URL, SLO URL, and/or the full SP metadata XML. For OpenID
+   Connect, copy the **Redirect URI** and **post-logout redirect URI** shown on the IdP
+   edit screen. Register these at the provider as a new application / trust / client.
+3. **Bring the provider's details back into the plugin.** For SAML, copy the IdP's
+   Entity ID, Sign-On URL, Logout URL, and signing certificate into the IdP record (or
+   let metadata import fill them). For OpenID Connect, copy the **Client ID** and
+   **Client Secret** the provider issues you (or let discovery fill in the endpoints).
+4. **Map attributes/claims and roles.** Tell the plugin which SAML attributes (or OIDC
+   claims) carry the user's email, name, and group membership, and (optionally) how
+   groups map to WordPress roles.
 5. **Test.** Use the per-IdP **Test Connection** button on the Identity Providers list to
-   run a real login round-trip before turning SSO on for everyone.
+   run a real login round-trip — for SAML or OpenID Connect alike — before turning SSO on
+   for everyone.
 
 ---
 
@@ -87,6 +105,40 @@ relax them per the on-screen guidance:
 
 ---
 
+## Your OpenID Connect (RP) details
+
+If you are connecting a provider as OpenID Connect instead of SAML, register these two
+URLs at the provider when you create the client/application. Both are shown, with copy
+buttons, on the **Identity Providers → edit** screen once you choose the OpenID Connect
+protocol — you do not need to construct them by hand.
+
+| What the provider calls it | Value in Open Access SSO |
+|---|---|
+| **Redirect URI** / Callback URL | `https://your-site.example/?oasso_oidc_cb=1` |
+| **Post-logout redirect URI** / Sign-out redirect URI | `https://your-site.example/` (your site's home URL) |
+
+Notes:
+
+- The **Redirect URI is the same for every OpenID Connect provider on your site** — it
+  does not vary per IdP — so it is worth copying before you have even finished creating
+  the client at the provider; some providers require it at registration time, before
+  they will issue a Client ID.
+- Register both values **exactly as shown**. Providers match them byte-for-byte,
+  including scheme, port, and trailing characters — a mismatch on either one is one of
+  the most common OpenID Connect setup failures (see
+  [Troubleshooting](troubleshooting.md#4-redirect_uri-mismatch)).
+- Your site must be served over **HTTPS**. The plugin requires HTTPS for every OpenID
+  Connect endpoint it talks to (authorization, token, UserInfo, JWKS, discovery, and
+  end-session) — there is no setting to relax this on a live site.
+- Open Access SSO uses the **authorization code flow with PKCE (S256 only)**. It never
+  requests the implicit or hybrid flow, and never offers the `plain` PKCE method — if a
+  provider's client-registration screen asks you to choose a flow or grant type, pick
+  **Authorization Code** (sometimes labeled "Auth Code" or "Web application").
+- **Protocol is chosen when you create the IdP and cannot be changed afterwards** (see
+  above) — this applies to OpenID Connect exactly as it does to SAML.
+
+---
+
 ## 1. Microsoft Entra ID (Azure AD)
 
 **In Entra ID:**
@@ -120,6 +172,29 @@ Metadata Url** into **Metadata URL** and import, or enter Entity ID, SSO URL, SL
 and the Base64 certificate manually. Entra ID uses the **HTTP-Redirect** binding for
 SSO, which is the default.
 
+**As OpenID Connect instead:**
+
+1. Go to **Identity → Applications → App registrations → New registration**. Under
+   **Redirect URI**, choose platform **Web** and paste
+   `https://your-site.example/?oasso_oidc_cb=1`.
+2. After registration, note the **Application (client) ID** and the **Directory
+   (tenant) ID**. Under **Certificates & secrets**, create a **New client secret** and
+   copy its value immediately — Entra shows it only once.
+3. The **Issuer URL** for discovery is
+   `https://login.microsoftonline.com/<tenant-id>/v2.0`.
+4. If you need group membership for role mapping, add a `groups` claim via **Token
+   configuration → Add groups claim**. Entra omits `groups` from the ID token once a
+   user belongs to more than roughly 150 groups, so leave **Fetch the UserInfo
+   endpoint** enabled in the plugin — it is the reliable way to get `groups` regardless
+   of membership count.
+5. Under **Authentication**, do not enable ID tokens/access tokens for implicit or
+   hybrid flow — the plugin never requests either, and leaving them off matches what it
+   actually uses (authorization code + PKCE).
+
+**In Open Access SSO:** Identity Providers → Add New → **OpenID Connect**. Enter the
+Issuer URL above and click **Fetch from discovery** to fill in the endpoints, then enter
+the Client ID and Client Secret from step 2.
+
 ---
 
 ## 2. Okta
@@ -152,6 +227,27 @@ plugin's Attribute Mapping after connecting.
 **In Open Access SSO:** Identity Providers → Add New. Import Okta's metadata URL, or
 enter Entity ID / SSO URL / certificate manually. Okta defaults to the HTTP-Redirect
 binding.
+
+**As OpenID Connect instead:**
+
+1. Go to **Applications → Applications → Create App Integration → OIDC – OpenID
+   Connect**, application type **Web Application**.
+2. Under **Sign-in redirect URIs**, add `https://your-site.example/?oasso_oidc_cb=1`.
+   Under **Sign-out redirect URIs**, add `https://your-site.example/` (your site's home
+   URL).
+3. Assign the app to the people/groups who should be able to sign in, then save. Note
+   the **Client ID** and **Client secret** from the app's **General** tab.
+4. Your **Issuer URL** is your Okta domain, for example
+   `https://your-org.okta.com` (or `https://your-org.okta.com/oauth2/<auth-server-id>`
+   if you use a custom authorization server rather than the default `org` one).
+5. Okta scopes `groups` to the UserInfo response by default, not the ID token, so leave
+   **Fetch the UserInfo endpoint** enabled in the plugin if you plan to map roles from
+   group membership. Add a **Groups claim filter** on the authorization server if you
+   need it exposed at all.
+
+**In Open Access SSO:** Identity Providers → Add New → **OpenID Connect**. Enter the
+Issuer URL above, click **Fetch from discovery**, then enter the Client ID and Client
+Secret from step 3.
 
 ---
 
@@ -198,6 +294,46 @@ on the plugin's Attribute Mapping (and Role Mapping) after connecting.
 metadata, or enter the values manually. Set the SSO/SLO bindings to match the NetIQ
 trust (Redirect or POST).
 
+**As OpenID Connect instead:**
+
+NetIQ Access Manager's OAuth/OpenID Connect provider is a separate configuration path
+from the SAML Identity Server trust above (typically under **OAuth and OpenID Connect →
+Client Applications** in the Administration Console) — ask your NetIQ administrator to
+register a new client there if you don't manage it yourself.
+
+1. Register a new **confidential** OAuth/OIDC client. Set its **Redirect URI** to
+   `https://your-site.example/?oasso_oidc_cb=1` and, if the field exists, its
+   **Post Logout Redirect URI** to `https://your-site.example/`.
+2. Grant it the **Authorization Code** grant type only. Do not enable Implicit or
+   Hybrid — the plugin never requests them.
+3. **Leave ID token encryption off** for this client. NetIQ's OIDC provider can
+   optionally encrypt ID tokens (JWE) to the client's registered public key; this plugin
+   is a secret-authenticated confidential client with no keypair of its own and does not
+   support encrypted ID tokens. Leaving encryption unset — signed ID token only — is
+   what the plugin expects. See
+   [Troubleshooting: "client jwks is missing"](troubleshooting.md#1-client-jwks-is-missing-http-400-at-the-token-endpoint)
+   if you hit this after the fact.
+4. Note the **Client ID** and **Client Secret**, and the provider's **Issuer URL**
+   (the discovery document is normally at
+   `https://<netiq-host>/nidp/oauth/nam/.well-known/openid-configuration` or similar —
+   confirm the exact path with your NetIQ administrator, since it can vary by
+   deployment).
+5. Attribute/claim names on NetIQ are rarely the defaults you'd guess — LDAP-backed
+   deployments commonly send `mail` rather than `email`, plus attributes like `cn` and a
+   `groups` claim. Don't hand-guess these: run **Test Connection** after saving the IdP
+   (see [Verifying with Test Connection](#verifying-with-test-connection)) and read the
+   exact claim names back from the result.
+6. NetIQ's discovery document is not always a reliable guide to what it actually signs
+   with — leave **ID token signature algorithm** set to its default ("Any supported
+   algorithm") rather than pinning it to whatever discovery advertises. See
+   [Troubleshooting](troubleshooting.md#2-the-providers-discovery-document-can-understate-what-it-actually-signs-with)
+   for why.
+
+**In Open Access SSO:** Identity Providers → Add New → **OpenID Connect**. Enter the
+Issuer URL from step 4 and click **Fetch from discovery**, or enter the endpoints by
+hand if discovery is not reachable from your WordPress server. Enter the Client ID and
+Client Secret from step 4.
+
 ---
 
 ## 4. Keycloak
@@ -228,6 +364,28 @@ connecting.
 
 **In Open Access SSO:** Identity Providers → Add New. Paste the realm descriptor URL
 into **Metadata URL** and import, or enter Entity ID / SSO URL / certificate manually.
+
+**As OpenID Connect instead:**
+
+1. Select your realm, go to **Clients → Create client**, choose **Client type: OpenID
+   Connect**. Set a **Client ID** (any identifier you choose — unlike SAML, it does not
+   need to be your site's URL).
+2. Enable **Client authentication** (makes it confidential, so a secret is issued) and
+   the **Standard flow** (authorization code) only — leave **Direct access grants** and
+   any implicit/hybrid options off.
+3. Under **Settings**, set **Valid redirect URIs** to
+   `https://your-site.example/?oasso_oidc_cb=1` and **Valid post logout redirect URIs**
+   to `https://your-site.example/`.
+4. On the **Credentials** tab, copy the **Client secret**.
+5. Your **Issuer URL** for discovery is
+   `https://<keycloak-host>/realms/<realm>` (the same base as the SAML entity ID above,
+   without `/protocol/saml/descriptor`).
+6. Under **Client scopes**, add a mapper for group membership (a `groups` claim) if you
+   want role mapping — Keycloak does not include it by default.
+
+**In Open Access SSO:** Identity Providers → Add New → **OpenID Connect**. Enter the
+Issuer URL from step 5 and click **Fetch from discovery**, then enter the Client ID and
+Client Secret from steps 1 and 4.
 
 ---
 
@@ -270,42 +428,101 @@ Trust, Grace Period, or Require Approval) with an optional daily/weekly metadata
 
 ---
 
+## 6. Generic OpenID Connect provider
+
+Any OpenID Connect provider (Google Workspace, Auth0, OneLogin, and others not covered
+above) connects with the same exchange.
+
+**Give the provider these RP values** (shown on the IdP edit screen once you choose the
+OpenID Connect protocol — see
+[Your OpenID Connect (RP) details](#your-openid-connect-rp-details) above):
+
+- **Redirect URI** = `https://your-site.example/?oasso_oidc_cb=1`
+- **Post-logout redirect URI** = `https://your-site.example/`
+- Register the client as **confidential** (it will receive a client secret) using the
+  **authorization code** grant type only.
+
+**Collect these from the provider and add them in Identity Providers → Add New:**
+
+- **Issuer URL** — the provider's base OIDC issuer, e.g. `https://accounts.example.com`.
+  Click **Fetch from discovery** after entering it to auto-fill the endpoints below from
+  `/.well-known/openid-configuration`.
+- **Client ID** and **Client Secret** — issued when you register the client.
+- If discovery is not reachable from your WordPress server (a firewalled provider, for
+  example), enter the **Authorization endpoint**, **Token endpoint**, **UserInfo
+  endpoint** (optional), **JWKS URI**, and **End-session endpoint** (optional)
+  individually — each one is available on the provider's own discovery document even if
+  your server cannot fetch it directly.
+- **Client authentication** — how the client authenticates at the token endpoint:
+  **Client secret (HTTP Basic)** (the default and most widely supported), **Client
+  secret (request body)**, or **None** (a public client — PKCE alone protects the
+  exchange; only use this if the provider does not issue a secret).
+
+All endpoints must be HTTPS, and the flow is always authorization code with PKCE
+(S256) — see [Your OpenID Connect (RP) details](#your-openid-connect-rp-details) above
+for why there is nothing to configure for either of those.
+
+---
+
 ## Attribute and role mapping after connecting
 
-Once the trust is established, tell the plugin what the IdP's attributes mean.
+Once the trust is established, tell the plugin what the IdP's attributes (or, for
+OpenID Connect, claims) mean.
 
 - **Attribute Mapping** (Identity Providers → edit your IdP → Attribute Mapping
-  section): map each SAML attribute name to a WordPress user field — `user_email`,
-  `first_name`, `last_name`, `display_name`, `nickname`, and others — or to arbitrary
-  user meta. If you leave it unconfigured, the plugin falls back to the Microsoft claim
-  URIs for email, first name, and last name, which is why Entra ID often works with no
-  manual mapping. For other IdPs, add rows that match the attribute names they emit.
+  section): map each SAML attribute name — or OIDC claim name — to a WordPress user
+  field — `user_email`, `first_name`, `last_name`, `display_name`, `nickname`, and
+  others — or to arbitrary user meta. For SAML, if you leave it unconfigured, the plugin
+  falls back to the Microsoft claim URIs for email, first name, and last name, which is
+  why Entra ID often works with no manual mapping. For every other provider, and for
+  OpenID Connect generally, add rows that match the exact names the provider emits —
+  run **Test Connection** first (below) rather than guessing them.
 
 - **Role Mapping** (Role Mapping tab): set a **Default Role**, and add ordered rules
-  that match a SAML attribute value (exact / contains / regex) to a WordPress role —
-  for example, a `groups` value containing `staff` maps to `editor`. You can also deny
-  login when no rule matches, and choose whether to preserve a user's existing roles or
-  overwrite them on each login. Assigning administrator-level roles via SSO is blocked
-  unless explicitly enabled in General Settings.
+  that match a SAML attribute or OIDC claim value (exact / contains / regex) to a
+  WordPress role — for example, a `groups` value containing `staff` maps to `editor`.
+  You can also deny login when no rule matches, and choose whether to preserve a user's
+  existing roles or overwrite them on each login. Assigning administrator-level roles
+  via SSO is blocked unless explicitly enabled in General Settings.
+
+  For OpenID Connect specifically: group membership is frequently only available from
+  the **UserInfo endpoint**, not the ID token (this is the default behavior on Entra ID
+  past ~150 group memberships, and on Okta generally). Keep **Fetch the UserInfo
+  endpoint** enabled on the IdP edit screen if your role rules key on `groups` — with it
+  off, or with no UserInfo endpoint configured, those rules will never match and every
+  user lands on the default role. See
+  [Troubleshooting: Roles are not being assigned](troubleshooting.md#5-roles-are-not-being-assigned-oidc).
 
 ---
 
 ## Verifying with Test Connection
 
-Before enabling Force SSO or pointing users at the IdP, verify the round-trip.
+Before enabling Force SSO or pointing users at the IdP, verify the round-trip. This
+works identically for SAML and OpenID Connect.
 
 1. Go to **Open Access SSO → Identity Providers**.
-2. Click **Test Connection** on the IdP's row. The plugin runs a real SAML login
-   round-trip and shows the result inline under **Test Results**, including the parsed
-   SAML attributes it received.
-3. If the test fails, the result explains where — common causes are a mismatched Entity
-   ID/Audience, a wrong or expired IdP certificate, a binding mismatch (Redirect vs.
-   POST), or the IdP omitting a required audience/expiry (relax those on the Service
-   Provider tab per the on-screen guidance only if necessary).
-4. You can also test the front-end button directly: visiting
-   `https://your-site.example/?oasso_sso=1&idp=<slug>` starts login at that IdP. When
-   more than one IdP is enabled, the login screen shows a chooser, and `?idp=<slug>`
-   selects a specific one.
+2. Click **Test Connection** on the IdP's row. The plugin runs a real login round-trip
+   — a signed AuthnRequest for SAML, or the full authorization-code-with-PKCE flow for
+   OpenID Connect — and shows the result inline under **Test Results**, including every
+   attribute (SAML) or claim (OIDC) it received. No WordPress session is created and no
+   user is modified.
+3. This is the intended way to discover an OpenID Connect provider's exact claim names
+   before configuring Attribute Mapping or Role Mapping — providers vary widely (see
+   [Troubleshooting: Claim names vary](troubleshooting.md#3-claim-names-vary-and-are-rarely-guessable)),
+   and guessing wastes a round trip you don't need to make. Once you have run a test,
+   the Attribute Mapping and Role Mapping screens offer the exact claim names as a
+   dropdown instead of a free-text field.
+4. If the test fails, the result explains where. Common SAML causes are a mismatched
+   Entity ID/Audience, a wrong or expired IdP certificate, or a binding mismatch
+   (Redirect vs. POST); relax `require_audience`/`require_assertion_expiry` on the
+   Service Provider tab per the on-screen guidance only if necessary. Common OpenID
+   Connect causes are covered in
+   [Troubleshooting: OpenID Connect](troubleshooting.md#3-openid-connect-issues) —
+   in particular a `redirect_uri` mismatch or a rejected token exchange.
+5. You can also test the front-end button directly: visiting
+   `https://your-site.example/?oasso_sso=1&idp=<slug>` starts login at that IdP,
+   whichever protocol it uses. When more than one IdP is enabled, the login screen shows
+   a chooser, and `?idp=<slug>` selects a specific one.
 
 Keep an emergency way back in while testing Force SSO: define
 `OASSO_BYPASS` to `true` in `wp-config.php`, or set a Bypass Secret Key (24+ characters)

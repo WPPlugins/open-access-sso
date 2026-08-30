@@ -3,11 +3,16 @@
  * Role Mapping configuration view.
  *
  * Admin page for managing per-IdP role mapping rules, default role,
- * deny-unmapped, and preserve-roles settings. SAML attribute dropdowns
- * are populated from test results when available.
+ * deny-unmapped, and preserve-roles settings. Attribute/claim dropdowns
+ * are populated from Test Connection results when available, for either
+ * protocol.
  *
  * @package OpenAccessSSO
  * @since   1.0.0
+ * @since   3.0.0 Protocol-aware: reads the selected IdP's own `protocol`
+ *                (computed once into $oasso_protocol below) rather than
+ *                always saying "SAML Attribute" — OIDC's Test Connection
+ *                now populates the same dropdowns with claim names.
  */
 
 // Prevent direct access.
@@ -31,6 +36,15 @@ $selected_idp = isset( $_GET['idp'] ) ? sanitize_key( $_GET['idp'] ) : '';
 if ( empty( $selected_idp ) && ! empty( $idp_list ) ) {
 	$selected_idp = $idp_list[0];
 }
+
+// Which protocol the selected IdP uses — computed once, here, and passed
+// through explicitly to every place below that needs to choose between
+// "SAML Attribute" and "Claim" wording, rather than letting each of those
+// spots re-derive it (or worse, guess it from $known_attrs below).
+$oasso_selected_config = ! empty( $selected_idp ) ? oasso_get_idp_config( $selected_idp ) : null;
+$oasso_protocol        = is_array( $oasso_selected_config ) ? (string) ( $oasso_selected_config['protocol'] ?? 'saml' ) : 'saml';
+$oasso_is_oidc         = 'oidc' === $oasso_protocol;
+$oasso_attr_term       = oasso_attr_mapping_column_label( $oasso_protocol ); // 'Claim' or 'SAML Attribute'.
 
 // Load settings for the selected IdP.
 $rules          = array();
@@ -83,7 +97,13 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 	<h2><?php esc_html_e( 'Role Mapping', 'open-access-sso' ); ?></h2>
 
 	<p class="description">
-		<?php esc_html_e( 'Configure rules to automatically assign WordPress roles based on SAML attribute values received from your Identity Provider.', 'open-access-sso' ); ?>
+		<?php
+		if ( $oasso_is_oidc ) {
+			esc_html_e( 'Configure rules to automatically assign WordPress roles based on claim values received from your OpenID Connect provider — including claims that only arrive via the UserInfo response, such as group membership.', 'open-access-sso' );
+		} else {
+			esc_html_e( 'Configure rules to automatically assign WordPress roles based on SAML attribute values received from your Identity Provider.', 'open-access-sso' );
+		}
+		?>
 	</p>
 
 	<?php if ( empty( $idp_list ) ) : ?>
@@ -125,7 +145,13 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 					</select>
 					<?php if ( ! $has_known_attrs ) : ?>
 						<p class="description">
-							<?php esc_html_e( 'No test results found for this IdP. Run a test connection to populate attribute dropdowns, or enter attribute names manually.', 'open-access-sso' ); ?>
+							<?php
+							if ( $oasso_is_oidc ) {
+								esc_html_e( 'No test results found for this IdP. Run a Test Connection to populate claim dropdowns, or enter claim names manually.', 'open-access-sso' );
+							} else {
+								esc_html_e( 'No test results found for this IdP. Run a test connection to populate attribute dropdowns, or enter attribute names manually.', 'open-access-sso' );
+							}
+							?>
 						</p>
 					<?php endif; ?>
 				</td>
@@ -180,7 +206,13 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 						<?php esc_html_e( 'Deny login if no role mapping rule matches', 'open-access-sso' ); ?>
 					</label>
 					<p class="description">
-						<?php esc_html_e( 'When enabled, users whose SAML attributes do not match any rule will be logged out and shown an error. The default role fallback is bypassed.', 'open-access-sso' ); ?>
+						<?php
+						if ( $oasso_is_oidc ) {
+							esc_html_e( 'When enabled, users whose claims do not match any rule will be logged out and shown an error. The default role fallback is bypassed.', 'open-access-sso' );
+						} else {
+							esc_html_e( 'When enabled, users whose SAML attributes do not match any rule will be logged out and shown an error. The default role fallback is bypassed.', 'open-access-sso' );
+						}
+						?>
 					</p>
 				</td>
 			</tr>
@@ -212,7 +244,7 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 			<thead>
 				<tr>
 					<th class="oasso-col-priority"><?php esc_html_e( '#', 'open-access-sso' ); ?></th>
-					<th class="oasso-col-attr"><?php esc_html_e( 'SAML Attribute', 'open-access-sso' ); ?></th>
+					<th class="oasso-col-attr"><?php echo esc_html( $oasso_attr_term ); ?></th>
 					<th class="oasso-col-match-type"><?php esc_html_e( 'Match Type', 'open-access-sso' ); ?></th>
 					<th class="oasso-col-match-value"><?php esc_html_e( 'Match Value', 'open-access-sso' ); ?></th>
 					<th class="oasso-col-role"><?php esc_html_e( 'WordPress Role', 'open-access-sso' ); ?></th>
@@ -238,7 +270,7 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 							<td>
 								<input type="hidden" name="oasso_rules[<?php echo (int) $index; ?>][saml_attr]" class="oasso-attr-value" value="<?php echo esc_attr( $r_attr ); ?>" />
 								<?php if ( $has_known_attrs ) : ?>
-									<select class="oasso-attr-select" data-action="toggle-custom-attr" aria-label="<?php esc_attr_e( 'SAML Attribute', 'open-access-sso' ); ?>">
+									<select class="oasso-attr-select" data-action="toggle-custom-attr" aria-label="<?php echo esc_attr( $oasso_attr_term ); ?>">
 										<option value=""><?php esc_html_e( '-- Select Attribute --', 'open-access-sso' ); ?></option>
 										<?php foreach ( $known_attrs as $attr ) : ?>
 											<option value="<?php echo esc_attr( $attr ); ?>" <?php selected( $is_known && $r_attr === $attr ); ?>>
@@ -250,16 +282,16 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 									<input type="text"
 										class="regular-text oasso-custom-attr"
 										value="<?php echo esc_attr( $is_custom ? $r_attr : '' ); ?>"
-										placeholder="<?php esc_attr_e( 'Enter attribute name', 'open-access-sso' ); ?>"
+										placeholder="<?php echo esc_attr( $oasso_is_oidc ? __( 'Enter claim name', 'open-access-sso' ) : __( 'Enter attribute name', 'open-access-sso' ) ); ?>"
 										style="<?php echo $is_custom ? 'margin-top:4px;' : 'display:none;'; ?>"
-										aria-label="<?php esc_attr_e( 'Custom attribute name', 'open-access-sso' ); ?>" />
+										aria-label="<?php echo esc_attr( $oasso_is_oidc ? __( 'Custom claim name', 'open-access-sso' ) : __( 'Custom attribute name', 'open-access-sso' ) ); ?>" />
 								<?php else : ?>
 									<input type="text"
 										class="regular-text oasso-custom-attr-only"
 										value="<?php echo esc_attr( $r_attr ); ?>"
 										placeholder="<?php esc_attr_e( 'e.g. groups', 'open-access-sso' ); ?>"
 										data-action="sync-hidden"
-										aria-label="<?php esc_attr_e( 'SAML Attribute', 'open-access-sso' ); ?>" />
+										aria-label="<?php echo esc_attr( $oasso_attr_term ); ?>" />
 								<?php endif; ?>
 							</td>
 							<td>
@@ -315,25 +347,49 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 			<tbody>
 				<tr>
 					<td><strong><?php esc_html_e( 'Exact', 'open-access-sso' ); ?></strong></td>
-					<td><?php esc_html_e( 'The SAML attribute value must exactly match the specified value (case-insensitive).', 'open-access-sso' ); ?></td>
 					<td>
-						<code><?php esc_html_e( 'Attribute: groups | Value: Staff', 'open-access-sso' ); ?></code><br>
+						<?php
+						if ( $oasso_is_oidc ) {
+							esc_html_e( 'The claim value must exactly match the specified value (case-insensitive).', 'open-access-sso' );
+						} else {
+							esc_html_e( 'The SAML attribute value must exactly match the specified value (case-insensitive).', 'open-access-sso' );
+						}
+						?>
+					</td>
+					<td>
+						<code><?php echo esc_html( $oasso_is_oidc ? __( 'Claim: groups | Value: Staff', 'open-access-sso' ) : __( 'Attribute: groups | Value: Staff', 'open-access-sso' ) ); ?></code><br>
 						<?php esc_html_e( 'Matches "staff", "Staff", "STAFF" but not "Staff-IT".', 'open-access-sso' ); ?>
 					</td>
 				</tr>
 				<tr>
 					<td><strong><?php esc_html_e( 'Contains', 'open-access-sso' ); ?></strong></td>
-					<td><?php esc_html_e( 'The SAML attribute value must contain the specified string anywhere within it (case-insensitive).', 'open-access-sso' ); ?></td>
 					<td>
-						<code><?php esc_html_e( 'Attribute: groups | Value: admin', 'open-access-sso' ); ?></code><br>
+						<?php
+						if ( $oasso_is_oidc ) {
+							esc_html_e( 'The claim value must contain the specified string anywhere within it (case-insensitive).', 'open-access-sso' );
+						} else {
+							esc_html_e( 'The SAML attribute value must contain the specified string anywhere within it (case-insensitive).', 'open-access-sso' );
+						}
+						?>
+					</td>
+					<td>
+						<code><?php echo esc_html( $oasso_is_oidc ? __( 'Claim: groups | Value: admin', 'open-access-sso' ) : __( 'Attribute: groups | Value: admin', 'open-access-sso' ) ); ?></code><br>
 						<?php esc_html_e( 'Matches "admin", "SiteAdmin", "admin-team".', 'open-access-sso' ); ?>
 					</td>
 				</tr>
 				<tr>
 					<td><strong><?php esc_html_e( 'Regex', 'open-access-sso' ); ?></strong></td>
-					<td><?php esc_html_e( 'The SAML attribute value is tested against a PCRE regular expression. Provide the full pattern including delimiters and any flags. Patterns that fail to compile are dropped when you save.', 'open-access-sso' ); ?></td>
 					<td>
-						<code><?php esc_html_e( 'Attribute: department | Value: /^(IT|Engineering)$/i', 'open-access-sso' ); ?></code><br>
+						<?php
+						if ( $oasso_is_oidc ) {
+							esc_html_e( 'The claim value is tested against a PCRE regular expression. Provide the full pattern including delimiters and any flags. Patterns that fail to compile are dropped when you save.', 'open-access-sso' );
+						} else {
+							esc_html_e( 'The SAML attribute value is tested against a PCRE regular expression. Provide the full pattern including delimiters and any flags. Patterns that fail to compile are dropped when you save.', 'open-access-sso' );
+						}
+						?>
+					</td>
+					<td>
+						<code><?php echo esc_html( $oasso_is_oidc ? __( 'Claim: department | Value: /^(IT|Engineering)$/i', 'open-access-sso' ) : __( 'Attribute: department | Value: /^(IT|Engineering)$/i', 'open-access-sso' ) ); ?></code><br>
 						<?php esc_html_e( 'Matches "IT" or "Engineering" (case-insensitive, exact).', 'open-access-sso' ); ?>
 					</td>
 				</tr>
@@ -341,7 +397,13 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 		</table>
 
 		<p class="description">
-			<?php esc_html_e( 'If a SAML attribute is multi-valued (e.g. a user belongs to multiple groups), each value is tested individually. A rule matches if any single value passes.', 'open-access-sso' ); ?>
+			<?php
+			if ( $oasso_is_oidc ) {
+				esc_html_e( 'If a claim is multi-valued (e.g. a user belongs to multiple groups), each value is tested individually. A rule matches if any single value passes.', 'open-access-sso' );
+			} else {
+				esc_html_e( 'If a SAML attribute is multi-valued (e.g. a user belongs to multiple groups), each value is tested individually. A rule matches if any single value passes.', 'open-access-sso' );
+			}
+			?>
 		</p>
 	</div>
 

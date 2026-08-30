@@ -2,11 +2,15 @@
 /**
  * WooCommerce Integration configuration view.
  *
- * Admin page for managing per-IdP SAML attribute to WooCommerce
+ * Admin page for managing per-IdP attribute/claim to WooCommerce
  * customer field mappings.
  *
  * @package OpenAccessSSO
  * @since   1.0.0
+ * @since   3.0.0 Protocol-aware: reads the selected IdP's own `protocol`
+ *                (computed into $oasso_protocol below) rather than always
+ *                saying "SAML Attribute" — OIDC's Test Connection now
+ *                populates the same dropdowns with claim names.
  */
 
 // Prevent direct access.
@@ -46,6 +50,15 @@ $selected_idp = isset( $_GET['idp'] ) ? sanitize_key( $_GET['idp'] ) : '';
 if ( empty( $selected_idp ) && ! empty( $idp_list ) ) {
 	$selected_idp = $idp_list[0];
 }
+
+// Which protocol the selected IdP uses — computed once, here, and passed
+// through explicitly to every place below that needs to choose between
+// "SAML Attribute" and "Claim" wording, matching the pattern used by
+// page-role-mapping.php and the attribute-mapping-table.php partial.
+$oasso_selected_config = ! empty( $selected_idp ) ? oasso_get_idp_config( $selected_idp ) : null;
+$oasso_protocol        = is_array( $oasso_selected_config ) ? (string) ( $oasso_selected_config['protocol'] ?? 'saml' ) : 'saml';
+$oasso_is_oidc         = 'oidc' === $oasso_protocol;
+$oasso_attr_term       = oasso_attr_mapping_column_label( $oasso_protocol ); // 'Claim' or 'SAML Attribute'.
 
 // Load mappings for the selected IdP.
 $mappings = array();
@@ -107,7 +120,13 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=woocommerce' );
 	<h2><?php esc_html_e( 'WooCommerce Integration', 'open-access-sso' ); ?></h2>
 
 	<p class="description">
-		<?php esc_html_e( 'Map SAML attributes from your Identity Provider to WooCommerce customer billing and shipping fields. Mapped values are updated automatically on each SSO login.', 'open-access-sso' ); ?>
+		<?php
+		if ( $oasso_is_oidc ) {
+			esc_html_e( 'Map claims from your OpenID Connect provider to WooCommerce customer billing and shipping fields. Mapped values are updated automatically on each SSO login.', 'open-access-sso' );
+		} else {
+			esc_html_e( 'Map SAML attributes from your Identity Provider to WooCommerce customer billing and shipping fields. Mapped values are updated automatically on each SSO login.', 'open-access-sso' );
+		}
+		?>
 	</p>
 
 	<?php if ( empty( $idp_list ) ) : ?>
@@ -167,13 +186,19 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=woocommerce' );
 		<h3><?php esc_html_e( 'Attribute Mapping', 'open-access-sso' ); ?></h3>
 
 		<p class="description">
-			<?php esc_html_e( 'For each row, enter the SAML attribute name returned by your IdP and choose the billing field, shipping field, or both that it should populate. Rows with no field selected are ignored.', 'open-access-sso' ); ?>
+			<?php
+			if ( $oasso_is_oidc ) {
+				esc_html_e( 'For each row, enter the claim name returned by your provider and choose the billing field, shipping field, or both that it should populate. Rows with no field selected are ignored.', 'open-access-sso' );
+			} else {
+				esc_html_e( 'For each row, enter the SAML attribute name returned by your IdP and choose the billing field, shipping field, or both that it should populate. Rows with no field selected are ignored.', 'open-access-sso' );
+			}
+			?>
 		</p>
 
 		<table class="widefat striped oasso-woo-map-table" id="oasso-woo-map-table">
 			<thead>
 				<tr>
-					<th class="oasso-col-attr"><?php esc_html_e( 'SAML Attribute', 'open-access-sso' ); ?></th>
+					<th class="oasso-col-attr"><?php echo esc_html( $oasso_attr_term ); ?></th>
 					<th class="oasso-col-billing"><?php esc_html_e( 'Billing Field', 'open-access-sso' ); ?></th>
 					<th class="oasso-col-shipping"><?php esc_html_e( 'Shipping Field', 'open-access-sso' ); ?></th>
 					<th class="oasso-col-actions"><?php esc_html_e( 'Actions', 'open-access-sso' ); ?></th>
@@ -203,16 +228,16 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=woocommerce' );
 						<td>
 							<input type="hidden" name="oasso_woo_map[<?php echo (int) $index; ?>][saml_attr]" class="oasso-woo-attr-value" value="<?php echo esc_attr( $m_saml_attr ); ?>">
 							<?php if ( $has_woo_attrs ) : ?>
-								<select class="oasso-woo-attr-select" onchange="oassoWooAttrChange(this);" aria-label="<?php esc_attr_e( 'SAML Attribute', 'open-access-sso' ); ?>">
+								<select class="oasso-woo-attr-select" onchange="oassoWooAttrChange(this);" aria-label="<?php echo esc_attr( $oasso_attr_term ); ?>">
 									<option value=""><?php esc_html_e( '-- Select Attribute --', 'open-access-sso' ); ?></option>
 									<?php foreach ( $woo_known_attrs as $wattr ) : ?>
 										<option value="<?php echo esc_attr( $wattr ); ?>" <?php selected( $is_known_woo && $m_saml_attr === $wattr ); ?>><?php echo esc_html( $wattr ); ?></option>
 									<?php endforeach; ?>
 									<option value="__custom__" <?php selected( $is_custom_woo ); ?>><?php esc_html_e( 'Custom...', 'open-access-sso' ); ?></option>
 								</select>
-								<input type="text" class="regular-text oasso-woo-attr-custom" value="<?php echo esc_attr( $is_custom_woo ? $m_saml_attr : '' ); ?>" placeholder="<?php esc_attr_e( 'Enter attribute name', 'open-access-sso' ); ?>" style="<?php echo $is_custom_woo ? 'margin-top:4px;' : 'display:none;'; ?>" oninput="this.closest('td').querySelector('.oasso-woo-attr-value').value=this.value;">
+								<input type="text" class="regular-text oasso-woo-attr-custom" value="<?php echo esc_attr( $is_custom_woo ? $m_saml_attr : '' ); ?>" placeholder="<?php echo esc_attr( $oasso_is_oidc ? __( 'Enter claim name', 'open-access-sso' ) : __( 'Enter attribute name', 'open-access-sso' ) ); ?>" style="<?php echo $is_custom_woo ? 'margin-top:4px;' : 'display:none;'; ?>" oninput="this.closest('td').querySelector('.oasso-woo-attr-value').value=this.value;">
 							<?php else : ?>
-								<input type="text" class="regular-text" value="<?php echo esc_attr( $m_saml_attr ); ?>" placeholder="<?php esc_attr_e( 'e.g. BillingCity', 'open-access-sso' ); ?>" aria-label="<?php esc_attr_e( 'SAML Attribute', 'open-access-sso' ); ?>" oninput="this.previousElementSibling.value=this.value;">
+								<input type="text" class="regular-text" value="<?php echo esc_attr( $m_saml_attr ); ?>" placeholder="<?php esc_attr_e( 'e.g. BillingCity', 'open-access-sso' ); ?>" aria-label="<?php echo esc_attr( $oasso_attr_term ); ?>" oninput="this.previousElementSibling.value=this.value;">
 							<?php endif; ?>
 						</td>
 						<td>
@@ -257,7 +282,13 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=woocommerce' );
 		<h3><?php esc_html_e( 'Available WooCommerce Fields', 'open-access-sso' ); ?></h3>
 
 		<p class="description">
-			<?php esc_html_e( 'Each mapping row lets a single SAML attribute populate both a billing and a shipping field. The following fields are available:', 'open-access-sso' ); ?>
+			<?php
+			if ( $oasso_is_oidc ) {
+				esc_html_e( 'Each mapping row lets a single claim populate both a billing and a shipping field. The following fields are available:', 'open-access-sso' );
+			} else {
+				esc_html_e( 'Each mapping row lets a single SAML attribute populate both a billing and a shipping field. The following fields are available:', 'open-access-sso' );
+			}
+			?>
 		</p>
 
 		<table class="widefat striped">
@@ -355,7 +386,13 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=woocommerce' );
 		</table>
 
 		<p class="description">
-			<?php esc_html_e( 'If a SAML attribute is multi-valued, only its first value is used. After login, the SSO user is also linked to any existing WooCommerce guest customer record with a matching email address; records already owned by another WordPress account are never re-linked.', 'open-access-sso' ); ?>
+			<?php
+			if ( $oasso_is_oidc ) {
+				esc_html_e( 'If a claim is multi-valued, only its first value is used. After login, the SSO user is also linked to any existing WooCommerce guest customer record with a matching email address; records already owned by another WordPress account are never re-linked.', 'open-access-sso' );
+			} else {
+				esc_html_e( 'If a SAML attribute is multi-valued, only its first value is used. After login, the SSO user is also linked to any existing WooCommerce guest customer record with a matching email address; records already owned by another WordPress account are never re-linked.', 'open-access-sso' );
+			}
+			?>
 		</p>
 	</div>
 
@@ -400,7 +437,7 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=woocommerce' );
 	?>;
 
 	/**
-	 * Handle SAML attribute dropdown change for WooCommerce mapping.
+	 * Handle attribute/claim dropdown change for WooCommerce mapping.
 	 */
 	window.oassoWooAttrChange = function( sel ) {
 		var td     = sel.closest( 'td' );
@@ -426,9 +463,9 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=woocommerce' );
 			'<td>' +
 				'<input type="hidden" name="oasso_woo_map[' + mapIndex + '][saml_attr]" class="oasso-woo-attr-value" value="">' +
 				( wooKnownAttrs.length > 0
-					? '<select class="oasso-woo-attr-select" onchange="oassoWooAttrChange(this);" aria-label="<?php echo esc_attr__( 'SAML Attribute', 'open-access-sso' ); ?>">' + wooAttrOptions + '</select>' +
-					  '<input type="text" class="regular-text oasso-woo-attr-custom" value="" placeholder="<?php echo esc_attr__( 'Enter attribute name', 'open-access-sso' ); ?>" style="display:none;" oninput="this.closest(\'td\').querySelector(\'.oasso-woo-attr-value\').value=this.value;">'
-					: '<input type="text" class="regular-text" value="" placeholder="<?php echo esc_attr__( 'e.g. BillingCity', 'open-access-sso' ); ?>" aria-label="<?php echo esc_attr__( 'SAML Attribute', 'open-access-sso' ); ?>" oninput="this.previousElementSibling.value=this.value;">' ) +
+					? '<select class="oasso-woo-attr-select" onchange="oassoWooAttrChange(this);" aria-label="<?php echo esc_attr( $oasso_attr_term ); ?>">' + wooAttrOptions + '</select>' +
+					  '<input type="text" class="regular-text oasso-woo-attr-custom" value="" placeholder="<?php echo esc_attr( $oasso_is_oidc ? __( 'Enter claim name', 'open-access-sso' ) : __( 'Enter attribute name', 'open-access-sso' ) ); ?>" style="display:none;" oninput="this.closest(\'td\').querySelector(\'.oasso-woo-attr-value\').value=this.value;">'
+					: '<input type="text" class="regular-text" value="" placeholder="<?php echo esc_attr__( 'e.g. BillingCity', 'open-access-sso' ); ?>" aria-label="<?php echo esc_attr( $oasso_attr_term ); ?>" oninput="this.previousElementSibling.value=this.value;">' ) +
 			'</td>' +
 			'<td><select name="oasso_woo_map[' + mapIndex + '][billing_field]" aria-label="<?php echo esc_attr__( 'Billing Field', 'open-access-sso' ); ?>">' + billingOptions + '</select></td>' +
 			'<td><select name="oasso_woo_map[' + mapIndex + '][shipping_field]" aria-label="<?php echo esc_attr__( 'Shipping Field', 'open-access-sso' ); ?>">' + shippingOptions + '</select></td>' +

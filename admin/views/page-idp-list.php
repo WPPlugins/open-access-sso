@@ -58,15 +58,17 @@ $auto_expand_slug = isset( $_GET['test_result'] ) ? sanitize_key( $_GET['test_re
 			<thead>
 				<tr>
 					<th><?php esc_html_e( 'Name', 'open-access-sso' ); ?></th>
-					<th><?php esc_html_e( 'Entity ID', 'open-access-sso' ); ?></th>
+					<th><?php esc_html_e( 'Entity ID / OIDC Issuer URL', 'open-access-sso' ); ?></th>
+					<th><?php esc_html_e( 'Protocol', 'open-access-sso' ); ?></th>
 					<th><?php esc_html_e( 'Status', 'open-access-sso' ); ?></th>
 					<th><?php esc_html_e( 'Actions', 'open-access-sso' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
 				<?php foreach ( $idp_list as $slug => $config ) :
-					$has_result = ! empty( $test_results[ $slug ] ) && is_array( $test_results[ $slug ] );
-					$is_open    = $has_result && $slug === $auto_expand_slug;
+					$has_result    = ! empty( $test_results[ $slug ] ) && is_array( $test_results[ $slug ] );
+					$is_open       = $has_result && $slug === $auto_expand_slug;
+					$oasso_is_saml = 'saml' === ( $config['protocol'] ?? 'saml' );
 				?>
 					<tr class="oasso-idp-row" id="oasso-idp-row-<?php echo esc_attr( $slug ); ?>">
 						<td>
@@ -77,7 +79,24 @@ $auto_expand_slug = isset( $_GET['test_result'] ) ? sanitize_key( $_GET['test_re
 							</strong>
 						</td>
 						<td>
-							<code><?php echo esc_html( $config['entity_id'] ); ?></code>
+							<?php
+							// This column covers both protocols: a SAML IdP has
+							// entity_id, an OIDC IdP has no entity_id at all (it
+							// identifies itself with oidc.issuer instead), so
+							// reading entity_id unconditionally always rendered
+							// an empty cell for OIDC rows. An empty cell must
+							// mean "not configured", not "not applicable to this
+							// protocol" — so a genuinely unset value (either
+							// protocol, e.g. a half-imported IdP) renders an
+							// explicit em dash rather than nothing.
+							$oasso_identifier = $oasso_is_saml
+								? (string) ( $config['entity_id'] ?? '' )
+								: (string) ( $config['oidc']['issuer'] ?? '' );
+							?>
+							<code><?php echo '' !== $oasso_identifier ? esc_html( $oasso_identifier ) : '&mdash;'; ?></code>
+						</td>
+						<td>
+							<?php echo esc_html( strtoupper( $config['protocol'] ?? 'saml' ) ); ?>
 						</td>
 						<td>
 							<?php if ( ! empty( $config['enabled'] ) ) : ?>
@@ -139,7 +158,7 @@ $auto_expand_slug = isset( $_GET['test_result'] ) ? sanitize_key( $_GET['test_re
 					<tr class="oasso-result-row <?php echo $is_open ? 'oasso-result-open' : ''; ?>"
 						id="oasso-result-<?php echo esc_attr( $slug ); ?>"
 						<?php echo $is_open ? '' : 'style="display:none;"'; ?>>
-						<td colspan="4">
+						<td colspan="5">
 							<div class="oasso-result-detail">
 								<div class="oasso-result-header">
 									<strong><?php esc_html_e( 'Test Results', 'open-access-sso' ); ?></strong>
@@ -179,11 +198,23 @@ $auto_expand_slug = isset( $_GET['test_result'] ) ? sanitize_key( $_GET['test_re
 								</table>
 
 								<?php if ( ! empty( $attributes ) ) : ?>
-									<h4><?php esc_html_e( 'SAML Attributes', 'open-access-sso' ); ?></h4>
+									<h4>
+										<?php
+										// $oasso_is_saml is computed once per row, above the
+										// row's <tr> — passed through rather than re-derived
+										// here so this heading can never disagree with the
+										// column label below it, which reads the same variable
+										// via the shared oasso_attr_mapping_column_label()
+										// helper (also used by the Attribute Mapping screen).
+										echo $oasso_is_saml
+											? esc_html__( 'SAML Attributes', 'open-access-sso' )
+											: esc_html__( 'Claims', 'open-access-sso' );
+										?>
+									</h4>
 									<table class="widefat striped oasso-result-table">
 										<thead>
 											<tr>
-												<th><?php esc_html_e( 'Attribute', 'open-access-sso' ); ?></th>
+												<th><?php echo esc_html( oasso_attr_mapping_column_label( $oasso_is_saml ? 'saml' : 'oidc' ) ); ?></th>
 												<th><?php esc_html_e( 'Value(s)', 'open-access-sso' ); ?></th>
 											</tr>
 										</thead>

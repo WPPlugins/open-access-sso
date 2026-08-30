@@ -5,15 +5,28 @@
  * Renders the attribute mapping table rows (thead + tbody) used by both
  * the standalone Attribute Mapping page and the inline IdP Edit section.
  *
+ * The underlying rule shape (the `saml_attr` key in each mapping rule) is
+ * unchanged for OIDC — Attribute_Mapper reads the same rules regardless of
+ * protocol, mapping a claim name where it would map a SAML attribute name.
+ * Only the copy in this view differs, and only because the including file
+ * tells it to: this partial never infers the protocol on its own (from
+ * $oasso_known_attrs contents, an IdP slug pattern, or any other proxy),
+ * because a partial that guesses context is exactly how protocol-specific
+ * copy silently goes stale for the protocol nobody was thinking about.
+ *
  * Expected variables (must be set before including this partial):
  *
  * @var array  $oasso_mapping_rules  Array of existing mapping rule arrays.
- * @var array  $oasso_known_attrs    Array of known SAML attribute names from test results.
+ * @var array  $oasso_known_attrs    Array of known attribute/claim names from test results.
  * @var bool   $oasso_has_known      Whether known attributes are available.
  * @var array  $oasso_wp_fields      Associative array of WP field key => label.
+ * @var string $oasso_protocol       'saml' or 'oidc' — which protocol this IdP uses. Optional; defaults to 'saml' if unset, matching every other view in this plugin.
  *
  * @package OpenAccessSSO
  * @since   1.4.0
+ * @since   3.0.0 Added $oasso_protocol, so the "SAML Attribute" column
+ *                header (and the custom-value placeholder) can read
+ *                correctly for an OIDC provider's claims too.
  */
 
 // Prevent direct access.
@@ -22,11 +35,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- View partials are include()d inside Admin render methods; their variables are method-scoped locals, not globals.
+
+$oasso_protocol = $oasso_protocol ?? 'saml';
+
+// The label/placeholder logic itself lives in includes/helpers.php
+// (oasso_attr_mapping_column_label() / oasso_attr_mapping_custom_placeholder())
+// so it is unit-testable without rendering this markup.
+$oasso_attr_col_label          = oasso_attr_mapping_column_label( $oasso_protocol );
+$oasso_custom_attr_placeholder = oasso_attr_mapping_custom_placeholder( $oasso_protocol );
 ?>
 <table class="widefat striped oasso-mapping-table" id="oasso-mapping-table">
 	<thead>
 		<tr>
-			<th style="width: 40%;"><?php esc_html_e( 'SAML Attribute', 'open-access-sso' ); ?></th>
+			<th style="width: 40%;"><?php echo esc_html( $oasso_attr_col_label ); ?></th>
 			<th style="width: 30%;"><?php esc_html_e( 'WordPress Field', 'open-access-sso' ); ?></th>
 			<th style="width: 20%;" class="oasso-meta-key-col"><?php esc_html_e( 'Meta Key', 'open-access-sso' ); ?></th>
 			<th style="width: 10%;"><?php esc_html_e( 'Actions', 'open-access-sso' ); ?></th>
@@ -66,7 +87,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<input type="text"
 								class="regular-text oasso-custom-attr-only"
 								value="<?php echo esc_attr( $saml_attr ); ?>"
-								placeholder="<?php esc_attr_e( 'e.g. http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress', 'open-access-sso' ); ?>"
+								placeholder="<?php echo esc_attr( $oasso_custom_attr_placeholder ); ?>"
 								data-action="sync-hidden" />
 						<?php endif; ?>
 					</td>
