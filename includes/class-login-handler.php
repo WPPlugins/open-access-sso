@@ -2003,22 +2003,18 @@ class Login_Handler implements Module_Interface {
 				$result  = $saml_sp->process_logout_request( $request_b64, $idp_slug, $binding, $relay_state, $sig_alg, $signature_b64 );
 				$name_id = $result['name_id'] ?? '';
 
-				// Find and log out the WP user with this NameID.
+				// Find and log out the WP user with this NameID, scoped to the
+				// IdP that signed the request (see find_user_for_logout()).
 				if ( ! empty( $name_id ) ) {
-					$users = get_users(
-						array(
-							'meta_key'   => 'oasso_name_id', // phpcs:ignore WordPress.DB.SlowDBQuery
-							'meta_value' => $name_id,        // phpcs:ignore WordPress.DB.SlowDBQuery
-							'number'     => 1,
-						)
-					);
+					$user = $this->find_user_for_logout( $name_id, $idp_slug );
 
-					if ( ! empty( $users ) ) {
-						$user = $users[0];
+					if ( $user instanceof \WP_User ) {
 						// Destroy all sessions for this user.
 						$sessions = \WP_Session_Tokens::get_instance( $user->ID );
 						$sessions->destroy_all();
 						delete_user_meta( $user->ID, 'oasso_session_index' );
+					} else {
+						$this->log_logout_no_match( $idp_slug );
 					}
 				}
 
@@ -2057,6 +2053,69 @@ class Login_Handler implements Module_Interface {
 		// No SAMLRequest or SAMLResponse — just redirect home.
 		$this->redirect_after_logout();
 		exit;
+	}
+
+	/**
+	 * Resolve the WordPress user an inbound LogoutRequest refers to.
+	 *
+	 * Scoped by IdP for the same reason find_existing_user() is: a NameID is
+	 * only meaningful within the Identity Provider that issued it, so one IdP
+	 * must never be able to terminate sessions for a user linked via another.
+	 *
+	 * @since 3.0.1
+	 *
+	 * @param string $name_id  NameID from the validated LogoutRequest.
+	 * @param string $idp_slug Slug of the IdP whose certificate validated it.
+	 *
+	 * @return \WP_User|null The matching user, or null when none matches.
+	 */
+	private function find_user_for_logout( string $name_id, string $idp_slug ): ?\WP_User {
+		if ( '' === $name_id || '' === $idp_slug ) {
+			return null;
+		}
+
+		$users = get_users(
+			array(
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'meta_query' => array(
+					'relation' => 'AND',
+					array(
+						'key'   => 'oasso_name_id',
+						'value' => $name_id,
+					),
+					array(
+						'key'   => 'oasso_idp',
+						'value' => $idp_slug,
+					),
+				),
+				'number'     => 1,
+			)
+		);
+
+		return ! empty( $users ) ? $users[0] : null;
+	}
+
+	/**
+	 * Record an inbound LogoutRequest that matched no local session.
+	 *
+	 * The NameID is deliberately omitted: this path is reachable by anyone who
+	 * can get a signed LogoutRequest to the endpoint, and on a managed host the
+	 * debug log is the operator's only diagnostic channel. For the same reason
+	 * the entry is not force-written — the log is capped at 200 entries, so a
+	 * repeatable external trigger must not be able to evict useful history.
+	 *
+	 * @since 3.0.1
+	 *
+	 * @param string $idp_slug Slug of the IdP that sent the LogoutRequest.
+	 *
+	 * @return void
+	 */
+	private function log_logout_no_match( string $idp_slug ): void {
+		Debug_Logger::log(
+			'slo_no_match',
+			__( 'An inbound logout request matched no local session for this Identity Provider.', 'open-access-sso' ),
+			array( 'idp_slug' => $idp_slug )
+		);
 	}
 
 	/**

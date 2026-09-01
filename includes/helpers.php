@@ -213,27 +213,51 @@ function oasso_sanitize_slug( $input ) {
 }
 
 /**
- * Determine whether a user-meta key stores privileges or sessions and must
- * therefore never be written from IdP-supplied SAML attributes.
+ * Determine whether a user-meta key carries privilege, session, or SSO-identity
+ * meaning and must therefore never be written from IdP-supplied attributes.
  *
- * Blocks the capabilities/user_level keys (single-site `{$prefix}capabilities`
- * / `{$prefix}user_level` and the multisite `wp_<blog>_capabilities` /
- * `wp_<blog>_user_level` forms) plus `session_tokens`, regardless of the
- * site's actual table prefix. Mapping an SSO attribute onto one of these would
- * let a compromised IdP overwrite a user's roles or sessions on login, so the
- * denylist is enforced at BOTH the admin save and the login write
- * (defense-in-depth).
+ * Blocks three groups:
+ *  - the capabilities/user_level keys (single-site `{$prefix}capabilities` /
+ *    `{$prefix}user_level` and the multisite `wp_<blog>_capabilities` /
+ *    `wp_<blog>_user_level` forms), regardless of the site's table prefix;
+ *  - `session_tokens`;
+ *  - `oasso_name_id` and `oasso_idp`, which together decide which WordPress
+ *    account an incoming assertion resolves to.
+ *
+ * Mapping an SSO attribute onto any of these would let a compromised IdP
+ * overwrite a user's roles, sessions, or SSO identity on login.
+ *
+ * The denylist is checked at the admin save and again at the login-time write.
+ * The write-time check is the authoritative one: it is the only point every
+ * stored rule must pass, including rules that reached the config by another
+ * route such as a settings import.
+ *
+ * The two identity keys are matched exactly rather than by an `oasso_` prefix,
+ * deliberately — mapping an attribute onto other plugin-adjacent meta remains
+ * legitimate.
  *
  * @since 2.1.5
+ * @since 3.0.1 Also blocks the identity keys `oasso_name_id` and `oasso_idp`.
  *
  * @param string $key The meta key (typically already passed through sanitize_key).
  *
- * @return bool True if the key is privilege/session storage and must be refused.
+ * @return bool True if the key is privilege, session, or identity storage and must be refused.
  */
 function oasso_is_protected_meta_key( $key ) {
 	$key = strtolower( (string) $key );
 
 	if ( 'session_tokens' === $key ) {
+		return true;
+	}
+
+	// The plugin's own identity keys. Together, oasso_name_id + oasso_idp are
+	// the key deciding which WordPress account an assertion resolves to.
+	// Attribute mapping runs at oasso_apply_attributes, AFTER
+	// process_sso_login() writes the identity, so without this a
+	// `meta:oasso_name_id` rule would let the IdP re-point an existing account
+	// on every login. Two exact keys, deliberately not a blanket oasso_*
+	// denylist — mapping to plugin-adjacent meta stays legitimate.
+	if ( 'oasso_name_id' === $key || 'oasso_idp' === $key ) {
 		return true;
 	}
 

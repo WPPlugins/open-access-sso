@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, oidc, single-sign-on, authentication
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 3.0.0
+Stable tag: 3.0.1
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -179,6 +179,11 @@ Have a feature request? Open an issue on the project repository.
 
 == Changelog ==
 
+= 3.0.1 =
+* Fix: a Single Logout request is now matched to a user within the Identity Provider that sent it. Previously an inbound logout request could end the sessions of a user linked through a *different* provider, if the two happened to share a NameID value. Sites with a single Identity Provider are unaffected.
+* Fix: `oasso_name_id` and `oasso_idp` — the user meta recording which SSO identity an account belongs to — can no longer be written by Attribute Mapping. A mapping rule targeting either key is now ignored, closing a path by which an Identity Provider could re-point an existing WordPress account at a different identity on every login. If you were deliberately mapping an attribute onto `meta:oasso_name_id`, that mapping will stop taking effect; choosing which attribute identifies a user becomes a supported setting in a future release.
+* Fix: an inbound logout request matching no local session is now recorded in the debug log (when debug mode is enabled) instead of passing silently.
+
 = 3.0.0 =
 * New: OpenID Connect (OIDC) Relying Party support. Open Access SSO is no longer SAML-only — configure an OpenID Connect provider (for example Entra ID, Okta, Auth0, or Keycloak) as an Identity Provider alongside your existing SAML providers, using the same role mapping, attribute mapping, and access-control features you already use for SAML. Supply the issuer URL and use "Fetch from Discovery" to populate the provider's endpoints automatically; sign-in uses the authorization-code flow with PKCE.
 * New: OIDC claims map onto the same Attribute Mapping and Role Mapping screens SAML attributes already use — a claim name plays the role a SAML attribute name would — and UserInfo is merged in, so a claim a provider only exposes there (commonly `groups`) still reaches role mapping.
@@ -297,6 +302,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 3.0.1 =
+Two fixes to SSO identity handling. If you deliberately mapped a SAML attribute onto meta:oasso_name_id, that mapping no longer applies — see the changelog.
 
 = 3.0.0 =
 SAML behaviour is unchanged — this major version reflects the plugin's identity, not a compatibility break. OpenID Connect activates only when you add an OpenID Connect identity provider.

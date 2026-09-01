@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Open Access SSO 3.0.0\n"
+"Project-Id-Version: Open Access SSO 3.0.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/open-access-sso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-08-30T23:03:50+00:00\n"
+"POT-Creation-Date: 2026-08-31T22:02:41+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: open-access-sso\n"
@@ -1313,14 +1313,14 @@ msgid "Role"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:505
-#: includes/helpers.php:829
+#: includes/helpers.php:840
 msgid "SAML Attribute"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:526
 #: admin/views/page-role-mapping.php:292
 #: admin/views/page-role-mapping.php:433
-#: includes/helpers.php:848
+#: includes/helpers.php:859
 msgid "e.g. groups"
 msgstr ""
 
@@ -2856,115 +2856,119 @@ msgstr ""
 msgid "Continue to Sign In"
 msgstr ""
 
-#: includes/class-login-handler.php:2201
+#: includes/class-login-handler.php:2116
+msgid "An inbound logout request matched no local session for this Identity Provider."
+msgstr ""
+
+#: includes/class-login-handler.php:2260
 msgid "No WordPress user carries this NameID for this Identity Provider, and \"link existing users by email\" is off. Link the account from the SSO Identity section on its profile."
 msgstr ""
 
-#: includes/class-login-handler.php:2207
+#: includes/class-login-handler.php:2266
 msgid "No WordPress user carries this NameID for this Identity Provider, and no email address could be resolved from the assertion to match one by email."
 msgstr ""
 
 #. translators: %s: the email address asserted by the Identity Provider.
-#: includes/class-login-handler.php:2215
+#: includes/class-login-handler.php:2274
 #, php-format
 msgid "No WordPress user carries this NameID for this Identity Provider, and no account holds the asserted email address (%s)."
 msgstr ""
 
 #. translators: 1: email address, 2: user ID, 3: the IdP slug the account is already linked to.
-#: includes/class-login-handler.php:2227
+#: includes/class-login-handler.php:2286
 #, php-format
 msgid "The asserted email %1$s matched user #%2$d, but that account is already linked to a different SSO identity (Identity Provider \"%3$s\")."
 msgstr ""
 
 #. translators: 1: email address, 2: user ID.
-#: includes/class-login-handler.php:2249
+#: includes/class-login-handler.php:2308
 #, php-format
 msgid "The asserted email %1$s matched user #%2$d, but that account holds administrator capability — email-linking never adopts an administrator. Link it from the SSO Identity section on its profile."
 msgstr ""
 
 #. translators: %s: the email address asserted by the Identity Provider.
-#: includes/class-login-handler.php:2357
+#: includes/class-login-handler.php:2416
 #, php-format
 msgid "SSO user creation failed: the generated username was taken, but no account holds the asserted email address (%s) to recover with."
 msgstr ""
 
 #. translators: 1: user ID, 2: the IdP slug the account is already linked to.
-#: includes/class-login-handler.php:2373
+#: includes/class-login-handler.php:2432
 #, php-format
 msgid "SSO user creation failed: the generated username was taken by user #%1$d, which is already linked to a different SSO identity (Identity Provider \"%2$s\")."
 msgstr ""
 
 #. translators: %d: user ID.
-#: includes/class-login-handler.php:2383
+#: includes/class-login-handler.php:2442
 #, php-format
 msgid "SSO user creation failed: the generated username was taken by user #%d, which holds administrator capability and is linked to no SSO identity — an administrator is never adopted automatically. Link it from the SSO Identity section on its profile."
 msgstr ""
 
 #. translators: %s: comma-separated list of SAML attribute names received from the IdP
-#: includes/class-login-handler.php:2410
+#: includes/class-login-handler.php:2469
 #, php-format
 msgid "SSO user creation failed: no email address was found in the SAML assertion. Configure this Identity Provider's Attribute Mapping so an email attribute maps to user_email. Attributes received: %s"
 msgstr ""
 
-#: includes/class-login-handler.php:2411
+#: includes/class-login-handler.php:2470
 msgid "(none)"
 msgstr ""
 
 #. translators: 1: WP_Error code from wp_insert_user(), 2: the error message.
-#: includes/class-login-handler.php:2440
+#: includes/class-login-handler.php:2499
 #, php-format
 msgid "SSO user creation failed: wp_insert_user() returned \"%1$s\" — %2$s"
 msgstr ""
 
 #. translators: %s: the email address asserted by the Identity Provider.
-#: includes/class-login-handler.php:2451
+#: includes/class-login-handler.php:2510
 #, php-format
 msgid "SSO user creation failed: wp_insert_user() returned \"existing_user_email\" for %s, but no account could be loaded for that address."
 msgstr ""
 
-#: includes/class-login-handler.php:2467
+#: includes/class-login-handler.php:2526
 msgid "is linked to no SSO identity"
 msgstr ""
 
 #. translators: %s: IdP slug.
-#: includes/class-login-handler.php:2470
+#: includes/class-login-handler.php:2529
 #, php-format
 msgid "is already linked to the Identity Provider \"%s\""
 msgstr ""
 
-#: includes/class-login-handler.php:2475
+#: includes/class-login-handler.php:2534
 msgid "It holds administrator capability, so email-linking can never adopt it automatically."
 msgstr ""
 
 #. translators: 1: email address, 2: user ID, 3: username, 4: linkage description, 5: administrator note (may be empty).
-#: includes/class-login-handler.php:2480
+#: includes/class-login-handler.php:2539
 #, php-format
 msgid "SSO user creation failed: wp_insert_user() returned \"existing_user_email\" — %1$s already belongs to user #%2$d (%3$s), which %4$s.%5$s Link that account to this SSO identity from the SSO Identity section on its profile."
 msgstr ""
 
 #. translators: 1: SAML NameID, 2: Identity Provider slug.
-#: includes/class-login-handler.php:2507
+#: includes/class-login-handler.php:2566
 #, php-format
 msgid "SSO sign-in could not create or match an account for NameID %1$s (IdP %2$s)."
 msgstr ""
 
-#: includes/class-login-handler.php:2514
+#: includes/class-login-handler.php:2573
 msgid "Lookup:"
 msgstr ""
 
-#: includes/class-login-handler.php:2518
+#: includes/class-login-handler.php:2577
 msgid "Creation:"
 msgstr ""
 
-#: includes/class-login-handler.php:2646
+#: includes/class-login-handler.php:2705
 msgid "Redirecting to Identity Provider..."
 msgstr ""
 
-#: includes/class-login-handler.php:2650
+#: includes/class-login-handler.php:2709
 msgid "JavaScript is disabled. Click the button below to continue."
 msgstr ""
 
-#: includes/class-login-handler.php:2656
+#: includes/class-login-handler.php:2715
 #: includes/class-saml-sp.php:3623
 msgid "Continue"
 msgstr ""
@@ -3824,23 +3828,23 @@ msgstr ""
 msgid "Shipping Company"
 msgstr ""
 
-#: includes/helpers.php:530
+#: includes/helpers.php:541
 msgid "Empty XML document."
 msgstr ""
 
-#: includes/helpers.php:536
+#: includes/helpers.php:547
 msgid "XML DOCTYPE declarations are not allowed."
 msgstr ""
 
-#: includes/helpers.php:552
+#: includes/helpers.php:563
 msgid "Failed to parse XML document."
 msgstr ""
 
-#: includes/helpers.php:828
+#: includes/helpers.php:839
 msgid "Claim"
 msgstr ""
 
-#: includes/helpers.php:849
+#: includes/helpers.php:860
 msgid "e.g. http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"
 msgstr ""
 

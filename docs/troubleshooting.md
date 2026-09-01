@@ -312,9 +312,9 @@ Log).
 
 **Cause:** unlike SAML, where this plugin ships built-in defaults for the common
 Microsoft claim URIs, OpenID Connect claim names are provider-specific and often not
-what you'd guess. A representative example from an LDAP-backed NetIQ deployment: email
-arrives as `mail`, not `email`, alongside `cn`, custom claims such as `engFullName`,
-`hebFullName`, and `emp_type`, and group membership as `groups`. Nothing about the OIDC
+what you'd guess. An LDAP-backed provider commonly delivers email as `mail` rather than
+`email`, alongside directory attributes such as `cn`, any number of site-specific custom
+claims, and group membership under a name of its own choosing. Nothing about the OIDC
 spec requires a provider to use `email`/`given_name`/`family_name` even when it has
 perfectly good equivalent data.
 
