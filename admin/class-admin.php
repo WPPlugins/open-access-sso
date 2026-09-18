@@ -1671,18 +1671,25 @@ class Admin implements Module_Interface {
 			return;
 		}
 
-		$this->apply_import_payload( $data );
+		$refused = $this->apply_import_payload( $data );
 
-		wp_safe_redirect(
-			add_query_arg(
-				array(
-					'page'     => self::MENU_SLUG,
-					'tab'      => 'import-export',
-					'imported' => '1',
-				),
-				admin_url( 'admin.php' )
-			)
+		$redirect_args = array(
+			'page'     => self::MENU_SLUG,
+			'tab'      => 'import-export',
+			'imported' => '1',
 		);
+
+		if ( ! empty( $refused ) ) {
+			// Non-blocking: the rest of the import applied. Same channel
+			// handle_save_idp() uses for its UserInfo-endpoint notice.
+			$redirect_args['warning'] = sprintf(
+				/* translators: %s: comma-separated IdP slugs */
+				__( 'Import applied, except that the protocol of an existing Identity Provider cannot be changed by import. The connection settings for %s were left unchanged, while its attribute mappings, role rules and redirect rules were replaced from the file. Delete that provider first if you meant to replace it with the other protocol.', 'open-access-sso' ),
+				implode( ', ', array_map( 'sanitize_key', $refused ) )
+			);
+		}
+
+		wp_safe_redirect( add_query_arg( $redirect_args, admin_url( 'admin.php' ) ) );
 		exit;
 	}
 
@@ -1757,9 +1764,10 @@ class Admin implements Module_Interface {
 	 *
 	 * @param array<string, mixed> $payload Parsed import payload.
 	 *
-	 * @return void
+	 * @return string[] Slugs whose protocol change was refused (their prior
+	 *                  provider config was left in place). Empty when none.
 	 */
-	private function apply_import_payload( array $payload ): void {
+	private function apply_import_payload( array $payload ): array {
 		$current_secret_settings = $this->get_current_secret_settings();
 		$settings                = isset( $payload['settings'] ) && is_array( $payload['settings'] ) ? $payload['settings'] : array();
 
@@ -1804,12 +1812,34 @@ class Admin implements Module_Interface {
 		$redirect_rules    = isset( $payload['redirect_rules'] ) && is_array( $payload['redirect_rules'] ) ? $payload['redirect_rules'] : array();
 		$redirect_defaults = isset( $payload['redirect_defaults'] ) && is_array( $payload['redirect_defaults'] ) ? $payload['redirect_defaults'] : array();
 
+		$applied_slugs = array();
+		$refused_slugs = array();
+
 		foreach ( $idp_list as $slug ) {
 			if ( empty( $idps[ $slug ] ) || ! is_array( $idps[ $slug ] ) ) {
+				// A slug with no provider config is not an IdP. Its option was
+				// retained above only so the protocol lock could see a prior
+				// config; with nothing to save, dropping it keeps the slug from
+				// surviving half-configured (config kept, mappings wiped).
+				delete_option( 'oasso_idp_' . $slug );
 				continue;
 			}
 
-			$this->idp_config->save( $slug, $idps[ $slug ] );
+			$prior         = $this->idp_config->get( $slug );
+			$wants         = isset( $idps[ $slug ]['protocol'] ) ? (string) $idps[ $slug ]['protocol'] : '';
+			$flip_refused  = is_array( $prior ) && '' !== $wants && $wants !== (string) ( $prior['protocol'] ?? 'saml' );
+
+			if ( $flip_refused ) {
+				// IdP_Config::save() would lock the protocol and merge the rest,
+				// leaving a provider config that is neither the old one nor the
+				// imported one, then report success. Refuse the provider block
+				// outright and say so; the protocol-agnostic siblings below are
+				// still applied from the payload.
+				$refused_slugs[] = $slug;
+			} else {
+				$this->idp_config->save( $slug, $idps[ $slug ], true );
+			}
+
 			update_option( 'oasso_attr_map_' . $slug, $this->sanitize_imported_attr_map( isset( $attr_maps[ $slug ] ) && is_array( $attr_maps[ $slug ] ) ? $attr_maps[ $slug ] : array() ) );
 			update_option( 'oasso_role_rules_' . $slug, $this->sanitize_imported_role_rules( isset( $role_rules[ $slug ] ) && is_array( $role_rules[ $slug ] ) ? $role_rules[ $slug ] : array() ) );
 			update_option( 'oasso_role_default_' . $slug, isset( $role_defaults[ $slug ] ) ? sanitize_key( $role_defaults[ $slug ] ) : '' );
@@ -1826,9 +1856,14 @@ class Admin implements Module_Interface {
 				$slug,
 				isset( $redirect_defaults[ $slug ] ) ? esc_url_raw( (string) $redirect_defaults[ $slug ] ) : ''
 			);
+
+			$applied_slugs[] = $slug;
 		}
 
-		oasso_update_option( 'idp_list', $idp_list );
+		// Only slugs that actually have a provider config are IdPs.
+		oasso_update_option( 'idp_list', $applied_slugs );
+
+		return $refused_slugs;
 	}
 
 	/**
@@ -2163,6 +2198,13 @@ class Admin implements Module_Interface {
 			}
 
 			if ( empty( $wp_field ) ) {
+				continue;
+			}
+
+			// Same refusal as handle_save_attr_map(): the write site would
+			// refuse this at login anyway, but a rule the UI shows as active
+			// and that never fires is a support call waiting to happen.
+			if ( 0 === strpos( $wp_field, 'meta:' ) && oasso_is_protected_meta_key( substr( $wp_field, 5 ) ) ) {
 				continue;
 			}
 

@@ -173,12 +173,19 @@ class IdP_Config {
 	 *              point every caller (form save, import, and any future
 	 *              one) funnels through.
 	 *
+	 * @since 3.1.1 Added `$replace`. A config import is a replace, not an
+	 *              edit: with `$replace` true the merge base is DEFAULTS, so a
+	 *              key absent from the payload resets instead of inheriting the
+	 *              value it is supposed to be replacing. The protocol lock
+	 *              applies either way.
+	 *
 	 * @param string $slug The IdP slug.
 	 * @param array  $data Configuration data (see DEFAULTS for valid keys).
+	 * @param bool   $replace Merge over DEFAULTS instead of the stored config.
 	 *
 	 * @return bool True on success, false on failure.
 	 */
-	public function save( string $slug, array $data ): bool {
+	public function save( string $slug, array $data, bool $replace = false ): bool {
 		$slug = sanitize_key( $slug );
 
 		if ( empty( $slug ) ) {
@@ -205,7 +212,7 @@ class IdP_Config {
 			$data['protocol'] = $existing['protocol'];
 		}
 
-		$base   = is_array( $existing ) ? $existing : self::DEFAULTS;
+		$base   = ( is_array( $existing ) && ! $replace ) ? $existing : self::DEFAULTS;
 		$config = $this->sanitize_config( wp_parse_args( $data, $base ) );
 
 		// Encrypt secrets at the single choke point rather than through

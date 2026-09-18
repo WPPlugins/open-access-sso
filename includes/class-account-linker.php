@@ -375,12 +375,17 @@ class Account_Linker implements Module_Interface {
 			);
 		}
 
-		// Displace any other holder FIRST — see the uniqueness note above.
-		$previous = self::find_holder( $name_id, $idp_slug );
+		// Displace every other holder FIRST — see the uniqueness note above.
+		$previous = null;
 
-		if ( $previous instanceof \WP_User && $previous->ID !== $user_id ) {
-			delete_user_meta( $previous->ID, 'oasso_name_id' );
-			delete_user_meta( $previous->ID, 'oasso_idp' );
+		foreach ( self::find_holders( $name_id, $idp_slug ) as $holder ) {
+			if ( $holder->ID === $user_id ) {
+				continue;
+			}
+			$previous = $holder; // Named in the identity_linked message below.
+
+			delete_user_meta( $holder->ID, 'oasso_name_id' );
+			delete_user_meta( $holder->ID, 'oasso_idp' );
 
 			Audit_Log::log(
 				'identity_unlinked',
@@ -389,12 +394,12 @@ class Account_Linker implements Module_Interface {
 					__( 'SSO identity %1$s (%2$s) moved off %3$s and onto %4$s by an administrator.', 'open-access-sso' ),
 					$name_id,
 					$idp_slug,
-					$previous->user_login,
+					$holder->user_login,
 					$user->user_login
 				),
 				array(
-					'user_id'       => $previous->ID,
-					'username'      => $previous->user_login,
+					'user_id'       => $holder->ID,
+					'username'      => $holder->user_login,
 					'idp_slug'      => $idp_slug,
 					'name_id'       => $name_id,
 					'moved_to_id'   => $user_id,
@@ -402,7 +407,41 @@ class Account_Linker implements Module_Interface {
 				)
 			);
 
-			do_action( 'oasso_identity_unlinked', $previous->ID, $name_id, $idp_slug, $idp_config );
+			do_action( 'oasso_identity_unlinked', $holder->ID, $name_id, $idp_slug, $idp_config );
+		}
+
+		// The target's OWN prior identity, if different, is released too —
+		// and announced, exactly as a displacement is. Until 3.1.1 this write
+		// silently overwrote it, so oasso_identity_unlinked listeners and the
+		// audit log both missed a real unlink.
+		$old_name_id = (string) get_user_meta( $user_id, 'oasso_name_id', true );
+		$old_idp     = (string) get_user_meta( $user_id, 'oasso_idp', true );
+
+		if ( '' !== $old_name_id && ( $old_name_id !== $name_id || $old_idp !== $idp_slug ) ) {
+			$old_idp_config = oasso_get_idp_config( $old_idp );
+
+			Audit_Log::log(
+				'identity_unlinked',
+				sprintf(
+					/* translators: 1: old NameID, 2: old IdP slug, 3: username, 4: new NameID, 5: new IdP slug */
+					__( 'SSO identity %1$s (%2$s) released from %3$s, replaced by %4$s (%5$s) by an administrator.', 'open-access-sso' ),
+					$old_name_id,
+					$old_idp,
+					$user->user_login,
+					$name_id,
+					$idp_slug
+				),
+				array(
+					'user_id'     => $user_id,
+					'username'    => $user->user_login,
+					'idp_slug'    => $old_idp,
+					'name_id'     => $old_name_id,
+					'replaced_by' => $name_id,
+					'replaced_on' => $idp_slug,
+				)
+			);
+
+			do_action( 'oasso_identity_unlinked', $user_id, $old_name_id, $old_idp, is_array( $old_idp_config ) ? $old_idp_config : array() );
 		}
 
 		update_user_meta( $user_id, 'oasso_name_id', $name_id );
@@ -528,19 +567,22 @@ class Account_Linker implements Module_Interface {
 	}
 
 	/**
-	 * The user currently holding an identity, if any.
+	 * Every user currently holding an identity.
 	 *
-	 * Mirrors the primary lookup in `Login_Handler::find_existing_user()`
-	 * exactly — same meta keys, same AND relation, same single result.
+	 * Same meta keys and AND relation as the primary lookup in
+	 * `Login_Handler::find_existing_user()`, but WITHOUT that lookup's
+	 * `number => 1`: the login path wants one row, this one must see every
+	 * holder so link() can release all of them — a pair that somehow gained
+	 * two holders (pre-2.5.0 data, a direct write) would otherwise keep one.
 	 *
-	 * @since 2.5.0
+	 * @since 3.1.1
 	 *
 	 * @param string $name_id  The SAML NameID.
 	 * @param string $idp_slug Slug of the Identity Provider.
 	 *
-	 * @return \WP_User|null
+	 * @return \WP_User[]
 	 */
-	private static function find_holder( string $name_id, string $idp_slug ): ?\WP_User {
+	private static function find_holders( string $name_id, string $idp_slug ): array {
 		$users = get_users(
 			array(
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
@@ -555,11 +597,25 @@ class Account_Linker implements Module_Interface {
 						'value' => $idp_slug,
 					),
 				),
-				'number'     => 1,
 			)
 		);
 
-		return $users[0] ?? null;
+		return array_values( array_filter( is_array( $users ) ? $users : array(), static fn( $u ) => $u instanceof \WP_User ) );
+	}
+
+	/**
+	 * The first user holding an identity, if any.
+	 *
+	 * @since 2.5.0
+	 * @since 3.1.1 Thin wrapper over find_holders().
+	 *
+	 * @param string $name_id  The SAML NameID.
+	 * @param string $idp_slug Slug of the Identity Provider.
+	 *
+	 * @return \WP_User|null
+	 */
+	private static function find_holder( string $name_id, string $idp_slug ): ?\WP_User {
+		return self::find_holders( $name_id, $idp_slug )[0] ?? null;
 	}
 
 	/*

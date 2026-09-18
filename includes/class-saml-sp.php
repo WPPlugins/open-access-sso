@@ -1285,9 +1285,11 @@ class SAML_SP implements Protocol_Engine {
 		}
 
 		// Validate NotOnOrAfter — reject expired LogoutRequests.
+		$clock_skew      = $this->get_clock_skew();
+		$not_on_or_after = null;
+
 		if ( $root->hasAttribute( 'NotOnOrAfter' ) ) {
 			$not_on_or_after = $this->parse_saml_timestamp( $root->getAttribute( 'NotOnOrAfter' ) );
-			$clock_skew      = $this->get_clock_skew();
 
 			if ( $not_on_or_after <= ( time() - $clock_skew ) ) {
 				throw new \RuntimeException(
@@ -1327,9 +1329,21 @@ class SAML_SP implements Protocol_Engine {
 		$name_id_nodes = $xpath->query( '/samlp:LogoutRequest/saml:NameID' );
 		$name_id       = $name_id_nodes->length > 0 ? trim( $name_id_nodes->item( 0 )->textContent ) : '';
 
+		// Single-use, like an assertion at the ACS. Consumed only after every
+		// other check has passed, so a forged or expired request cannot burn
+		// a legitimate ID. Own key prefix: the SP's outbound request IDs live
+		// under 'request:'.
+		$request_id = $root->getAttribute( 'ID' );
+		if ( '' !== $request_id
+			&& ! Replay_Store::consume( 'logoutreq:' . $request_id, $this->derive_logout_request_replay_ttl( $not_on_or_after, $clock_skew, time() ) ) ) {
+			throw new \RuntimeException(
+				__( 'This SAML LogoutRequest has already been processed (replay detected).', 'open-access-sso' )
+			);
+		}
+
 		return array(
 			'name_id'    => $name_id,
-			'request_id' => $root->getAttribute( 'ID' ),
+			'request_id' => $request_id,
 		);
 	}
 
@@ -1799,8 +1813,14 @@ class SAML_SP implements Protocol_Engine {
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Required for SAML protocol.
 		$ciphertext = base64_decode( trim( $cipher_value->textContent ), true );
 
-		if ( false === $ciphertext || '' === $ciphertext ) {
+		if ( false === $ciphertext ) {
 			throw new \RuntimeException( __( 'EncryptedKey CipherValue is not valid base64.', 'open-access-sso' ) );
+		}
+
+		// '' decodes cleanly to zero bytes, so it is not a base64 failure —
+		// name the real problem so the debug log points at the IdP's output.
+		if ( '' === $ciphertext ) {
+			throw new \RuntimeException( __( 'EncryptedKey CipherValue is empty.', 'open-access-sso' ) );
 		}
 
 		$fingerprint = hash( 'sha256', $ciphertext );
@@ -2026,8 +2046,14 @@ class SAML_SP implements Protocol_Engine {
 
 		$ciphertext = base64_decode( trim( $cipher_value->textContent ), true );
 
-		if ( false === $ciphertext || '' === $ciphertext ) {
+		if ( false === $ciphertext ) {
 			throw new \RuntimeException( __( 'EncryptedKey CipherValue is not valid base64.', 'open-access-sso' ) );
+		}
+
+		// '' decodes cleanly to zero bytes, so it is not a base64 failure —
+		// name the real problem so the debug log points at the IdP's output.
+		if ( '' === $ciphertext ) {
+			throw new \RuntimeException( __( 'EncryptedKey CipherValue is empty.', 'open-access-sso' ) );
 		}
 
 		// Read the key-transport algorithm + (for OAEP) the digest/MGF the IdP declared.
@@ -3186,6 +3212,33 @@ class SAML_SP implements Protocol_Engine {
 	 * @since 2.1.5
 	 */
 	private const REPLAY_TTL_MAX = 604800;
+
+	/**
+	 * Replay-store TTL for an inbound LogoutRequest ID.
+	 *
+	 * Same shape as derive_replay_ttl(): at least the floor, long enough to
+	 * outlive the request's own NotOnOrAfter plus skew, capped so a far-future
+	 * timestamp cannot overflow the store's INT UNSIGNED column. Separate from
+	 * derive_replay_ttl() because that one reads assertion-shaped XPaths, which
+	 * a LogoutRequest does not have.
+	 *
+	 * @since 3.1.1
+	 *
+	 * @param int|null $not_on_or_after Parsed NotOnOrAfter, or null when absent.
+	 * @param int      $clock_skew      Configured skew tolerance in seconds.
+	 * @param int      $now             Current time.
+	 *
+	 * @return int TTL in seconds.
+	 */
+	private function derive_logout_request_replay_ttl( ?int $not_on_or_after, int $clock_skew, int $now ): int {
+		$floor = max( $clock_skew * 3, 600 );
+
+		if ( null !== $not_on_or_after && $not_on_or_after > $now ) {
+			return min( max( $floor, ( $not_on_or_after - $now ) + $clock_skew ), self::REPLAY_TTL_MAX );
+		}
+
+		return $floor;
+	}
 
 	/**
 	 * Derive the replay-store TTL for a consumed Assertion ID from the

@@ -117,7 +117,13 @@ if ( class_exists( '\OpenAccessSSO\SAML_SP' ) ) {
 	<p>
 		<label for="sp_metadata_xml"><?php esc_html_e( 'Copy this Service Provider metadata into your Identity Provider:', 'open-access-sso' ); ?></label>
 	</p>
-	<textarea id="sp_metadata_xml" class="large-text code" rows="16" readonly><?php echo esc_textarea( $metadata_xml ); ?></textarea>
+	<?php // rtrim(): saveXML() always ends with a newline, which the textarea shows (and the Copy button copies) as an empty last line. ?>
+	<textarea id="sp_metadata_xml" class="large-text code" rows="16" readonly><?php echo esc_textarea( rtrim( $metadata_xml ) ); ?></textarea>
+	<p>
+		<button type="button" class="button oasso-copy-btn" data-target="sp_metadata_xml">
+			<?php esc_html_e( 'Copy', 'open-access-sso' ); ?>
+		</button>
+	</p>
 
 	<hr />
 

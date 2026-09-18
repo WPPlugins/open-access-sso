@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, oidc, single-sign-on, authentication
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 3.1.0
+Stable tag: 3.1.1
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -179,6 +179,20 @@ Have a feature request? Open an issue on the project repository.
 
 == Changelog ==
 
+= 3.1.1 =
+* Fix: a `redirect_to` destination containing `&` or `?` now survives the SSO round trip intact. Previously it was cut at the first `&`. The SSO confirmation screen also validates `redirect_to` like every other login screen.
+* Fix: importing a configuration now replaces each Identity Provider's settings rather than merging over them. A key absent from the file resets to its default instead of keeping the value being replaced — including certificate pinning. Importing a file that would change an existing provider's protocol is refused for that provider (its connection settings are kept; its mappings and rules are still taken from the file) and reported as a warning, instead of being silently locked and reported as a success. A slug listed with no provider settings is dropped rather than left half-configured.
+* Fix: attribute-mapping rules targeting protected meta keys are refused on import, as they already were on save. A rule refused at sign-in now writes a debug-log entry (when debug mode is on) naming the key.
+* Security: the per-login session hints (`oasso_session_index`, `oasso_oidc_id_token`, `oasso_saml_attrs`) can no longer be written by an attribute mapping. A site that mapped onto these keys was breaking its own single logout; that mapping no longer applies.
+* Security: an inbound Single Logout request is now single-use within its validity window. A captured, signed logout request can no longer be replayed to end a user's sessions again while it is still valid. An Identity Provider that retries with the *same* request ID is refused on the retry, as it already is for assertions.
+* Fix: a PHP error thrown while processing a SAML response now takes the same path as a validation failure — audit entry, timing floor, error page — instead of a fatal error.
+* Fix: an empty encrypted-key value in an assertion is reported as empty, not as invalid base64.
+* Fix: linking an SSO identity to a user releases every previous holder of that identity, not only one, and when the user already held a different identity that release is now written to the audit log and announced through `oasso_identity_unlinked`, exactly as a move between users is.
+* Fix: the daily replay-cache cleanup and certificate-check schedules are restored on upgrade if missing. Previously they were only created on activation, which WordPress does not run on update.
+* Added a Copy button under the Service Provider metadata XML.
+* Fix: the Service Provider metadata XML no longer ends with an empty line, so a copy of it pastes cleanly into an Identity Provider.
+* The SSO buttons on the WordPress login screen now sit below the whole password form rather than between the password field and "Remember Me". If you restyled the login screen, re-check it after upgrading.
+
 = 3.1.0 =
 * Security: the emergency bypass key is now stored as a one-way hash instead of in clear text. A database dump, a backup, or a read of `wp-config.php` no longer yields the key itself.
 * Security: the settings screen no longer displays the bypass key. It is shown once, when you set it, and cannot be looked up afterwards — closing its exposure to screenshots, screen sharing, support sessions and browser autofill.
@@ -309,6 +323,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 3.1.1 =
+Corrections release. Config import now replaces rather than merges (absent keys reset); inbound logout requests are single-use; SSO buttons move below the login form. No new settings. Re-check a restyled login screen.
 
 = 3.1.0 =
 Your bypass key keeps working and is hashed automatically. Two changes: it is never shown again after you set it, so record it now if you have not; and any active bypass session ends at upgrade — present the key in the URL once to restart it. The OASSO_BYPASS constant is unaffected.

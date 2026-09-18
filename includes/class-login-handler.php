@@ -729,6 +729,20 @@ class Login_Handler implements Module_Interface {
 	*/
 
 	/**
+	 * The SAML engine used by handle_acs().
+	 *
+	 * A one-line seam so a test can substitute an engine; production always
+	 * gets a real SAML_SP.
+	 *
+	 * @since 3.1.1
+	 *
+	 * @return SAML_SP
+	 */
+	protected function make_saml_sp(): SAML_SP {
+		return new SAML_SP();
+	}
+
+	/**
 	 * Handle the Assertion Consumer Service endpoint.
 	 *
 	 * Triggered when `?oasso_acs=1` is in the URL. Receives the SAML Response
@@ -768,9 +782,14 @@ class Login_Handler implements Module_Interface {
 		Debug_Logger::log( 'acs_received', 'ACS endpoint received SAML response', array( 'idp_slug' => $idp_slug ) );
 
 		try {
-			$saml_sp   = new SAML_SP();
+			$saml_sp   = $this->make_saml_sp();
 			$saml_data = $saml_sp->process_response( $saml_response, $idp_slug );
-		} catch ( \Exception $e ) {
+		} catch ( \Throwable $e ) {
+			// \Throwable, not \Exception: a TypeError from a malformed document
+			// must still hit the audit hook, the failure floor and the redirect
+			// below — the same rule handle_protocol_callback() already applies.
+			// Safe here because the try holds no redirect call the harness
+			// signals with an \Error.
 			Debug_Logger::log(
 				'response_error',
 				'SAML response processing failed',
@@ -1302,12 +1321,7 @@ class Login_Handler implements Module_Interface {
 		}
 
 		// Preserve redirect_to so the SSO flow returns the user to their destination.
-		// Use wp_validate_redirect() to prevent open redirects to external URLs.
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- wp-login.php GET; no nonce on initial page load. URL validated by wp_validate_redirect().
-		$redirect_to = isset( $_GET['redirect_to'] )
-			? wp_validate_redirect( esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ), '' )
-			: '';
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$redirect_to = $this->read_validated_redirect_to( '' );
 
 		echo '<div class="oasso-sso-buttons">';
 
@@ -1317,15 +1331,7 @@ class Login_Handler implements Module_Interface {
 
 		foreach ( $enabled_idps as $slug => $config ) {
 			$name = ! empty( $config['name'] ) ? $config['name'] : $slug;
-			$args = array(
-				'oasso_sso'    => '1',
-				'idp'         => $slug,
-				'_oasso_nonce' => wp_create_nonce( 'oasso-sso-initiate' ),
-			);
-			if ( ! empty( $redirect_to ) ) {
-				$args['redirect_to'] = $redirect_to;
-			}
-			$sso_url = add_query_arg( $args, site_url( '/' ) );
+			$sso_url = $this->build_sso_initiation_url( (string) $slug, $redirect_to );
 
 			// Button customization.
 			$btn_text = ! empty( $config['button_text'] )
@@ -1584,23 +1590,11 @@ class Login_Handler implements Module_Interface {
 			return; // No IdPs configured — show normal wp-login.
 		}
 
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- wp-login.php GET; no nonce on initial page load. URL validated by wp_validate_redirect().
-		$redirect_to = isset( $_GET['redirect_to'] )
-			? wp_validate_redirect( esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ), admin_url() )
-			: admin_url();
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$redirect_to = $this->read_validated_redirect_to( admin_url() );
 
 		// Single IdP — auto-redirect to it.
 		if ( count( $enabled_idps ) === 1 ) {
-			$sso_url = add_query_arg(
-				array(
-					'oasso_sso'    => '1',
-					'idp'         => array_key_first( $enabled_idps ),
-					'redirect_to' => $redirect_to,
-					'_oasso_nonce' => wp_create_nonce( 'oasso-sso-initiate' ),
-				),
-				site_url( '/' )
-			);
+			$sso_url = $this->build_sso_initiation_url( (string) array_key_first( $enabled_idps ), $redirect_to );
 			wp_safe_redirect( $sso_url );
 			exit;
 		}
@@ -1669,15 +1663,7 @@ class Login_Handler implements Module_Interface {
 				<p><?php esc_html_e( 'Select your identity provider to sign in:', 'open-access-sso' ); ?></p>
 				<?php foreach ( $enabled_idps as $slug => $config ) :
 					$name = ! empty( $config['name'] ) ? $config['name'] : $slug;
-					$args = array(
-						'oasso_sso'    => '1',
-						'idp'         => $slug,
-						'_oasso_nonce' => wp_create_nonce( 'oasso-sso-initiate' ),
-					);
-					if ( ! empty( $redirect_to ) ) {
-						$args['redirect_to'] = $redirect_to;
-					}
-					$sso_url = add_query_arg( $args, site_url( '/' ) );
+					$sso_url = $this->build_sso_initiation_url( (string) $slug, $redirect_to );
 				?>
 					<a href="<?php echo esc_url( $sso_url ); ?>" class="oasso-chooser-btn">
 						<?php
@@ -1690,6 +1676,58 @@ class Login_Handler implements Module_Interface {
 		</body>
 		</html>
 		<?php
+	}
+
+	/**
+	 * The validated `redirect_to` from the current request, or `$default`.
+	 *
+	 * One reader for every login-screen renderer, so none of them can skip
+	 * wp_validate_redirect() again (render_sso_confirmation() did until 3.1.1).
+	 *
+	 * @since 3.1.1
+	 *
+	 * @param string $default Returned when the parameter is absent or off-site.
+	 *
+	 * @return string
+	 */
+	private function read_validated_redirect_to( string $default ): string {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- wp-login.php GET; no nonce on initial page load. URL validated by wp_validate_redirect().
+		if ( ! isset( $_GET['redirect_to'] ) ) {
+			return $default;
+		}
+
+		return (string) wp_validate_redirect( esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ), $default );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	}
+
+	/**
+	 * The nonce-protected URL that starts an SSO login.
+	 *
+	 * Core's add_query_arg() emits a new argument's value verbatim, so a
+	 * `redirect_to` carrying `&` used to be cut at the first `&`, with the
+	 * remainder parsed as sibling parameters. Encode here, once, for every
+	 * caller — the same pattern Shortcodes::render_login_button() already used.
+	 *
+	 * @since 3.1.1
+	 *
+	 * @param string $idp_slug    IdP to start with; '' lets the SSO endpoint choose.
+	 * @param string $redirect_to Already-validated destination; '' to omit.
+	 *
+	 * @return string
+	 */
+	private function build_sso_initiation_url( string $idp_slug, string $redirect_to = '' ): string {
+		$args = array( 'oasso_sso' => '1' );
+
+		if ( '' !== $idp_slug ) {
+			$args['idp'] = rawurlencode( $idp_slug );
+		}
+		if ( '' !== $redirect_to ) {
+			$args['redirect_to'] = rawurlencode( $redirect_to );
+		}
+
+		$args['_oasso_nonce'] = wp_create_nonce( 'oasso-sso-initiate' );
+
+		return add_query_arg( $args, site_url( '/' ) );
 	}
 
 	/**
@@ -1706,19 +1744,8 @@ class Login_Handler implements Module_Interface {
 	 * @return void
 	 */
 	private function render_sso_confirmation( string $idp_slug ): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Building a nonce-protected URL from the original request.
-		$args = array(
-			'oasso_sso'    => '1',
-			'_oasso_nonce' => wp_create_nonce( 'oasso-sso-initiate' ),
-		);
-		if ( ! empty( $idp_slug ) ) {
-			$args['idp'] = $idp_slug;
-		}
-		if ( isset( $_GET['redirect_to'] ) ) {
-			$args['redirect_to'] = esc_url_raw( wp_unslash( $_GET['redirect_to'] ) );
-		}
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
-		$sso_url   = add_query_arg( $args, site_url( '/' ) );
+		// Until 3.1.1 this was the one renderer that skipped wp_validate_redirect().
+		$sso_url   = $this->build_sso_initiation_url( $idp_slug, $this->read_validated_redirect_to( '' ) );
 		$site_name = get_bloginfo( 'name', 'display' );
 		$this->enqueue_auth_page_style();
 		?>
@@ -1991,57 +2018,21 @@ class Login_Handler implements Module_Interface {
 		}
 
 		if ( ! empty( $request_b64 ) ) {
-			try {
-				$idp_slug = $this->determine_idp_from_issuer( $request_b64, $binding );
-				if ( empty( $idp_slug ) ) {
-					$idp_slug = $this->determine_idp_for_slo();
+			$relay_state   = isset( $_REQUEST['RelayState'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['RelayState'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+			$sig_alg       = isset( $_GET['SigAlg'] ) ? sanitize_text_field( wp_unslash( $_GET['SigAlg'] ) ) : '';
+			$signature_b64 = isset( $_GET['Signature'] ) ? sanitize_text_field( wp_unslash( $_GET['Signature'] ) ) : '';
+
+			$response_data = $this->process_inbound_logout_request( $saml_sp, $request_b64, $binding, $relay_state, $sig_alg, $signature_b64 );
+
+			if ( is_array( $response_data ) ) {
+				if ( 'post' === ( $response_data['binding'] ?? '' ) && ! empty( $response_data['form'] ) ) {
+					echo $response_data['form']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped HTML form.
+					exit;
 				}
-				$relay_state   = isset( $_REQUEST['RelayState'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['RelayState'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-				$sig_alg       = isset( $_GET['SigAlg'] ) ? sanitize_text_field( wp_unslash( $_GET['SigAlg'] ) ) : '';
-				$signature_b64 = isset( $_GET['Signature'] ) ? sanitize_text_field( wp_unslash( $_GET['Signature'] ) ) : '';
-
-				$result  = $saml_sp->process_logout_request( $request_b64, $idp_slug, $binding, $relay_state, $sig_alg, $signature_b64 );
-				$name_id = $result['name_id'] ?? '';
-
-				// Find and log out the WP user with this NameID, scoped to the
-				// IdP that signed the request (see find_user_for_logout()).
-				if ( ! empty( $name_id ) ) {
-					$user = $this->find_user_for_logout( $name_id, $idp_slug );
-
-					if ( $user instanceof \WP_User ) {
-						// Destroy all sessions for this user.
-						$sessions = \WP_Session_Tokens::get_instance( $user->ID );
-						$sessions->destroy_all();
-						delete_user_meta( $user->ID, 'oasso_session_index' );
-					} else {
-						$this->log_logout_no_match( $idp_slug );
-					}
+				if ( ! empty( $response_data['url'] ) ) {
+					wp_redirect( $response_data['url'] ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirect to IdP SLO URL.
+					exit;
 				}
-
-				// If current user is logged in, destroy their session too.
-				if ( is_user_logged_in() ) {
-					wp_logout();
-				}
-
-				// Send LogoutResponse back to the IdP to complete SLO.
-				$request_id = $result['request_id'] ?? '';
-				if ( ! empty( $idp_slug ) && ! empty( $request_id ) ) {
-					try {
-						$response_data = $saml_sp->create_logout_response( $idp_slug, $request_id, $relay_state );
-
-						if ( 'post' === $response_data['binding'] && ! empty( $response_data['form'] ) ) {
-							echo $response_data['form']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped HTML form.
-							exit;
-						} elseif ( ! empty( $response_data['url'] ) ) {
-							wp_redirect( $response_data['url'] ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirect to IdP SLO URL.
-							exit;
-						}
-					} catch ( \Exception $e ) {
-						Debug_Logger::log( 'slo_response_error', $e->getMessage() );
-					}
-				}
-			} catch ( \Exception $e ) {
-				Debug_Logger::log( 'slo_request_error', $e->getMessage() );
 			}
 
 			$this->redirect_after_logout();
@@ -2053,6 +2044,72 @@ class Login_Handler implements Module_Interface {
 		// No SAMLRequest or SAMLResponse — just redirect home.
 		$this->redirect_after_logout();
 		exit;
+	}
+
+	/**
+	 * Handle an IdP-initiated LogoutRequest: validate it, end the matched
+	 * user's sessions, and build the LogoutResponse the IdP expects.
+	 *
+	 * Extracted from handle_idp_slo() in 3.1.1 so it can be unit-tested — the
+	 * caller owns every echo/redirect/exit, this method only returns. Behaviour
+	 * is unchanged: a rejected request logs `slo_request_error` and yields
+	 * null; a response that cannot be built logs `slo_response_error` and
+	 * yields null; both fall through to redirect_after_logout() in the caller.
+	 *
+	 * @since 3.1.1
+	 *
+	 * @param SAML_SP $saml_sp       Engine (injectable for tests).
+	 * @param string  $request_b64   Base64 SAMLRequest as received.
+	 * @param string  $binding       'post' or 'redirect'.
+	 * @param string  $relay_state   RelayState as received.
+	 * @param string  $sig_alg       Redirect-binding SigAlg, if any.
+	 * @param string  $signature_b64 Redirect-binding Signature, if any.
+	 *
+	 * @return array|null create_logout_response() data, or null.
+	 */
+	private function process_inbound_logout_request( SAML_SP $saml_sp, string $request_b64, string $binding, string $relay_state, string $sig_alg, string $signature_b64 ): ?array {
+		try {
+			$idp_slug = $this->determine_idp_from_issuer( $request_b64, $binding );
+			if ( empty( $idp_slug ) ) {
+				$idp_slug = $this->determine_idp_for_slo();
+			}
+
+			$result  = $saml_sp->process_logout_request( $request_b64, $idp_slug, $binding, $relay_state, $sig_alg, $signature_b64 );
+			$name_id = $result['name_id'] ?? '';
+
+			// Find and log out the WP user with this NameID, scoped to the
+			// IdP that signed the request (see find_user_for_logout()).
+			if ( ! empty( $name_id ) ) {
+				$user = $this->find_user_for_logout( $name_id, $idp_slug );
+
+				if ( $user instanceof \WP_User ) {
+					$sessions = \WP_Session_Tokens::get_instance( $user->ID );
+					$sessions->destroy_all();
+					delete_user_meta( $user->ID, 'oasso_session_index' );
+				} else {
+					$this->log_logout_no_match( $idp_slug );
+				}
+			}
+
+			// If current user is logged in, destroy their session too.
+			if ( is_user_logged_in() ) {
+				wp_logout();
+			}
+
+			// Send LogoutResponse back to the IdP to complete SLO.
+			$request_id = $result['request_id'] ?? '';
+			if ( ! empty( $idp_slug ) && ! empty( $request_id ) ) {
+				try {
+					return $saml_sp->create_logout_response( $idp_slug, $request_id, $relay_state );
+				} catch ( \Exception $e ) {
+					Debug_Logger::log( 'slo_response_error', $e->getMessage() );
+				}
+			}
+		} catch ( \Exception $e ) {
+			Debug_Logger::log( 'slo_request_error', $e->getMessage() );
+		}
+
+		return null;
 	}
 
 	/**

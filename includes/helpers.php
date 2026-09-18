@@ -238,6 +238,8 @@ function oasso_sanitize_slug( $input ) {
  *
  * @since 2.1.5
  * @since 3.0.1 Also blocks the identity keys `oasso_name_id` and `oasso_idp`.
+ * @since 3.1.1 Also blocks the session hints `oasso_session_index`,
+ *              `oasso_oidc_id_token` and the attribute snapshot `oasso_saml_attrs`.
  *
  * @param string $key The meta key (typically already passed through sanitize_key).
  *
@@ -258,6 +260,15 @@ function oasso_is_protected_meta_key( $key ) {
 	// on every login. Two exact keys, deliberately not a blanket oasso_*
 	// denylist — mapping to plugin-adjacent meta stays legitimate.
 	if ( 'oasso_name_id' === $key || 'oasso_idp' === $key ) {
+		return true;
+	}
+
+	// The per-login session hints, written in the same pre-mapping step as
+	// the identity keys. Not account resolution — but oasso_session_index
+	// becomes the SessionIndex in our outbound LogoutRequest and
+	// oasso_oidc_id_token the id_token_hint, so a mapped attribute could
+	// quietly break single logout. Still exact keys, still not oasso_*.
+	if ( 'oasso_session_index' === $key || 'oasso_oidc_id_token' === $key || 'oasso_saml_attrs' === $key ) {
 		return true;
 	}
 

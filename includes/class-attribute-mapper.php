@@ -220,6 +220,19 @@ class Attribute_Mapper implements Module_Interface {
 				// (CWE — defense-in-depth; see oasso_is_protected_meta_key()).
 				if ( '' !== $meta_key && ! oasso_is_protected_meta_key( $meta_key ) ) {
 					update_user_meta( $user->ID, $meta_key, sanitize_text_field( $value ) );
+				} elseif ( '' !== $meta_key ) {
+					// Gated on debug_mode (never $force): this runs on every
+					// login, and a hostile IdP sending the attribute each time
+					// must not be able to churn the capped debug log.
+					Debug_Logger::log(
+						'attribute_meta_refused',
+						'Attribute mapping onto a protected meta key was refused',
+						array(
+							'idp_slug' => $idp_slug,
+							'meta_key' => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- debug-log context key, not a query argument.
+							'user_id'  => $user->ID,
+						)
+					);
 				}
 
 				continue;

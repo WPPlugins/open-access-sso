@@ -103,6 +103,11 @@ class Plugin {
 			$stored_version = get_option( 'oasso_db_version', '0' );
 			if ( version_compare( $stored_version, OASSO_VERSION, '<' ) ) {
 				Audit_Log::create_table();
+				// Both idempotent. Not version-gated: an update never runs
+				// activate(), so this is the only place a lost schedule or a
+				// missing replay table gets repaired.
+				Replay_Store::create_table();
+				self::ensure_cron_scheduled();
 
 				// 2.3.0: seed the independent cert-pin anchors (A2, CWE-295).
 				if ( version_compare( $stored_version, '2.3.0', '<' ) ) {
@@ -295,6 +300,25 @@ class Plugin {
 	}
 
 	/**
+	 * Make sure the plugin's cron events exist. Idempotent and free.
+	 *
+	 * Called from activate() and from the upgrade block: WordPress does not
+	 * run the activation hook on an update, so a schedule lost to a cleared
+	 * cron table used to stay lost, and the replay table then grew forever.
+	 *
+	 * @since 3.1.1
+	 *
+	 * @return void
+	 */
+	public static function ensure_cron_scheduled(): void {
+		foreach ( array( 'oasso_cleanup_replay_cache', 'oasso_cert_check', 'oasso_cert_grace_check' ) as $hook ) {
+			if ( ! wp_next_scheduled( $hook ) ) {
+				wp_schedule_event( time(), 'daily', $hook );
+			}
+		}
+	}
+
+	/**
 	 * Plugin activation callback.
 	 *
 	 * Sets sensible default settings on first activation. Existing settings
@@ -322,24 +346,13 @@ class Plugin {
 			add_option( 'oasso_settings', $defaults );
 		}
 
-		// Schedule replay cache cleanup.
-		if ( ! wp_next_scheduled( 'oasso_cleanup_replay_cache' ) ) {
-			wp_schedule_event( time(), 'daily', 'oasso_cleanup_replay_cache' );
-		}
+		self::ensure_cron_scheduled();
 
 		// Create the audit log table.
 		Audit_Log::create_table();
 
 		// Create the replay protection table.
 		Replay_Store::create_table();
-
-		// Schedule certificate rotation cron events.
-		if ( ! wp_next_scheduled( 'oasso_cert_check' ) ) {
-			wp_schedule_event( time(), 'daily', 'oasso_cert_check' );
-		}
-		if ( ! wp_next_scheduled( 'oasso_cert_grace_check' ) ) {
-			wp_schedule_event( time(), 'daily', 'oasso_cert_grace_check' );
-		}
 
 		// Create the protected media directory if the media_restriction module is enabled.
 		$settings = get_option( 'oasso_settings', array() );

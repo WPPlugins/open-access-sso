@@ -7,6 +7,40 @@
  * @since   1.0.0
  */
 
+/*
+ * Placement. Core fires `login_form` INSIDE #loginform, between the password
+ * field and "Remember Me", and offers no hook below the form that is still
+ * inside the box. So the form becomes a wrapping flex container: every
+ * child keeps full width, Remember Me and the submit share one line, and
+ * the SSO separator + buttons are ordered to the end. The Force-SSO inline
+ * rule that hides the native fields (Login_Handler::render_sso_buttons)
+ * targets the same children by descendant selector and is unaffected.
+ */
+#loginform {
+	display: flex;
+	flex-wrap: wrap;
+}
+
+#loginform > * {
+	width: 100%;
+	box-sizing: border-box;
+}
+
+#loginform .forgetmenot {
+	flex: 1 1 auto;
+	width: auto;
+}
+
+#loginform .submit {
+	flex: 0 0 auto;
+	width: auto;
+}
+
+.oasso-sso-separator,
+.oasso-sso-buttons {
+	order: 99;
+}
+
 /* Container for all SSO buttons */
 .oasso-sso-buttons {
 	margin: 16px 0 0;
