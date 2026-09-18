@@ -1,8 +1,8 @@
 <?php return array(
     'root' => array(
         'name' => 'idgold/open-access-sso',
-        'pretty_version' => '3.0.1',
-        'version' => '3.0.1.0',
+        'pretty_version' => '3.1.0',
+        'version' => '3.1.0.0',
         'reference' => null,
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
@@ -11,8 +11,8 @@
     ),
     'versions' => array(
         'idgold/open-access-sso' => array(
-            'pretty_version' => '3.0.1',
-            'version' => '3.0.1.0',
+            'pretty_version' => '3.1.0',
+            'version' => '3.1.0.0',
             'reference' => null,
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',

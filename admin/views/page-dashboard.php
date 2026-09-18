@@ -208,9 +208,49 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 						<label for="bypass_secret_key"><?php esc_html_e( 'Bypass Secret Key', 'open-access-sso' ); ?></label>
 					</th>
 					<td>
-						<input type="text" id="bypass_secret_key" name="bypass_secret_key" value="<?php echo esc_attr( oasso_get_setting( 'bypass_secret_key', '' ) ); ?>" class="regular-text" />
+						<?php
+						// The stored value is read ONLY to decide which state to
+						// draw — never to display. It is a one-way hash, and a
+						// value the UI renders is a value that leaks to
+						// screenshots, screen-shares and proxy logs.
+						$bypass_configured = ( '' !== (string) oasso_get_setting( 'bypass_secret_key', '' ) );
+
+						// Show-once reveal: single-read, deleted the moment it
+						// is rendered, so a refresh cannot show the key twice.
+						$bypass_reveal_key = 'oasso_bypass_reveal_' . get_current_user_id();
+						$bypass_reveal     = get_transient( $bypass_reveal_key );
+						if ( false !== $bypass_reveal ) {
+							delete_transient( $bypass_reveal_key );
+						}
+						?>
+
+						<?php if ( false !== $bypass_reveal ) : ?>
+							<div class="notice notice-warning inline oasso-bypass-reveal">
+								<p><strong><?php esc_html_e( 'Record this key now — it will not be shown again.', 'open-access-sso' ); ?></strong></p>
+								<p><code class="oasso-bypass-reveal-value"><?php echo esc_html( $bypass_reveal ); ?></code></p>
+								<p class="description"><?php esc_html_e( 'The key is stored as a one-way hash, so this plugin cannot show it to you later. If you lose it, generate a new one.', 'open-access-sso' ); ?></p>
+							</div>
+						<?php endif; ?>
+
+						<?php if ( $bypass_configured ) : ?>
+							<p class="oasso-bypass-status">
+								<strong><?php esc_html_e( 'Configured', 'open-access-sso' ); ?></strong>
+							</p>
+							<p>
+								<button type="button" class="button" id="oasso-bypass-replace"><?php esc_html_e( 'Replace', 'open-access-sso' ); ?></button>
+								<button type="submit" class="button" name="oasso_bypass_remove" value="1"><?php esc_html_e( 'Remove', 'open-access-sso' ); ?></button>
+							</p>
+							<div id="oasso-bypass-entry" style="display:none;">
+								<input type="password" id="bypass_secret_key" name="bypass_secret_key" value="" autocomplete="new-password" class="regular-text" />
+								<button type="submit" class="button" name="oasso_bypass_generate" value="1"><?php esc_html_e( 'Generate', 'open-access-sso' ); ?></button>
+							</div>
+						<?php else : ?>
+							<input type="password" id="bypass_secret_key" name="bypass_secret_key" value="" autocomplete="new-password" class="regular-text" />
+							<button type="submit" class="button" name="oasso_bypass_generate" value="1"><?php esc_html_e( 'Generate', 'open-access-sso' ); ?></button>
+						<?php endif; ?>
+
 						<p class="description">
-							<?php esc_html_e( 'Optional. A key for URL-based emergency bypass: visit your site with ?oasso_bypass_key=YOUR_KEY to bypass Force SSO for the current browser session without editing wp-config.php. Must be at least 24 characters; use a long, random value, as this key short-circuits SSO. Leave blank to disable URL-based bypass.', 'open-access-sso' ); ?>
+							<?php esc_html_e( 'Optional. A key for URL-based emergency bypass: visit your site with ?oasso_bypass_key=YOUR_KEY to bypass Force SSO for the current browser session without editing wp-config.php. Must be at least 24 characters; use a long, random value, as this key short-circuits SSO. The key is stored as a one-way hash and is shown only once, when you set it — record it somewhere safe. Leave blank to disable URL-based bypass.', 'open-access-sso' ); ?>
 						</p>
 					</td>
 				</tr>

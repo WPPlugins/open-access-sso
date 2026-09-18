@@ -1086,14 +1086,38 @@ class Admin implements Module_Interface {
 			oasso_update_setting( 'force_sso_allow_app_passwords', isset( $_POST['force_sso_allow_app_passwords'] ) );
 			oasso_update_setting( 'force_sso_allow_xmlrpc', isset( $_POST['force_sso_allow_xmlrpc'] ) );
 			oasso_update_setting( 'debug_mode', isset( $_POST['debug_mode'] ) );
-			$bypass_key_raw = isset( $_POST['bypass_secret_key'] ) ? sanitize_text_field( wp_unslash( $_POST['bypass_secret_key'] ) ) : '';
-			// Reject weak bypass keys. The key short-circuits all SSO, so
-			// must resist online brute-forcing even against the per-IP rate
-			// limiter in oasso_is_bypass_active().
-			if ( '' !== $bypass_key_raw && strlen( $bypass_key_raw ) < 24 ) {
-				$this->redirect_with_error( 'general', __( 'The emergency bypass key must be at least 24 characters. Use a long, random value.', 'open-access-sso' ) );
+			// Bypass key (3.1.0). Three mutually exclusive intents, in priority
+			// order: remove, generate, set-a-typed-value. An empty or absent
+			// field now means "leave unchanged" — the input is no longer
+			// pre-filled with the stored value (it is a one-way hash, so it
+			// cannot be), and treating empty as "clear" would wipe the
+			// break-glass key on every plain save of this page. Clearing is
+			// what the explicit Remove button is for.
+			$bypass_remove   = isset( $_POST['oasso_bypass_remove'] );
+			$bypass_generate = isset( $_POST['oasso_bypass_generate'] );
+			$bypass_key_raw  = isset( $_POST['bypass_secret_key'] )
+				? sanitize_text_field( wp_unslash( $_POST['bypass_secret_key'] ) )
+				: '';
+
+			if ( $bypass_remove ) {
+				oasso_update_setting( 'bypass_secret_key', '' );
+			} elseif ( $bypass_generate ) {
+				// 32 alphanumeric characters: no symbols, so the value is safe
+				// to paste into a URL without encoding. Minted server-side on
+				// WordPress's CSPRNG so the plaintext never sits in the form.
+				$generated = wp_generate_password( 32, false, false );
+				oasso_update_setting( 'bypass_secret_key', oasso_hash_bypass_key( $generated ) );
+				$this->stash_bypass_reveal( $generated );
+			} elseif ( '' !== $bypass_key_raw ) {
+				// Reject weak bypass keys. The key short-circuits all SSO, so
+				// must resist online brute-forcing even against the per-IP rate
+				// limiter in oasso_is_bypass_active().
+				if ( strlen( $bypass_key_raw ) < 24 ) {
+					$this->redirect_with_error( 'general', __( 'The emergency bypass key must be at least 24 characters. Use a long, random value.', 'open-access-sso' ) );
+				}
+				oasso_update_setting( 'bypass_secret_key', oasso_hash_bypass_key( $bypass_key_raw ) );
+				$this->stash_bypass_reveal( $bypass_key_raw );
 			}
-			oasso_update_setting( 'bypass_secret_key', $bypass_key_raw );
 		}
 
 		// SP settings (Service Provider form).
@@ -2013,7 +2037,17 @@ class Admin implements Module_Interface {
 		}
 
 		if ( array_key_exists( 'bypass_secret_key', $settings ) ) {
-			$sanitized['bypass_secret_key'] = sanitize_text_field( (string) $settings['bypass_secret_key'] );
+			// Idempotent by the storage tag. A 3.1.0+ export already carries a
+			// one-way verifier and passes through verbatim — the hash is
+			// self-contained, so it keeps working on the destination site. A
+			// pre-3.1.0 export carries cleartext, which is hashed here so that
+			// restoring an old backup cannot silently reintroduce the very
+			// defect this release fixed.
+			$imported_bypass = sanitize_text_field( (string) $settings['bypass_secret_key'] );
+
+			$sanitized['bypass_secret_key'] = oasso_bypass_key_is_hashed( $imported_bypass )
+				? $imported_bypass
+				: oasso_hash_bypass_key( $imported_bypass );
 		}
 
 		if ( array_key_exists( 'enabled_modules', $settings ) && is_array( $settings['enabled_modules'] ) ) {
@@ -3116,6 +3150,26 @@ class Admin implements Module_Interface {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Hand a freshly set bypass key forward across the post-save redirect.
+	 *
+	 * The settings form redirects after POST, so the only way to show the
+	 * plaintext once is to stash it. Kept to 60 seconds, scoped to the acting
+	 * user, and deleted by the view the moment it is rendered. This is the one
+	 * accepted plaintext window in the design; the alternatives were worse —
+	 * rendering without the redirect breaks refresh-safety, and passing the key
+	 * through the redirect URL puts it in browser history and server logs.
+	 *
+	 * @since 3.1.0
+	 *
+	 * @param string $plaintext The key to reveal exactly once.
+	 *
+	 * @return void
+	 */
+	private function stash_bypass_reveal( string $plaintext ): void {
+		set_transient( 'oasso_bypass_reveal_' . get_current_user_id(), $plaintext, 60 );
+	}
+
 	private function redirect_with_error( string $tab, string $message ): void {
 		$args = array(
 			'page'  => self::MENU_SLUG,

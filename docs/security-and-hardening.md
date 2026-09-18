@@ -48,6 +48,17 @@ Inline JSON emitted into admin pages is escaped to prevent stored cross-site scr
 ### Bypass-key brute-force protection
 Failed emergency bypass-key attempts are rate-limited per IP address (20 attempts per 15-minute window). The plugin also refuses to save a bypass key shorter than 24 characters.
 
+### Bypass-key storage (3.1.0+)
+The bypass key is stored as a **one-way hash**, not as recoverable text, and the plugin only ever verifies it — it never needs the original. A database dump, a backup, or a read of `wp-config.php` therefore yields no usable key.
+
+This was deliberately chosen over encrypting the key at rest. Encryption would have left the second, larger exposure untouched: the settings screen used to render the key into a text input on every load, and a value the interface must display is a value it must decrypt. Encryption would also have tied the emergency hatch to the site's `AUTH_KEY`/`AUTH_SALT`, so rotating salts — or restoring to a host that generates fresh ones — would kill the key at precisely the moment SSO is most likely to be broken too.
+
+Three consequences worth planning for:
+
+- **The key is shown once, when you set it, and never again.** Record it somewhere safe at that moment. There is no recovery: a lost key is replaced by generating a new one.
+- **Upgrading from 3.0.x hashes your existing key in place.** You do not need to retype it and it keeps working. Any bypass browser session active at the time ends, because the signed cookie derives from the stored value; present the key in the URL once to start a new session.
+- **`OASSO_BYPASS` in `wp-config.php` is unaffected** and remains the recovery path of last resort.
+
 ---
 
 ## 2. Security-relevant settings
@@ -153,6 +164,8 @@ If Force SSO or "Require Login for All Pages" is on and your IdP becomes unreach
    https://example.com/wp-login.php?oasso_bypass_key=YOUR-SECRET-KEY
    ```
    A correct key sets a short-lived, HMAC-signed `oasso_bypass` cookie (HMAC-keyed to your `AUTH_KEY` salt; secure flag on HTTPS) that carries the bypass for the rest of the session. Failed attempts are rate-limited per IP (20 per 15 minutes), so brute-forcing the key is impractical — but choose a long, random key regardless.
+
+   From 3.1.0 the key is stored as a one-way hash and is displayed only once, at the moment you set it — you cannot read it back off the settings page later. Record it with your other break-glass credentials when you create it; if it is lost, generate a new one.
 
 **Recommendation:** configure the bypass key **before** you enable Force SSO, and keep the `wp-config.php` approach documented for your operations team as the guaranteed fallback (it works even if the database-stored key is unavailable).
 

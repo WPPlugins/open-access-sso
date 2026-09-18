@@ -317,6 +317,137 @@ function oasso_plugin_dir( $path = '' ) {
 }
 
 /**
+ * Storage tag marking a bypass key as a one-way verifier rather than cleartext.
+ *
+ * Mirrors H5's `ossa$v1$` convention. The tag makes "already hashed"
+ * unambiguous, which is what lets the upgrade migration and the settings
+ * import both be idempotent, and it leaves room for an `h2` if the hashing
+ * ever needs to change.
+ *
+ * @since 3.1.0
+ */
+const OASSO_BYPASS_KEY_TAG = 'oasso$h1$';
+
+/**
+ * Hash a bypass key for storage.
+ *
+ * Uses PHP's native password_hash() rather than wp_hash_password(). The
+ * WordPress wrapper routes the comparison through the `check_password`
+ * filter, which would hand any other plugin a hook on our break-glass check,
+ * and on the declared WordPress 6.0 floor it is still phpass portable-MD5.
+ * The plugin's PHP 8.1 floor makes the native call always available and
+ * filter-free.
+ *
+ * Verification stays format-agnostic — password_verify() reads the algorithm
+ * out of the stored string — so a future change to PHP's default needs no
+ * migration.
+ *
+ * Note bcrypt truncates at 72 bytes. At the enforced 24-character minimum and
+ * the 32-character generated length that is immaterial.
+ *
+ * @since 3.1.0
+ *
+ * @param string $plaintext Raw key. An empty string means "URL bypass disabled".
+ *
+ * @return string Tagged verifier, or '' when $plaintext is empty.
+ */
+function oasso_hash_bypass_key( string $plaintext ): string {
+	if ( '' === $plaintext ) {
+		return '';
+	}
+
+	return OASSO_BYPASS_KEY_TAG . password_hash( $plaintext, PASSWORD_DEFAULT );
+}
+
+/**
+ * Whether a stored bypass-key value is already a tagged verifier.
+ *
+ * @since 3.1.0
+ *
+ * @param string $stored Stored setting value.
+ *
+ * @return bool
+ */
+function oasso_bypass_key_is_hashed( string $stored ): bool {
+	return 0 === strncmp( $stored, OASSO_BYPASS_KEY_TAG, strlen( OASSO_BYPASS_KEY_TAG ) );
+}
+
+/**
+ * Verify a candidate key against a specific stored value.
+ *
+ * Split out from oasso_verify_bypass_key() so the migration and the tests can
+ * check a value that is not (or not yet) the one in the option row.
+ *
+ * @since 3.1.0
+ *
+ * @param string $candidate Key supplied by the caller.
+ * @param string $stored    Stored setting value, tagged or legacy plaintext.
+ *
+ * @return bool
+ */
+function oasso_verify_bypass_key_against( string $candidate, string $stored ): bool {
+	if ( '' === $stored || '' === $candidate ) {
+		return false;
+	}
+
+	if ( oasso_bypass_key_is_hashed( $stored ) ) {
+		return password_verify( $candidate, substr( $stored, strlen( OASSO_BYPASS_KEY_TAG ) ) );
+	}
+
+	// Legacy cleartext: the plugin files have been upgraded but the migration
+	// has not run yet (the upgrade routine is inside is_admin(), so it lands
+	// on the first wp-admin request, not at file-replacement time). Tolerated
+	// so the break-glass hatch survives that window; it disappears on its own
+	// once every install has migrated.
+	return hash_equals( $stored, $candidate );
+}
+
+/**
+ * Verify a candidate against the configured bypass key.
+ *
+ * @since 3.1.0
+ *
+ * @param string $candidate Key supplied in the URL.
+ *
+ * @return bool
+ */
+function oasso_verify_bypass_key( string $candidate ): bool {
+	return oasso_verify_bypass_key_against(
+		$candidate,
+		(string) oasso_get_setting( 'bypass_secret_key', '' )
+	);
+}
+
+/**
+ * Derive the signed value of the `oasso_bypass` cookie.
+ *
+ * SOLE construction site. The verify side and the issue side of this cookie
+ * are the same HMAC on opposite ends of its life; when they lived as two
+ * inline copies, changing one would have silently broken the cookie bypass.
+ * Both callers must keep going through here.
+ *
+ * Derives from the STORED value verbatim — tagged hash or legacy plaintext —
+ * so it never needs the key itself. A consequence, accepted in the design:
+ * the stored value changes at migration, so cookies issued before it stop
+ * validating and the admin re-presents the key once. Bypass sessions are
+ * short-lived emergency states, so that is a one-time re-entry rather than a
+ * lockout, and the OASSO_BYPASS constant is unaffected either way.
+ *
+ * @since 3.1.0
+ *
+ * @return string HMAC-SHA256 hex digest, or '' when no key is configured.
+ */
+function oasso_bypass_cookie_value(): string {
+	$stored = (string) oasso_get_setting( 'bypass_secret_key', '' );
+
+	if ( '' === $stored ) {
+		return '';
+	}
+
+	return hash_hmac( 'sha256', 'oasso_bypass', $stored . wp_salt( 'auth' ) );
+}
+
+/**
  * Check whether the force-SSO bypass is currently active.
  *
  * Returns true when any of the following conditions are met:
@@ -339,14 +470,11 @@ function oasso_is_bypass_active(): bool {
 
 	// 2. Signed cookie bypass.
 	if ( isset( $_COOKIE['oasso_bypass'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$configured_key = oasso_get_setting( 'bypass_secret_key', '' );
+		$expected = oasso_bypass_cookie_value();
 
-		if ( ! empty( $configured_key ) ) {
-			$expected = hash_hmac( 'sha256', 'oasso_bypass', $configured_key . wp_salt( 'auth' ) );
-
-			if ( hash_equals( $expected, wp_unslash( $_COOKIE['oasso_bypass'] ) ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-				return true;
-			}
+		if ( '' !== $expected
+			&& hash_equals( $expected, wp_unslash( $_COOKIE['oasso_bypass'] ) ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			return true;
 		}
 	}
 
@@ -357,9 +485,9 @@ function oasso_is_bypass_active(): bool {
 	//    wp-admin URL and stuffs them into redirect_to when bouncing the user
 	//    to wp-login.php, so the key only reaches us via redirect_to when an
 	//    admin hits /wp-admin/?oasso_bypass_key=... directly. The value is
-	//    still compared with hash_equals against the configured secret and
-	//    subject to the per-IP rate limit below, so redirect_to isn't a
-	//    smuggling surface.
+	//    still verified against the stored one-way verifier via
+	//    oasso_verify_bypass_key() and is subject to the per-IP rate limit
+	//    below, so redirect_to isn't a smuggling surface.
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	$bypass_key_value = isset( $_GET['oasso_bypass_key'] )
 		? sanitize_text_field( wp_unslash( $_GET['oasso_bypass_key'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -381,8 +509,8 @@ function oasso_is_bypass_active(): bool {
 		return false;
 	}
 
-	$configured_key = oasso_get_setting( 'bypass_secret_key', '' );
-	if ( empty( $configured_key ) ) {
+	// Only whether a key is configured — the plaintext is never held here.
+	if ( '' === (string) oasso_get_setting( 'bypass_secret_key', '' ) ) {
 		return false;
 	}
 
@@ -396,12 +524,12 @@ function oasso_is_bypass_active(): bool {
 		return false;
 	}
 
-	if ( ! hash_equals( $configured_key, $bypass_key_value ) ) {
+	if ( ! oasso_verify_bypass_key( $bypass_key_value ) ) {
 		set_transient( $rate_key, $attempts + 1, 15 * 60 );
 		return false;
 	}
 
-	$cookie_value = hash_hmac( 'sha256', 'oasso_bypass', $configured_key . wp_salt( 'auth' ) );
+	$cookie_value = oasso_bypass_cookie_value();
 	if ( ! headers_sent() ) {
 		setcookie( 'oasso_bypass', $cookie_value, 0, COOKIEPATH, COOKIE_DOMAIN, is_ssl(), true );
 	}

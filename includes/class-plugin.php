@@ -140,6 +140,13 @@ class Plugin {
 					delete_transient( 'oasso_media_counts' );
 				}
 
+				// 3.1.0: the force-SSO break-glass key becomes a one-way
+				// verifier. Cleartext at rest is the defect being fixed, so
+				// this is not gated behind an admin action.
+				if ( version_compare( $stored_version, '3.1.0', '<' ) ) {
+					self::migrate_bypass_key();
+				}
+
 				update_option( 'oasso_db_version', OASSO_VERSION );
 			}
 		}
@@ -381,6 +388,45 @@ class Plugin {
 				time()
 			)
 		);
+	}
+
+	/**
+	 * 3.1.0 migration: replace a cleartext bypass key with a one-way verifier.
+	 *
+	 * Idempotent by the storage tag, which matters because the enclosing
+	 * upgrade block re-runs on every version bump — re-hashing an already
+	 * tagged value would change the stored string and so invalidate every
+	 * issued bypass cookie for nothing.
+	 *
+	 * Runs unconditionally at upgrade rather than behind an admin action (the
+	 * pattern A2/2.3.0 and A3/2.4.0 used). Those rewrote IdP configs and moved
+	 * files, so gating them bought real safety; this rewrites a single scalar,
+	 * and leaving that scalar in cleartext is the defect the release exists to
+	 * fix. Gating would preserve it for exactly as long as nobody logged in.
+	 *
+	 * Note the caller sits inside is_admin(), so this lands on the first
+	 * wp-admin request after the files change, not at file-replacement time.
+	 * oasso_verify_bypass_key()'s legacy branch covers that window.
+	 *
+	 * @since 3.1.0
+	 *
+	 * @return void
+	 */
+	public static function migrate_bypass_key(): void {
+		$settings = get_option( 'oasso_settings', array() );
+
+		if ( ! is_array( $settings ) || ! array_key_exists( 'bypass_secret_key', $settings ) ) {
+			return;
+		}
+
+		$stored = (string) $settings['bypass_secret_key'];
+
+		if ( '' === $stored || oasso_bypass_key_is_hashed( $stored ) ) {
+			return;
+		}
+
+		$settings['bypass_secret_key'] = oasso_hash_bypass_key( $stored );
+		update_option( 'oasso_settings', $settings );
 	}
 
 	/**

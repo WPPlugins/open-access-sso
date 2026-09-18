@@ -30,6 +30,28 @@
 		initAttrMappingDelegation();
 		initMediaBatch();
 		initMediaHealthActions();
+		initBypassKeyReplace();
+	}
+
+	/* -----------------------------------------------------------------------
+	 * Bypass Key — Replace toggle
+	 *
+	 * Purely a disclosure toggle. The key itself is generated server-side on
+	 * WordPress's CSPRNG, so nothing secret is produced or held here.
+	 * -------------------------------------------------------------------- */
+
+	function initBypassKeyReplace() {
+		var replaceBtn = document.getElementById( 'oasso-bypass-replace' );
+		var entry      = document.getElementById( 'oasso-bypass-entry' );
+
+		if ( ! replaceBtn || ! entry ) {
+			return;
+		}
+
+		replaceBtn.addEventListener( 'click', function () {
+			entry.style.display  = '';
+			replaceBtn.style.display = 'none';
+		} );
 	}
 
 	/* -----------------------------------------------------------------------

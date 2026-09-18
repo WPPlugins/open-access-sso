@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, oidc, single-sign-on, authentication
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 3.0.1
+Stable tag: 3.1.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -179,6 +179,13 @@ Have a feature request? Open an issue on the project repository.
 
 == Changelog ==
 
+= 3.1.0 =
+* Security: the emergency bypass key is now stored as a one-way hash instead of in clear text. A database dump, a backup, or a read of `wp-config.php` no longer yields the key itself.
+* Security: the settings screen no longer displays the bypass key. It is shown once, when you set it, and cannot be looked up afterwards — closing its exposure to screenshots, screen sharing, support sessions and browser autofill.
+* The Bypass Secret Key field gains a **Generate** button (32 random characters, safe to paste into a URL) and explicit **Replace** and **Remove** actions.
+* Existing keys are hashed automatically on upgrade. You do not need to retype yours and it keeps working.
+* Saving the settings page with the bypass field left empty now leaves the key unchanged rather than clearing it. Use **Remove** to clear it.
+
 = 3.0.1 =
 * Fix: a Single Logout request is now matched to a user within the Identity Provider that sent it. Previously an inbound logout request could end the sessions of a user linked through a *different* provider, if the two happened to share a NameID value. Sites with a single Identity Provider are unaffected.
 * Fix: `oasso_name_id` and `oasso_idp` — the user meta recording which SSO identity an account belongs to — can no longer be written by Attribute Mapping. A mapping rule targeting either key is now ignored, closing a path by which an Identity Provider could re-point an existing WordPress account at a different identity on every login. If you were deliberately mapping an attribute onto `meta:oasso_name_id`, that mapping will stop taking effect; choosing which attribute identifies a user becomes a supported setting in a future release.
@@ -302,6 +309,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 3.1.0 =
+Your bypass key keeps working and is hashed automatically. Two changes: it is never shown again after you set it, so record it now if you have not; and any active bypass session ends at upgrade — present the key in the URL once to restart it. The OASSO_BYPASS constant is unaffected.
 
 = 3.0.1 =
 Two fixes to SSO identity handling. If you deliberately mapped a SAML attribute onto meta:oasso_name_id, that mapping no longer applies — see the changelog.
