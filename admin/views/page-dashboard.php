@@ -259,7 +259,7 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 						<label for="clock_skew"><?php esc_html_e( 'Clock Skew Tolerance', 'open-access-sso' ); ?></label>
 					</th>
 					<td>
-						<input type="number" id="clock_skew" name="clock_skew" value="<?php echo esc_attr( oasso_get_setting( 'clock_skew', 120 ) ); ?>" min="0" max="600" class="small-text" />
+						<input type="number" id="clock_skew" name="clock_skew" value="<?php echo esc_attr( oasso_get_clock_skew() ); ?>" min="0" max="600" class="small-text" />
 						<?php esc_html_e( 'seconds', 'open-access-sso' ); ?>
 						<p class="description">
 							<?php esc_html_e( 'Allowed difference between this site\'s clock and the IdP\'s when validating assertion timestamps (NotBefore / NotOnOrAfter). Range 0-600 seconds; default 120. Increase only if legitimate logins fail with timestamp errors.', 'open-access-sso' ); ?>

@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, oidc, single-sign-on, authentication
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 3.1.1
+Stable tag: 3.1.2
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -179,6 +179,16 @@ Have a feature request? Open an issue on the project repository.
 
 == Changelog ==
 
+= 3.1.2 =
+* Security: a Single Logout request arriving over the HTTP-Redirect binding could be forged. The signature was checked against the first `SAMLRequest` in the URL while the last one was acted on, so someone holding any one HTTP-Redirect logout request your Identity Provider had signed could have a second, unsigned request in the same URL acted on, ending another user's sessions. No sign-in was possible this way and no data was exposed. The signature is now checked against the very message that is processed, and a URL repeating `SAMLRequest`, `SAMLResponse`, `RelayState`, `SigAlg` or `Signature` is refused. Present since 1.4.0. Sites whose Identity Provider is configured for POST logout were affected too, because the endpoint accepts either binding.
+* Security: an inbound Single Logout request must now carry an ID and a recent issue time. A request with no `ID` is refused; previously it skipped the single-use check added in 3.1.1 and could be delivered repeatedly. A request with no `IssueInstant`, one dated in the future, or one issued more than five minutes ago (plus the configured clock skew) is refused; previously a request with no expiry of its own was accepted again about ten minutes after its first use. Both attributes are required by SAML 2.0, so a conforming Identity Provider whose clock agrees with this site's to within the clock skew is unaffected. If yours sends logout requests without them, or its clock is further off than that, those requests are now refused, and the reason is written to the debug log when debug mode is on.
+* Security: the `RelayState` used when answering a logout request, or after a logout response, is now the one that travelled with the message — for HTTP-Redirect, the one the signature covers. Previously a value sent in a POST body could replace the one in the URL.
+* Security: an inbound Single Logout request must name this site as its `Destination`. Previously the attribute was optional, so a logout request that omitted it — including one your Identity Provider had signed for a different service provider — was accepted here as well. SAML 2.0 requires `Destination` on a signed message. A request refused for this reason is written to the debug log when debug mode is on.
+* Security: the Identity Provider's answer to a logout started from this site must now be signed — the message itself, or the URL for the HTTP-Redirect binding — and must name the logout request it answers. Previously an unsigned answer was accepted and recorded in the debug log as a validated logout. Signing out itself is unaffected: you are signed out of WordPress before the answer arrives. If your Identity Provider does not sign its logout responses, the debug log now records them as refused (when debug mode is on). A signed message of another kind, such as a sign-in response, is no longer accepted in place of a logout response.
+* Security: the Clock Skew Tolerance setting is limited to 600 seconds wherever it is used. The limit was previously enforced only by the settings form, so a larger value arriving through a configuration import widened every expiry and replay check with it. A stored value above 600 is treated as 600, and the settings screen shows the value in effect.
+* Fix: a signed HTTP-Redirect logout request is verified over its parameters exactly as the Identity Provider encoded them. Previously the plugin re-encoded them first, which could reject a valid request from a provider that percent-encodes differently. A URL containing an unencoded quote was rejected for the same kind of reason.
+* Fix: a logout URL that sends `SAMLRequest`, `SAMLResponse`, `RelayState`, `SigAlg` or `Signature` as an array is ignored instead of causing a server error.
+
 = 3.1.1 =
 * Fix: a `redirect_to` destination containing `&` or `?` now survives the SSO round trip intact. Previously it was cut at the first `&`. The SSO confirmation screen also validates `redirect_to` like every other login screen.
 * Fix: importing a configuration now replaces each Identity Provider's settings rather than merging over them. A key absent from the file resets to its default instead of keeping the value being replaced — including certificate pinning. Importing a file that would change an existing provider's protocol is refused for that provider (its connection settings are kept; its mappings and rules are still taken from the file) and reported as a warning, instead of being silently locked and reported as a success. A slug listed with no provider settings is dropped rather than left half-configured.
@@ -323,6 +333,9 @@ Have a feature request? Open an issue on the project repository.
 * Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
 
 == Upgrade Notice ==
+
+= 3.1.2 =
+Security release for Single Logout: a forged logout request could end another user's sessions (no sign-in or data exposure). Logout requests must now be addressed to this site and recent; logout responses must be signed. Clock skew is capped at 600 s. No new settings.
 
 = 3.1.1 =
 Corrections release. Config import now replaces rather than merges (absent keys reset); inbound logout requests are single-use; SSO buttons move below the login form. No new settings. Re-check a restyled login screen.

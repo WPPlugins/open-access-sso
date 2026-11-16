@@ -458,7 +458,7 @@ class OIDC_RP implements Protocol_Engine {
 				'issuer'     => $oidc['issuer'],
 				'client_id'  => $oidc['client_id'],
 				'nonce'      => (string) $tx['nonce'],
-				'clock_skew' => (int) oasso_get_setting( 'clock_skew', 120 ),
+				'clock_skew' => oasso_get_clock_skew(),
 				'max_age'    => $max_age,
 				'idp_slug'   => $idp_slug,
 			)

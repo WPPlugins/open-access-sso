@@ -970,6 +970,9 @@ class SAML_SP implements Protocol_Engine {
 	public function complete_logout( string $idp_slug, array $request ): bool {
 		$saml_response_b64 = (string) ( $request['SAMLResponse'] ?? '' );
 		$binding           = (string) ( $request['binding'] ?? 'post' );
+		$relay_state       = (string) ( $request['RelayState'] ?? '' );
+		$sig_alg           = (string) ( $request['SigAlg'] ?? '' );
+		$signature_b64     = (string) ( $request['Signature'] ?? '' );
 
 		// Reject an oversized message before any decode/parse work (DoS guard).
 		if ( oasso_saml_message_too_large( $saml_response_b64 ) ) {
@@ -979,6 +982,15 @@ class SAML_SP implements Protocol_Engine {
 		}
 
 		$idp = $this->load_idp_config( $idp_slug );
+
+		// Redirect binding: the IdP signs the query string, not the XML. Until
+		// 3.1.2 that signature was never looked at for a LogoutResponse.
+		$redirect_signature_validated = false;
+
+		if ( 'redirect' === $binding && ( '' !== $sig_alg || '' !== $signature_b64 ) ) {
+			$this->validate_redirect_binding_signature( 'SAMLResponse', $saml_response_b64, $relay_state, $sig_alg, $signature_b64, $idp );
+			$redirect_signature_validated = true;
+		}
 
 		// Decode and parse.
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Required for SAML protocol.
@@ -1006,10 +1018,22 @@ class SAML_SP implements Protocol_Engine {
 		$xpath->registerNamespace( 'saml', self::NS_SAML );
 		$xpath->registerNamespace( 'ds', self::NS_DS );
 
-		// Validate Status.
-		$this->validate_response_status( $xpath, $doc );
+		// It has to BE a LogoutResponse. The IdP signs login Responses with the
+		// same key, they too carry a Status and an InResponseTo, and login and
+		// logout request IDs live in one store — so without this a replayed
+		// login Response passed as "the IdP confirmed the logout".
+		$root_element = $doc->documentElement;
 
-		// Validate signature if present.
+		if ( ! $root_element instanceof \DOMElement || 'LogoutResponse' !== $root_element->localName || self::NS_SAMLP !== $root_element->namespaceURI ) {
+			throw new \RuntimeException(
+				__( 'The SAML message is not a valid LogoutResponse.', 'open-access-sso' )
+			);
+		}
+
+		// The message must be signed, one way or the other: an XML signature on
+		// the root element, or the redirect-binding query signature verified
+		// above. Checked before anything in the message is acted on. Until
+		// 3.1.2 an unsigned LogoutResponse passed, and was logged as validated.
 		$root = $doc->documentElement;
 		$sig_xpath = new \DOMXPath( $doc );
 		$sig_xpath->registerNamespace( 'ds', self::NS_DS );
@@ -1018,9 +1042,23 @@ class SAML_SP implements Protocol_Engine {
 		if ( $has_signature ) {
 			$pem_cert = $this->get_idp_pem_certificate( $idp );
 			$this->verify_signature_on_element( $root, $pem_cert );
+		} elseif ( ! $redirect_signature_validated ) {
+			throw new \RuntimeException(
+				__( 'LogoutResponse is not signed. A signature on the message, or on the redirect URL, is required.', 'open-access-sso' )
+			);
 		}
 
-		// Validate InResponseTo for replay protection.
+		// Validate Status.
+		$this->validate_response_status( $xpath, $doc );
+
+		// The response must name the logout request it answers, and that
+		// request must be one this site sent and has not seen answered yet.
+		if ( '' === $root->getAttribute( 'InResponseTo' ) ) {
+			throw new \RuntimeException(
+				__( 'LogoutResponse has no InResponseTo, so it cannot be matched to a logout request.', 'open-access-sso' )
+			);
+		}
+
 		$in_response_to = '';
 
 		if ( $root->hasAttribute( 'InResponseTo' ) ) {
@@ -1069,7 +1107,7 @@ class SAML_SP implements Protocol_Engine {
 				'idp_slug'       => $idp_slug,
 				'in_response_to' => $in_response_to,
 				'binding'        => $binding,
-				'signed'         => $has_signature,
+				'signed'         => $has_signature || $redirect_signature_validated,
 			)
 		);
 
@@ -1207,12 +1245,15 @@ class SAML_SP implements Protocol_Engine {
 	 * @param string $binding           'post' or 'redirect'.
 	 * @return bool
 	 */
-	public function process_logout_response( string $saml_response_b64, string $idp_slug, string $binding = 'post' ): bool {
+	public function process_logout_response( string $saml_response_b64, string $idp_slug, string $binding = 'post', string $relay_state = '', string $sig_alg = '', string $signature_b64 = '' ): bool {
 		return $this->complete_logout(
 			$idp_slug,
 			array(
 				'SAMLResponse' => $saml_response_b64,
 				'binding'      => $binding,
+				'RelayState'   => $relay_state,
+				'SigAlg'       => $sig_alg,
+				'Signature'    => $signature_b64,
 			)
 		);
 	}
@@ -1298,14 +1339,27 @@ class SAML_SP implements Protocol_Engine {
 			}
 		}
 
-		if ( $root->hasAttribute( 'Destination' ) ) {
-			$destination = $root->getAttribute( 'Destination' );
+		// Bound the request's age by its own IssueInstant. NotOnOrAfter is
+		// optional, so without this a request that omits it is dated by nothing
+		// and becomes acceptable again once its replay row expires.
+		$this->validate_logout_request_freshness( $root, $clock_skew );
 
-			if ( ! empty( $destination ) && untrailingslashit( $destination ) !== untrailingslashit( $this->get_slo_url() ) ) {
-				throw new \RuntimeException(
-					__( 'LogoutRequest Destination does not match the configured SP SLO URL.', 'open-access-sso' )
-				);
-			}
+		// Destination is required (3.1.2). Every LogoutRequest accepted here is
+		// signed, and SAML requires a signed message to name the endpoint it
+		// was sent to. While it was optional, a request the IdP had signed for
+		// a different service provider was a valid request here as well.
+		$destination = $root->getAttribute( 'Destination' );
+
+		if ( '' === $destination ) {
+			throw new \RuntimeException(
+				__( 'LogoutRequest has no Destination, so it cannot be tied to this site. Destination is required by SAML 2.0 on a signed message.', 'open-access-sso' )
+			);
+		}
+
+		if ( untrailingslashit( $destination ) !== untrailingslashit( $this->get_slo_url() ) ) {
+			throw new \RuntimeException(
+				__( 'LogoutRequest Destination does not match the configured SP SLO URL.', 'open-access-sso' )
+			);
 		}
 
 		$xpath = new \DOMXPath( $doc );
@@ -1333,9 +1387,18 @@ class SAML_SP implements Protocol_Engine {
 		// other check has passed, so a forged or expired request cannot burn
 		// a legitimate ID. Own key prefix: the SP's outbound request IDs live
 		// under 'request:'.
+		//
+		// The ID is required (it is mandatory in SAML 2.0). Until 3.1.2 a
+		// request without one skipped the consume below and so could be
+		// delivered any number of times.
 		$request_id = $root->getAttribute( 'ID' );
-		if ( '' !== $request_id
-			&& ! Replay_Store::consume( 'logoutreq:' . $request_id, $this->derive_logout_request_replay_ttl( $not_on_or_after, $clock_skew, time() ) ) ) {
+		if ( '' === $request_id ) {
+			throw new \RuntimeException(
+				__( 'LogoutRequest has no ID, so it cannot be made single-use. ID is required by SAML 2.0.', 'open-access-sso' )
+			);
+		}
+
+		if ( ! Replay_Store::consume( 'logoutreq:' . $request_id, $this->derive_logout_request_replay_ttl( $not_on_or_after, $clock_skew, time() ) ) ) {
 			throw new \RuntimeException(
 				__( 'This SAML LogoutRequest has already been processed (replay detected).', 'open-access-sso' )
 			);
@@ -3214,6 +3277,68 @@ class SAML_SP implements Protocol_Engine {
 	private const REPLAY_TTL_MAX = 604800;
 
 	/**
+	 * Oldest inbound LogoutRequest accepted, in seconds, before clock skew.
+	 *
+	 * A constant, not the "Maximum assertion age" setting: that setting can be
+	 * 0 (check off), which would reopen the replay gap this bound closes, and
+	 * a logout request has no reason to travel slowly.
+	 *
+	 * @since 3.1.2
+	 */
+	private const LOGOUT_REQUEST_MAX_AGE = 300;
+
+	/**
+	 * Reject an inbound LogoutRequest that is stale, future-dated, or carries
+	 * no IssueInstant.
+	 *
+	 * The same three refusals validate_issue_instant() applies to an assertion,
+	 * with a fixed bound ({@see self::LOGOUT_REQUEST_MAX_AGE}). Without it, a
+	 * captured request with no NotOnOrAfter could be delivered again as soon
+	 * as its replay row expired, ending the user's sessions each time.
+	 *
+	 * @since 3.1.2
+	 *
+	 * @param \DOMElement $root       The LogoutRequest element.
+	 * @param int         $clock_skew Allowed clock skew in seconds.
+	 *
+	 * @throws \RuntimeException If the request is stale, future-dated, or has no IssueInstant.
+	 */
+	private function validate_logout_request_freshness( \DOMElement $root, int $clock_skew ): void {
+		if ( ! $root->hasAttribute( 'IssueInstant' ) ) {
+			throw new \RuntimeException(
+				__( 'LogoutRequest has no IssueInstant, so its age cannot be checked. IssueInstant is required by SAML 2.0.', 'open-access-sso' )
+			);
+		}
+
+		$issue_instant = $this->parse_saml_timestamp( $root->getAttribute( 'IssueInstant' ) );
+		$now           = time();
+
+		if ( $issue_instant > ( $now + $clock_skew ) ) {
+			throw new \RuntimeException(
+				sprintf(
+					/* translators: 1: IssueInstant timestamp, 2: current server time */
+					__( 'LogoutRequest is dated in the future. IssueInstant: %1$s, server time: %2$s. Check clock synchronization.', 'open-access-sso' ),
+					esc_html( $root->getAttribute( 'IssueInstant' ) ),
+					esc_html( gmdate( 'Y-m-d\TH:i:s\Z', $now ) )
+				)
+			);
+		}
+
+		$age = $now - $issue_instant;
+
+		if ( $age > ( self::LOGOUT_REQUEST_MAX_AGE + $clock_skew ) ) {
+			throw new \RuntimeException(
+				sprintf(
+					/* translators: 1: request age in seconds, 2: maximum accepted age in seconds, clock skew included */
+					__( 'LogoutRequest is too old: issued %1$d seconds ago, but the maximum accepted age is %2$d seconds (clock skew included).', 'open-access-sso' ),
+					(int) $age,
+					(int) ( self::LOGOUT_REQUEST_MAX_AGE + $clock_skew )
+				)
+			);
+		}
+	}
+
+	/**
 	 * Replay-store TTL for an inbound LogoutRequest ID.
 	 *
 	 * Same shape as derive_replay_ttl(): at least the floor, long enough to
@@ -3231,13 +3356,18 @@ class SAML_SP implements Protocol_Engine {
 	 * @return int TTL in seconds.
 	 */
 	private function derive_logout_request_replay_ttl( ?int $not_on_or_after, int $clock_skew, int $now ): int {
-		$floor = max( $clock_skew * 3, 600 );
+		// The third term (3.1.2) is the longest a request can stay acceptable
+		// after it is first seen: it may be dated one skew ahead and is taken
+		// up to one skew late. The row must not expire inside that window.
+		$floor = max( $clock_skew * 3, 600, self::LOGOUT_REQUEST_MAX_AGE + 2 * $clock_skew );
 
 		if ( null !== $not_on_or_after && $not_on_or_after > $now ) {
 			return min( max( $floor, ( $not_on_or_after - $now ) + $clock_skew ), self::REPLAY_TTL_MAX );
 		}
 
-		return $floor;
+		// Capped like the branch above. The cap only bites for a clock skew of
+		// days, a setting under which no timing check means anything.
+		return min( $floor, self::REPLAY_TTL_MAX );
 	}
 
 	/**
@@ -3435,10 +3565,12 @@ class SAML_SP implements Protocol_Engine {
 		// string as sent. Using raw $_SERVER['QUERY_STRING'] preserves the
 		// original URL-encoding (case of hex digits, etc.) to avoid
 		// interoperability failures with some IdPs.
-		$data = $this->extract_signed_query_string( $param_name );
+		$data = $this->extract_signed_query_string( $param_name, $saml_message, $sig_alg, $relay_state );
 
-		if ( empty( $data ) ) {
-			// Fallback to reconstructed query string if raw is unavailable.
+		if ( '' === $data ) {
+			// No raw query string on this server: rebuild the signed text from
+			// the values in hand. Safe by construction — it is $saml_message
+			// itself, the message being processed, that gets verified.
 			$parts = array(
 				$param_name . '=' . rawurlencode( $saml_message ),
 			);
@@ -3463,41 +3595,104 @@ class SAML_SP implements Protocol_Engine {
 	}
 
 	/**
-	 * Extract the signed portion of the query string for redirect-binding signature verification.
+	 * The exact text a redirect-binding signature covers, taken from the raw
+	 * query string, and tied to the message that is about to be processed.
 	 *
-	 * The signed data is the query string up to (but not including) the Signature parameter,
-	 * preserving original URL-encoding exactly as sent by the IdP.
+	 * The signature covers `SAMLRequest=…[&RelayState=…]&SigAlg=…` with each
+	 * value byte-for-byte as the sender encoded it, so the values are read from
+	 * the raw query rather than re-encoded.
+	 *
+	 * Until 3.1.2 this returned everything before the first `&Signature=`,
+	 * while the message that was processed came from `$_GET`, where PHP keeps
+	 * the LAST parameter of a given name. A query holding a genuinely signed
+	 * request first and a forged one last verified the first and acted on the
+	 * second. Two things now prevent that, each sufficient alone:
+	 *
+	 *  - a signature parameter that occurs more than once is refused. Names are
+	 *    compared as PHP itself files them (parse_str() on each pair), which
+	 *    folds percent-encoded letters, a leading space, array brackets and a
+	 *    name cut short by a NUL byte onto the same key;
+	 *  - the signed message, algorithm and RelayState, decoded the way PHP
+	 *    decodes them, must be the very values passed in for processing.
 	 *
 	 * @since 1.4.0
+	 * @since 3.1.2 Reads each signed parameter individually, refuses repeats,
+	 *              and binds the signed message to the processed one. The signed
+	 *              parameters no longer have to open the query string.
 	 *
-	 * @param string $param_name The SAML parameter name (SAMLRequest or SAMLResponse).
+	 * @param string $param_name   The SAML parameter name (SAMLRequest or SAMLResponse).
+	 * @param string $saml_message The message about to be processed, as parsed by PHP.
+	 * @param string $sig_alg      The SigAlg about to be used, as parsed by PHP.
+	 * @param string $relay_state  The RelayState about to be used ('' for none).
 	 *
-	 * @return string The signed query string portion, or empty if unavailable.
+	 * @throws \RuntimeException If a signature parameter repeats, or the signed
+	 *                           message, algorithm or RelayState is not the one
+	 *                           being processed.
+	 *
+	 * @return string The signed text, or '' when the server exposes no raw query string.
 	 */
-	private function extract_signed_query_string( string $param_name ): string {
+	private function extract_signed_query_string( string $param_name, string $saml_message, string $sig_alg, string $relay_state = '' ): string {
+		// WordPress adds slashes to $_SERVER (wp_magic_quotes), so a bare quote
+		// or backslash in the URL arrives with a backslash the sender never
+		// signed; wp_unslash() gives back the bytes as sent.
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Raw query string needed for signature verification per SAML spec.
-		$query_string = isset( $_SERVER['QUERY_STRING'] ) ? $_SERVER['QUERY_STRING'] : '';
+		$query_string = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : '';
 
-		if ( empty( $query_string ) ) {
-			return '';
+		if ( '' === $query_string ) {
+			return ''; // The caller rebuilds the signed text from $saml_message.
 		}
 
-		// The signed portion includes the SAML param, optional RelayState, and SigAlg.
-		// It excludes the Signature parameter. Extract by removing &Signature=... from the end.
-		$sig_pos = strpos( $query_string, '&Signature=' );
+		$wanted = array( $param_name, 'RelayState', 'SigAlg', 'Signature' );
+		$raw    = array();
 
-		if ( false === $sig_pos ) {
-			return ''; // Cannot find Signature delimiter — fall back to reconstruction.
+		foreach ( explode( '&', $query_string ) as $pair ) {
+			// The name as PHP files it in $_GET. Asking PHP's own parser, one
+			// pair at a time, instead of re-implementing its rules (decoding,
+			// leading spaces, "[" array syntax, a NUL byte ending the name).
+			$parsed = array();
+			parse_str( $pair, $parsed );
+			if ( empty( $parsed ) ) {
+				continue; // An empty pair, e.g. a trailing "&".
+			}
+			$name = (string) array_key_first( $parsed );
+			$eq   = strpos( $pair, '=' );
+
+			if ( ! in_array( $name, $wanted, true ) ) {
+				continue;
+			}
+
+			if ( isset( $raw[ $name ] ) ) {
+				throw new \RuntimeException(
+					__( 'Redirect-binding SAML message carries a signature parameter more than once.', 'open-access-sso' )
+				);
+			}
+
+			$raw[ $name ] = false === $eq ? '' : substr( $pair, $eq + 1 );
 		}
 
-		$signed_part = substr( $query_string, 0, $sig_pos );
+		// Same clean-up the endpoint applies to the message before passing it in.
+		$strip = static function ( string $value ): string {
+			return (string) preg_replace( '/[^A-Za-z0-9+\/=]/', '', $value );
+		};
 
-		// Verify the signed part starts with the expected SAML parameter.
-		if ( 0 !== strpos( $signed_part, $param_name . '=' ) ) {
-			return ''; // Unexpected format — fall back.
+		if ( ! isset( $raw[ $param_name ], $raw['SigAlg'] )
+			|| $strip( urldecode( $raw[ $param_name ] ) ) !== $strip( $saml_message )
+			|| urldecode( $raw['SigAlg'] ) !== $sig_alg
+			// Compared after the same clean-up the endpoint applies, so a signed
+			// value that sanitising alters is not refused for it.
+			|| sanitize_text_field( isset( $raw['RelayState'] ) ? urldecode( $raw['RelayState'] ) : '' ) !== sanitize_text_field( $relay_state ) ) {
+			throw new \RuntimeException(
+				__( 'The signed redirect-binding SAML message is not the message being processed.', 'open-access-sso' )
+			);
 		}
 
-		return $signed_part;
+		$signed = $param_name . '=' . $raw[ $param_name ];
+
+		if ( isset( $raw['RelayState'] ) ) {
+			$signed .= '&RelayState=' . $raw['RelayState'];
+		}
+
+		return $signed . '&SigAlg=' . $raw['SigAlg'];
 	}
 
 	/**
@@ -3909,7 +4104,7 @@ class SAML_SP implements Protocol_Engine {
 	 * @return int Clock skew tolerance in seconds.
 	 */
 	private function get_clock_skew(): int {
-		return (int) oasso_get_setting( 'clock_skew', 120 );
+		return oasso_get_clock_skew();
 	}
 
 	/**

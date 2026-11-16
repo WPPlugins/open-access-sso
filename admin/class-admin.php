@@ -1073,7 +1073,7 @@ class Admin implements Module_Interface {
 		// General settings (Dashboard > General Settings form).
 		if ( 'general' === $form || '' === $form ) {
 			oasso_update_setting( 'force_sso', isset( $_POST['force_sso'] ) );
-			oasso_update_setting( 'clock_skew', isset( $_POST['clock_skew'] ) ? absint( $_POST['clock_skew'] ) : 120 );
+			oasso_update_setting( 'clock_skew', isset( $_POST['clock_skew'] ) ? min( absint( $_POST['clock_skew'] ), OASSO_CLOCK_SKEW_MAX ) : 120 );
 			oasso_update_setting( 'auto_create_users', isset( $_POST['auto_create_users'] ) );
 			oasso_update_setting( 'link_existing_by_email', isset( $_POST['link_existing_by_email'] ) );
 			oasso_update_setting( 'allow_email_overwrite', isset( $_POST['allow_email_overwrite'] ) );
@@ -2050,7 +2050,7 @@ class Admin implements Module_Interface {
 		}
 
 		if ( array_key_exists( 'clock_skew', $settings ) ) {
-			$sanitized['clock_skew'] = absint( $settings['clock_skew'] );
+			$sanitized['clock_skew'] = min( absint( $settings['clock_skew'] ), OASSO_CLOCK_SKEW_MAX );
 		}
 
 		// A4 assertion timing bounds. absint() keeps a hand-edited negative out of

@@ -25,6 +25,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 |
 */
 
+if ( ! defined( 'OASSO_CLOCK_SKEW_MAX' ) ) {
+	/**
+	 * Largest accepted clock skew tolerance, in seconds.
+	 *
+	 * @since 3.1.2
+	 */
+	define( 'OASSO_CLOCK_SKEW_MAX', 600 );
+}
+
 /**
  * Retrieve a plugin option.
  *
@@ -173,6 +182,24 @@ function oasso_get_idp_config( $slug ) {
 	// (e.g. `if ( ! oasso_get_idp_config( $slug ) )`), and changing that is a
 	// behaviour change this task has no reason to make.
 	return null === $config ? false : $config;
+}
+
+/**
+ * The clock skew tolerance in seconds, bounded.
+ *
+ * Every timing check in the plugin (assertion expiry and freshness, ID-token
+ * times, logout-request age, replay windows) widens by this value. The
+ * settings form has always limited it to 600, but only in the browser; a
+ * larger number could arrive through an import or a direct save, and at a
+ * skew of hours or days none of those checks means anything. The bound is
+ * applied where the value is read, so a stored out-of-range value is harmless.
+ *
+ * @since 3.1.2
+ *
+ * @return int Seconds, 0 to OASSO_CLOCK_SKEW_MAX.
+ */
+function oasso_get_clock_skew(): int {
+	return max( 0, min( OASSO_CLOCK_SKEW_MAX, (int) oasso_get_setting( 'clock_skew', 120 ) ) );
 }
 
 /**

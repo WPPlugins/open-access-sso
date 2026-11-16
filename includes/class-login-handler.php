@@ -646,7 +646,7 @@ class Login_Handler implements Module_Interface {
 		// reliable, and current_user_can('manage_options') is verified above.
 		// The transient is one-shot: ACS deletes it immediately on lookup.
 		if ( ! empty( $result['request_id'] ) ) {
-			$clock_skew = (int) oasso_get_setting( 'clock_skew', 120 );
+			$clock_skew = oasso_get_clock_skew();
 			$test_ttl   = max( $clock_skew * 2, 600 );
 			set_transient(
 				'oasso_test_' . $result['request_id'],
@@ -1986,10 +1986,13 @@ class Login_Handler implements Module_Interface {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended
 
 		// Case 1: IdP sends a LogoutResponse (reply to our SP-initiated request).
-		$response_b64    = isset( $_POST['SAMLResponse'] ) ? preg_replace( '/[^A-Za-z0-9+\/=]/', '', wp_unslash( $_POST['SAMLResponse'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Base64 SAML data requires custom sanitizer; sanitize_text_field corrupts newlines.
+		// Every message parameter is read as a string or not at all: a request
+		// can send `SAMLRequest[]=…`, PHP then hands over an array, and an array
+		// passed on as the message ended in an uncaught TypeError (HTTP 500).
+		$response_b64    = isset( $_POST['SAMLResponse'] ) && is_string( $_POST['SAMLResponse'] ) ? preg_replace( '/[^A-Za-z0-9+\/=]/', '', wp_unslash( $_POST['SAMLResponse'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Base64 SAML data requires custom sanitizer; sanitize_text_field corrupts newlines.
 		$response_binding = 'post';
 		if ( empty( $response_b64 ) ) {
-			$response_b64    = isset( $_GET['SAMLResponse'] ) ? preg_replace( '/[^A-Za-z0-9+\/=]/', '', wp_unslash( $_GET['SAMLResponse'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Base64 SAML data requires custom sanitizer; sanitize_text_field corrupts newlines.
+			$response_b64    = isset( $_GET['SAMLResponse'] ) && is_string( $_GET['SAMLResponse'] ) ? preg_replace( '/[^A-Za-z0-9+\/=]/', '', wp_unslash( $_GET['SAMLResponse'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Base64 SAML data requires custom sanitizer; sanitize_text_field corrupts newlines.
 			$response_binding = 'redirect';
 		}
 
@@ -2000,27 +2003,39 @@ class Login_Handler implements Module_Interface {
 				if ( empty( $idp_slug ) ) {
 					$idp_slug = $this->determine_idp_for_slo();
 				}
-				$saml_sp->process_logout_response( $response_b64, $idp_slug, $response_binding );
+				// For the redirect binding the IdP's signature is in the URL.
+				$resp_relay   = 'redirect' === $response_binding && isset( $_GET['RelayState'] ) && is_string( $_GET['RelayState'] ) ? sanitize_text_field( wp_unslash( $_GET['RelayState'] ) ) : '';
+				$resp_sig_alg = 'redirect' === $response_binding && isset( $_GET['SigAlg'] ) && is_string( $_GET['SigAlg'] ) ? sanitize_text_field( wp_unslash( $_GET['SigAlg'] ) ) : '';
+				$resp_sig     = 'redirect' === $response_binding && isset( $_GET['Signature'] ) && is_string( $_GET['Signature'] ) ? sanitize_text_field( wp_unslash( $_GET['Signature'] ) ) : '';
+				$saml_sp->process_logout_response( $response_b64, $idp_slug, $response_binding, $resp_relay, $resp_sig_alg, $resp_sig );
 			} catch ( \Exception $e ) {
 				Debug_Logger::log( 'slo_response_error', $e->getMessage() );
 			}
-			$relay_state = isset( $_REQUEST['RelayState'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['RelayState'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+			// RelayState from where the message came from, as in Case 2; $_REQUEST
+			// let a POST body replace the value in a signed URL. Whatever it is,
+			// redirect_after_logout() only ever follows it within this site.
+			$relay_source = 'redirect' === $response_binding ? $_GET : $_POST;
+			$relay_state  = isset( $relay_source['RelayState'] ) && is_string( $relay_source['RelayState'] ) ? sanitize_text_field( wp_unslash( $relay_source['RelayState'] ) ) : '';
 			$this->redirect_after_logout( $relay_state );
 			exit;
 		}
 
 		// Case 2: IdP sends a LogoutRequest (IdP-initiated logout).
-		$request_b64 = isset( $_POST['SAMLRequest'] ) ? preg_replace( '/[^A-Za-z0-9+\/=]/', '', wp_unslash( $_POST['SAMLRequest'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Base64 SAML data requires custom sanitizer; sanitize_text_field corrupts newlines.
+		$request_b64 = isset( $_POST['SAMLRequest'] ) && is_string( $_POST['SAMLRequest'] ) ? preg_replace( '/[^A-Za-z0-9+\/=]/', '', wp_unslash( $_POST['SAMLRequest'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Base64 SAML data requires custom sanitizer; sanitize_text_field corrupts newlines.
 		$binding     = 'post';
 		if ( empty( $request_b64 ) ) {
-			$request_b64 = isset( $_GET['SAMLRequest'] ) ? preg_replace( '/[^A-Za-z0-9+\/=]/', '', wp_unslash( $_GET['SAMLRequest'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Base64 SAML data requires custom sanitizer; sanitize_text_field corrupts newlines.
+			$request_b64 = isset( $_GET['SAMLRequest'] ) && is_string( $_GET['SAMLRequest'] ) ? preg_replace( '/[^A-Za-z0-9+\/=]/', '', wp_unslash( $_GET['SAMLRequest'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Base64 SAML data requires custom sanitizer; sanitize_text_field corrupts newlines.
 			$binding     = 'redirect';
 		}
 
 		if ( ! empty( $request_b64 ) ) {
-			$relay_state   = isset( $_REQUEST['RelayState'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['RelayState'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-			$sig_alg       = isset( $_GET['SigAlg'] ) ? sanitize_text_field( wp_unslash( $_GET['SigAlg'] ) ) : '';
-			$signature_b64 = isset( $_GET['Signature'] ) ? sanitize_text_field( wp_unslash( $_GET['Signature'] ) ) : '';
+			// RelayState travels with the message: from the URL for the redirect
+			// binding (where the signature covers it), from the body for POST.
+			// Reading $_REQUEST let a POST body override the signed URL value.
+			$relay_source  = 'redirect' === $binding ? $_GET : $_POST;
+			$relay_state   = isset( $relay_source['RelayState'] ) && is_string( $relay_source['RelayState'] ) ? sanitize_text_field( wp_unslash( $relay_source['RelayState'] ) ) : '';
+			$sig_alg       = isset( $_GET['SigAlg'] ) && is_string( $_GET['SigAlg'] ) ? sanitize_text_field( wp_unslash( $_GET['SigAlg'] ) ) : '';
+			$signature_b64 = isset( $_GET['Signature'] ) && is_string( $_GET['Signature'] ) ? sanitize_text_field( wp_unslash( $_GET['Signature'] ) ) : '';
 
 			$response_data = $this->process_inbound_logout_request( $saml_sp, $request_b64, $binding, $relay_state, $sig_alg, $signature_b64 );
 
