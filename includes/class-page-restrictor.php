@@ -101,6 +101,21 @@ class Page_Restrictor implements Module_Interface {
 	 */
 	public function init(): void {
 		add_action( 'template_redirect', array( $this, 'check_access' ) );
+
+		// WordPress's own redirect_canonical() also runs on template_redirect
+		// at priority 10 and was registered first, so it answers /?author=1
+		// with a redirect to /author/<login>/, and /?p=12 with the post's
+		// address, before check_access() gets a turn — naming an account, or
+		// a page's slug and date, to a visitor who is not signed in. While
+		// the site-wide gate applies to a request, that redirect is withheld
+		// and check_access() sends the visitor to sign-in instead.
+		add_filter( 'redirect_canonical', array( $this, 'filter_redirect_canonical' ), 10, 2 );
+
+		// Site-wide REST gate (opt-in). template_redirect never fires for a
+		// REST request, so "Require Login for All Pages" alone leaves the
+		// REST API readable; this is its companion for /wp-json/.
+		add_filter( 'rest_pre_dispatch', array( $this, 'filter_rest_pre_dispatch' ), 10, 3 );
+
 		add_action( 'add_meta_boxes', array( $this, 'add_restriction_meta_box' ) );
 		add_action( 'save_post', array( $this, 'save_meta_box' ), 10, 1 );
 
@@ -435,36 +450,7 @@ JS;
 		}
 
 		// Require login for all pages — redirects unauthenticated visitors to SSO.
-		if ( oasso_get_setting( 'require_login_all_pages', false ) && ! is_user_logged_in() ) {
-			// Honour the same bypass methods as force-SSO (OASSO_BYPASS constant, signed cookie).
-			if ( oasso_is_bypass_active() ) {
-				return;
-			}
-
-			// Skip SSO/ACS endpoints to avoid redirect loops.
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( ! isset( $_GET['oasso_sso'] ) && ! isset( $_GET['oasso_acs'] ) ) {
-				// Check bypass URLs.
-				$bypass_urls = oasso_get_setting( 'bypass_urls', array() );
-				$skip        = false;
-				if ( ! empty( $bypass_urls ) && is_array( $bypass_urls ) ) {
-					$current      = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-					$current_path = wp_parse_url( $current, PHP_URL_PATH ) ?? '';
-
-					foreach ( $bypass_urls as $bypass_url ) {
-						$bypass_url = trim( $bypass_url );
-						if ( ! empty( $bypass_url ) && 0 === strpos( $current_path, $bypass_url ) ) {
-							$skip = true;
-							break;
-						}
-					}
-				}
-				if ( ! $skip ) {
-					$this->redirect_to_sso( $this->get_current_url() );
-					return;
-				}
-			}
-		}
+		$this->enforce_site_wide_login();
 
 		// Only check singular content (posts, pages, CPTs).
 		if ( ! is_singular() ) {
@@ -484,7 +470,10 @@ JS;
 		}
 
 		if ( 'deny-login' === $decision ) {
-			$this->redirect_to_sso( get_permalink() );
+			// Return to the address that was asked for, not the permalink: for a
+			// request such as /?page_id=12 the permalink in the redirect would
+			// tell a visitor who is not signed in what the page is called.
+			$this->redirect_to_sso( $this->get_current_url() );
 			return;
 		}
 
@@ -566,6 +555,233 @@ JS;
 		$has_required_role = ! empty( array_intersect( $allowed_roles, $user->roles ) );
 
 		return $has_required_role ? 'allow' : 'deny-role';
+	}
+
+	/**
+	 * Whether "Require Login for All Pages" applies to the current front-end
+	 * request: the option is on, the visitor is not signed in, the emergency
+	 * bypass is not active, the request is not one of the plugin's own
+	 * sign-in endpoints, and the path is not listed in `bypass_urls`.
+	 *
+	 * @since 3.2.0 Extracted from check_access() so the canonical-redirect
+	 *              filter can apply exactly the same rules.
+	 *
+	 * @return bool
+	 */
+	private function site_wide_login_applies(): bool {
+		if ( ! oasso_get_setting( 'require_login_all_pages', false ) || is_user_logged_in() ) {
+			return false;
+		}
+
+		// Honour the same bypass methods as force-SSO (OASSO_BYPASS constant, signed cookie).
+		if ( oasso_is_bypass_active() ) {
+			return false;
+		}
+
+		// Skip SSO/ACS endpoints to avoid redirect loops.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['oasso_sso'] ) || isset( $_GET['oasso_acs'] ) ) {
+			return false;
+		}
+
+		// Check bypass URLs.
+		$bypass_urls = oasso_get_setting( 'bypass_urls', array() );
+		if ( ! empty( $bypass_urls ) && is_array( $bypass_urls ) ) {
+			$current      = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$current_path = wp_parse_url( $current, PHP_URL_PATH ) ?? '';
+
+			foreach ( $bypass_urls as $bypass_url ) {
+				$bypass_url = trim( $bypass_url );
+				if ( ! empty( $bypass_url ) && 0 === strpos( $current_path, $bypass_url ) ) {
+					return false;
+				}
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Send the visitor to SSO when the site-wide gate applies to this request.
+	 *
+	 * @since 3.2.0
+	 *
+	 * @return void Exits after a redirect.
+	 */
+	private function enforce_site_wide_login(): void {
+		if ( $this->site_wide_login_applies() ) {
+			$this->redirect_to_sso( $this->get_current_url() );
+		}
+	}
+
+	/**
+	 * Withhold WordPress's canonical redirect from a visitor the site-wide
+	 * gate is about to send to sign-in.
+	 *
+	 * Hooked on `redirect_canonical`. Returning false there cancels the
+	 * redirect; check_access() then runs and answers the request at the
+	 * address the visitor asked for. Two cases: the site-wide gate applies,
+	 * or the request is for a single restricted post the visitor may not
+	 * see. Every other request gets the redirect WordPress computed,
+	 * unchanged.
+	 *
+	 * @since 3.2.0
+	 *
+	 * @param string|false $redirect_url  The canonical address WordPress wants to redirect to.
+	 * @param string       $requested_url The address that was requested (unused).
+	 *
+	 * @return string|false
+	 */
+	public function filter_redirect_canonical( $redirect_url, $requested_url = '' ) {
+		if ( is_admin() || wp_doing_ajax() || $this->is_rest_request() ) {
+			return $redirect_url;
+		}
+
+		if ( $this->site_wide_login_applies() ) {
+			return false;
+		}
+
+		// The same for one restricted page on an otherwise public site:
+		// /?page_id=12 must not tell a visitor who may not see the page what
+		// its address is. check_access() answers the request as asked.
+		if ( is_singular() && 'allow' !== $this->evaluate_post_access( (int) get_queried_object_id() ) ) {
+			return false;
+		}
+
+		return $redirect_url;
+	}
+
+	/**
+	 * Whether the site-wide REST gate is switched on.
+	 *
+	 * It is a companion of "Require Login for All Pages": ticked on its own,
+	 * with that option off, it gates nothing.
+	 *
+	 * @since 3.2.0
+	 *
+	 * @return bool
+	 */
+	public static function is_rest_gate_enabled(): bool {
+		return (bool) oasso_get_setting( 'require_login_all_pages', false )
+			&& (bool) oasso_get_setting( 'require_login_rest', false );
+	}
+
+	/**
+	 * Refuse REST requests from visitors who are not signed in.
+	 *
+	 * Hooked on `rest_pre_dispatch`, which runs for every REST request
+	 * (pretty and `?rest_route=` forms alike) before a route is matched.
+	 * Returning a WP_Error there ends the request with that error.
+	 *
+	 * @since 3.2.0
+	 *
+	 * @param mixed            $result  Null, or an answer an earlier filter already gave.
+	 * @param \WP_REST_Server  $server  The REST server (unused).
+	 * @param \WP_REST_Request $request The request being dispatched.
+	 *
+	 * @return mixed The value passed in, or a 401 WP_Error.
+	 */
+	public function filter_rest_pre_dispatch( $result, $server, $request ) {
+		// An earlier filter already answered (or refused): leave it be.
+		if ( null !== $result ) {
+			return $result;
+		}
+
+		if ( ! self::is_rest_gate_enabled() || is_user_logged_in() || oasso_is_bypass_active() ) {
+			return $result;
+		}
+
+		$route = is_object( $request ) && method_exists( $request, 'get_route' ) ? (string) $request->get_route() : '';
+
+		// Re-sanitise what is stored: the option can be hand-edited or
+		// imported, and an entry such as "/" must never open everything.
+		$allowlist = self::sanitize_rest_allowlist( oasso_get_setting( 'rest_allowlist', array() ) );
+
+		if ( self::rest_route_is_allowed( $route, $allowlist ) ) {
+			return $result;
+		}
+
+		return new \WP_Error(
+			'oasso_rest_login_required',
+			__( 'You must be signed in to use the REST API on this site.', 'open-access-sso' ),
+			array( 'status' => 401 )
+		);
+	}
+
+	/**
+	 * Whether a REST route falls under one of the allow-listed prefixes.
+	 *
+	 * An entry matches the route it names and everything beneath it, on
+	 * whole path segments: "/tnp" opens "/tnp" and "/tnp/o/1.gif", not
+	 * "/tnpx".
+	 *
+	 * @since 3.2.0
+	 *
+	 * @param string   $route     Route as WP_REST_Request::get_route() gives it, e.g. "/wp/v2/pages".
+	 * @param string[] $allowlist Sanitised prefixes, each starting with "/".
+	 *
+	 * @return bool
+	 */
+	public static function rest_route_is_allowed( string $route, array $allowlist ): bool {
+		$route = '/' . trim( $route, '/' );
+
+		foreach ( $allowlist as $prefix ) {
+			if ( $route === $prefix || 0 === strpos( $route, $prefix . '/' ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Normalise the REST allow-list.
+	 *
+	 * Accepts the textarea's text (one entry per line) or an array. Each
+	 * entry becomes "/namespace" or "/namespace/route": surrounding slashes
+	 * and a pasted "/wp-json" prefix are removed. Anything that is not a
+	 * plain path is dropped, as is an entry that would open every route.
+	 *
+	 * @since 3.2.0
+	 *
+	 * @param mixed $raw Text, an array of entries, or anything else (gives an empty list).
+	 *
+	 * @return string[] Unique, sanitised prefixes.
+	 */
+	public static function sanitize_rest_allowlist( $raw ): array {
+		if ( is_string( $raw ) ) {
+			$raw = preg_split( '/\R/', $raw );
+		}
+
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+
+		$prefix = '/' . trim( rest_get_url_prefix(), '/' );
+		$clean  = array();
+
+		foreach ( $raw as $entry ) {
+			if ( ! is_string( $entry ) ) {
+				continue;
+			}
+
+			$entry = '/' . trim( trim( $entry ), '/' );
+
+			// Tolerate a full path copied from a URL: "/wp-json/tnp" means "/tnp".
+			if ( $entry === $prefix || 0 === strpos( $entry, $prefix . '/' ) ) {
+				$entry = '/' . trim( substr( $entry, strlen( $prefix ) ), '/' );
+			}
+
+			// Segments of letters, digits, "-", "_" and "." only. This refuses
+			// wildcards, "..", empty segments and markup, and "/" on its own.
+			if ( ! preg_match( '#^(/[A-Za-z0-9_\-]+(\.[A-Za-z0-9_\-]+)*)+$#', $entry ) ) {
+				continue;
+			}
+
+			$clean[ $entry ] = true;
+		}
+
+		return array_keys( $clean );
 	}
 
 	/**

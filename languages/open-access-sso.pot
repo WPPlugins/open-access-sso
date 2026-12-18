@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Open Access SSO 3.1.3\n"
+"Project-Id-Version: Open Access SSO 3.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/open-access-sso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-18T09:55:41+00:00\n"
+"POT-Creation-Date: 2026-12-18T15:27:11+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: open-access-sso\n"
@@ -175,19 +175,19 @@ msgstr ""
 #: admin/class-admin.php:1236
 #: admin/class-admin.php:1301
 #: admin/class-admin.php:1382
-#: admin/class-admin.php:1433
-#: admin/class-admin.php:1503
-#: admin/class-admin.php:1558
-#: admin/class-admin.php:1599
-#: admin/class-admin.php:1627
-#: admin/class-admin.php:2335
-#: admin/class-admin.php:2366
-#: admin/class-admin.php:2393
-#: admin/class-admin.php:2431
-#: admin/class-admin.php:2478
-#: admin/class-admin.php:2524
-#: admin/class-admin.php:3052
-#: admin/class-admin.php:3141
+#: admin/class-admin.php:1441
+#: admin/class-admin.php:1511
+#: admin/class-admin.php:1566
+#: admin/class-admin.php:1607
+#: admin/class-admin.php:1635
+#: admin/class-admin.php:2351
+#: admin/class-admin.php:2382
+#: admin/class-admin.php:2409
+#: admin/class-admin.php:2447
+#: admin/class-admin.php:2494
+#: admin/class-admin.php:2540
+#: admin/class-admin.php:3068
+#: admin/class-admin.php:3157
 msgid "Security check failed."
 msgstr ""
 
@@ -204,11 +204,11 @@ msgid "Failed to save IdP configuration."
 msgstr ""
 
 #: admin/class-admin.php:850
-#: admin/class-admin.php:2590
-#: admin/class-admin.php:2676
-#: admin/class-admin.php:2753
-#: admin/class-admin.php:2807
-#: admin/class-admin.php:2957
+#: admin/class-admin.php:2606
+#: admin/class-admin.php:2692
+#: admin/class-admin.php:2769
+#: admin/class-admin.php:2823
+#: admin/class-admin.php:2973
 msgid "Insufficient permissions."
 msgstr ""
 
@@ -230,365 +230,393 @@ msgstr ""
 
 #: admin/class-admin.php:1242
 #: admin/class-admin.php:1307
-#: admin/class-admin.php:1439
-#: admin/class-admin.php:2437
-#: admin/class-admin.php:3047
-#: admin/class-admin.php:3136
+#: admin/class-admin.php:1447
+#: admin/class-admin.php:2453
+#: admin/class-admin.php:3063
+#: admin/class-admin.php:3152
 msgid "No IdP selected."
 msgstr ""
 
-#: admin/class-admin.php:1534
+#: admin/class-admin.php:1542
 msgid "The certificate is not valid PEM-encoded X.509."
 msgstr ""
 
-#: admin/class-admin.php:1539
+#: admin/class-admin.php:1547
 msgid "The private key is not valid PEM format."
 msgstr ""
 
-#: admin/class-admin.php:1543
+#: admin/class-admin.php:1551
 msgid "The certificate and private key do not match."
 msgstr ""
 
-#: admin/class-admin.php:1607
+#: admin/class-admin.php:1615
 msgid "Failed to generate configuration export."
 msgstr ""
 
-#: admin/class-admin.php:1631
+#: admin/class-admin.php:1639
 msgid "Please confirm that the current plugin configuration should be replaced."
 msgstr ""
 
-#: admin/class-admin.php:1636
+#: admin/class-admin.php:1644
 msgid "Please choose a configuration JSON file to import."
 msgstr ""
 
-#: admin/class-admin.php:1649
+#: admin/class-admin.php:1657
 msgid "The selected configuration file is empty or unreadable."
 msgstr ""
 
-#: admin/class-admin.php:1655
+#: admin/class-admin.php:1663
 msgid "The configuration file does not contain valid JSON."
 msgstr ""
 
-#: admin/class-admin.php:1660
+#: admin/class-admin.php:1668
 msgid "This configuration file was not exported by Open Access SSO."
 msgstr ""
 
-#: admin/class-admin.php:1665
+#: admin/class-admin.php:1673
 msgid "Unsupported configuration schema version."
 msgstr ""
 
-#: admin/class-admin.php:1670
+#: admin/class-admin.php:1678
 msgid "The configuration file is missing required Open Access SSO data sections."
 msgstr ""
 
 #. translators: %s: comma-separated IdP slugs
-#: admin/class-admin.php:1687
+#: admin/class-admin.php:1695
 #, php-format
 msgid "Import applied, except that the protocol of an existing Identity Provider cannot be changed by import. The connection settings for %s were left unchanged, while its attribute mappings, role rules and redirect rules were replaced from the file. Delete that provider first if you meant to replace it with the other protocol."
 msgstr ""
 
-#: admin/class-admin.php:2520
-#: admin/class-admin.php:3043
-#: admin/class-admin.php:3132
+#: admin/class-admin.php:2536
+#: admin/class-admin.php:3059
+#: admin/class-admin.php:3148
 msgid "Permission denied."
 msgstr ""
 
-#: admin/class-admin.php:2595
-#: admin/class-admin.php:2681
-#: admin/class-admin.php:2758
-#: admin/class-admin.php:2812
+#: admin/class-admin.php:2611
+#: admin/class-admin.php:2697
+#: admin/class-admin.php:2774
+#: admin/class-admin.php:2828
 msgid "The Media Restriction module is disabled."
 msgstr ""
 
-#: admin/class-admin.php:2599
-#: admin/class-admin.php:2688
-#: admin/class-admin.php:2770
-#: admin/class-admin.php:2816
+#: admin/class-admin.php:2615
+#: admin/class-admin.php:2704
+#: admin/class-admin.php:2786
+#: admin/class-admin.php:2832
 msgid "Another migration batch is already running."
 msgstr ""
 
 #. translators: %s: URL of the plugin dashboard (module toggles)
-#: admin/class-admin.php:2862
+#: admin/class-admin.php:2878
 #, php-format
 msgid "Open Access SSO: the Media / File Restriction module was turned off while some protected files remain relocated to the private area. Those files will not be reachable at their original URLs until you <a href=\"%s\">re-enable the module</a>."
 msgstr ""
 
 #. translators: 1: attachment ID, 2: uploads-relative file path, 3: PHP error class name, 4: URL of the plugin debug log
-#: admin/class-admin.php:2908
+#: admin/class-admin.php:2924
 #, php-format
 msgid "Open Access SSO: restoring media file #%1$s (%2$s) to its public location <strong>failed with a server error</strong> (%3$s). The file remains protected and served through the gateway — nothing is exposed. Full details are in the <a href=\"%4$s\">plugin debug log</a>; once the server issue is resolved, retry via the &#8220;Restore&#8221; health actions on the Access Control page."
 msgstr ""
 
 #. translators: 1: attachment ID, 2: uploads-relative file path, 3: PHP error class name, 4: URL of the plugin debug log
-#: admin/class-admin.php:2911
+#: admin/class-admin.php:2927
 #, php-format
 msgid "Open Access SSO: protecting media file #%1$s (%2$s) <strong>failed with a server error</strong> (%3$s) — the file is still at its public URL. The page save itself was not affected. Full details are in the <a href=\"%4$s\">plugin debug log</a>; once the server issue is resolved, retry via the &#8220;Relocate existing protected media&#8221; button on the Access Control page."
 msgstr ""
 
-#: admin/class-admin.php:2939
+#: admin/class-admin.php:2955
 msgid "Dismiss this alert"
 msgstr ""
 
 #. translators: 1: IdP name, 2: URL of the IdP edit screen
-#: admin/class-admin.php:3016
+#: admin/class-admin.php:3032
 #, php-format
 msgid "Open Access SSO: a certificate change for IdP \"%1$s\" was <strong>blocked by certificate pinning</strong>. Single sign-on for this IdP may fail until you approve the new certificate or re-pin. <a href=\"%2$s\">Review the pending certificate</a>."
 msgstr ""
 
-#: admin/class-admin.php:3059
-#: admin/class-admin.php:3148
+#: admin/class-admin.php:3075
+#: admin/class-admin.php:3164
 msgid "Identity Provider not found."
 msgstr ""
 
-#: admin/class-admin.php:3076
+#: admin/class-admin.php:3092
 msgid "Pending certificate not found."
 msgstr ""
 
-#: admin/views/page-access-control.php:40
+#: admin/views/page-access-control.php:43
 msgid "Content Access Control"
 msgstr ""
 
-#: admin/views/page-access-control.php:43
+#: admin/views/page-access-control.php:46
 msgid "These settings control what happens when a visitor is blocked from a restricted page or post. Choose which pages are restricted using the \"Open Access SSO — Restrict\" meta box in the post/page editor; this screen only sets the site-wide blocked-access behaviour. Enforcement requires the Access Control module to be enabled on the Dashboard."
 msgstr ""
 
-#: admin/views/page-access-control.php:49
+#: admin/views/page-access-control.php:52
 msgid "Per-page restrictions, \"Require Login for All Pages\" and the blocked-access settings below are saved but not enforced. Email Domain Restriction is separate and still applies."
 msgstr ""
 
 #: admin/views/page-access-control.php:60
+msgid "The REST API is still open to visitors who are not signed in."
+msgstr ""
+
+#: admin/views/page-access-control.php:61
+msgid "\"Require Login for All Pages\" covers page views only. Pages, posts and the media list remain readable under /wp-json/ unless they are restricted individually. To close it, tick \"Require login for the REST API\" below."
+msgstr ""
+
+#: admin/views/page-access-control.php:73
 msgid "Require Login for All Pages"
 msgstr ""
 
-#: admin/views/page-access-control.php:64
+#: admin/views/page-access-control.php:77
 msgid "Redirect all unauthenticated frontend visitors to SSO login"
 msgstr ""
 
-#: admin/views/page-access-control.php:67
-msgid "When enabled, every page on the site requires authentication. This is separate from Force SSO (which replaces the WordPress login page). Bypass URLs configured in Dashboard still apply."
+#: admin/views/page-access-control.php:80
+msgid "When enabled, every page on the site requires authentication. This is separate from Force SSO (which replaces the WordPress login page). The emergency bypass still applies."
 msgstr ""
 
-#: admin/views/page-access-control.php:74
-#: admin/views/page-access-control.php:79
+#: admin/views/page-access-control.php:86
+msgid "REST API"
+msgstr ""
+
+#: admin/views/page-access-control.php:90
+msgid "Require login for the REST API"
+msgstr ""
+
+#: admin/views/page-access-control.php:93
+msgid "Takes effect only while \"Require Login for All Pages\" is on. Requests to /wp-json/ from visitors who are not signed in are refused (HTTP 401), except the routes listed below. Signed-in users, including the block editor, are not affected. Check first that nothing on your site needs the REST API without sign-in: some forms, shop and newsletter plugins do."
+msgstr ""
+
+#: admin/views/page-access-control.php:96
+msgid "REST routes that stay open"
+msgstr ""
+
+#: admin/views/page-access-control.php:100
+msgid "One per line: a namespace such as contact-form-7, or a route such as wp/v2/posts. An entry opens that route and everything beneath it."
+msgstr ""
+
+#: admin/views/page-access-control.php:107
+#: admin/views/page-access-control.php:112
 msgid "Restriction Action"
 msgstr ""
 
-#: admin/views/page-access-control.php:89
+#: admin/views/page-access-control.php:122
 msgid "Show a restriction message"
 msgstr ""
 
-#: admin/views/page-access-control.php:99
+#: admin/views/page-access-control.php:132
 msgid "Redirect to a custom URL"
 msgstr ""
 
-#: admin/views/page-access-control.php:103
+#: admin/views/page-access-control.php:136
 msgid "What happens when a logged-in user tries to access a page they do not have the required role for. Users who are not logged in are always redirected to SSO login."
 msgstr ""
 
-#: admin/views/page-access-control.php:111
+#: admin/views/page-access-control.php:144
 msgid "Custom Redirect URL"
 msgstr ""
 
-#: admin/views/page-access-control.php:124
+#: admin/views/page-access-control.php:157
 msgid "Logged-in users who lack the required role are sent to this URL (for example, an \"access denied\" page). Used only when the action above is set to \"Redirect to a custom URL\"."
 msgstr ""
 
-#: admin/views/page-access-control.php:132
+#: admin/views/page-access-control.php:165
 msgid "Restriction Message"
 msgstr ""
 
-#: admin/views/page-access-control.php:141
-#: includes/class-page-restrictor.php:1023
+#: admin/views/page-access-control.php:174
+#: includes/class-page-restrictor.php:1239
 msgid "You do not have permission to access this content."
 msgstr ""
 
-#: admin/views/page-access-control.php:144
+#: admin/views/page-access-control.php:177
 msgid "Shown in place of the restricted content to logged-in users who lack the required role. The same HTML you can use in a post is allowed (links, bold, italic, paragraphs, and so on). Leave blank to use the default message."
 msgstr ""
 
-#: admin/views/page-access-control.php:151
+#: admin/views/page-access-control.php:184
 msgid "Email Domain Restriction"
 msgstr ""
 
-#: admin/views/page-access-control.php:154
+#: admin/views/page-access-control.php:187
 msgid "Allow or deny SSO login based on the domain of the email address received from the IdP. The check runs during login, before the WordPress account is created or updated, so users whose email domain is not permitted are turned away."
 msgstr ""
 
-#: admin/views/page-access-control.php:161
-#: admin/views/page-access-control.php:166
+#: admin/views/page-access-control.php:194
+#: admin/views/page-access-control.php:199
 msgid "Domain Restriction Mode"
 msgstr ""
 
-#: admin/views/page-access-control.php:176
+#: admin/views/page-access-control.php:209
 msgid "No restriction (all domains allowed)"
 msgstr ""
 
-#: admin/views/page-access-control.php:186
+#: admin/views/page-access-control.php:219
 msgid "Allow listed domains only"
 msgstr ""
 
-#: admin/views/page-access-control.php:196
+#: admin/views/page-access-control.php:229
 msgid "Deny listed domains"
 msgstr ""
 
-#: admin/views/page-access-control.php:205
+#: admin/views/page-access-control.php:238
 msgid "Email Domains"
 msgstr ""
 
-#: admin/views/page-access-control.php:217
+#: admin/views/page-access-control.php:250
 msgid "Comma-separated list of email domains, without the \"@\" (for example: company.com, partner.org). In allow mode only these domains may sign in; in deny mode these domains are blocked."
 msgstr ""
 
-#: admin/views/page-access-control.php:224
+#: admin/views/page-access-control.php:257
 #: admin/views/page-audit-log.php:258
 #: admin/views/page-dashboard.php:355
 #: admin/views/page-service-provider.php:272
 msgid "Save Settings"
 msgstr ""
 
-#: admin/views/page-access-control.php:229
+#: admin/views/page-access-control.php:262
 msgid "How Per-Page Restrictions Work"
 msgstr ""
 
-#: admin/views/page-access-control.php:231
+#: admin/views/page-access-control.php:264
 msgid "To restrict a specific page, post, or custom post type:"
 msgstr ""
 
-#: admin/views/page-access-control.php:234
+#: admin/views/page-access-control.php:267
 msgid "Edit the page or post in the WordPress editor."
 msgstr ""
 
-#: admin/views/page-access-control.php:235
+#: admin/views/page-access-control.php:268
 msgid "Find the \"Open Access SSO — Restrict\" meta box in the sidebar."
 msgstr ""
 
-#: admin/views/page-access-control.php:236
+#: admin/views/page-access-control.php:269
 msgid "Check the roles that should be allowed to view the content."
 msgstr ""
 
-#: admin/views/page-access-control.php:237
+#: admin/views/page-access-control.php:270
 msgid "Optionally check \"Logged in via SSO only\" to require SAML authentication."
 msgstr ""
 
-#: admin/views/page-access-control.php:238
+#: admin/views/page-access-control.php:271
 msgid "Save or update the page."
 msgstr ""
 
-#: admin/views/page-access-control.php:241
+#: admin/views/page-access-control.php:274
 msgid "Visitors who do not meet the restriction criteria will be handled according to the \"Restriction Action\" setting configured above. Administrators always have access to all content."
 msgstr ""
 
-#: admin/views/page-access-control.php:286
+#: admin/views/page-access-control.php:319
 #: admin/views/page-dashboard.php:82
 #: admin/views/page-dashboard.php:128
 msgid "Media / File Restriction"
 msgstr ""
 
-#: admin/views/page-access-control.php:289
+#: admin/views/page-access-control.php:322
 msgid "Files placed in the protected uploads directory are served through an authenticated proxy instead of being downloadable by direct URL. Use the roles below to decide who may retrieve them."
 msgstr ""
 
-#: admin/views/page-access-control.php:299
+#: admin/views/page-access-control.php:332
 msgid "Allowed Roles (Protected Directory)"
 msgstr ""
 
-#: admin/views/page-access-control.php:320
+#: admin/views/page-access-control.php:353
 msgid "Only users with one of the selected roles may access files from the protected directory. Leave all unchecked to allow any logged-in user."
 msgstr ""
 
-#: admin/views/page-access-control.php:326
+#: admin/views/page-access-control.php:359
 msgid "Require SSO"
 msgstr ""
 
-#: admin/views/page-access-control.php:336
+#: admin/views/page-access-control.php:369
 msgid "Require SSO authentication to access protected files"
 msgstr ""
 
-#: admin/views/page-access-control.php:339
+#: admin/views/page-access-control.php:372
 msgid "When enabled, only users who logged in through the SAML identity provider may download protected files. Other logged-in WordPress users are denied. Off by default."
 msgstr ""
 
-#: admin/views/page-access-control.php:368
+#: admin/views/page-access-control.php:401
 msgid "Protected file relocation"
 msgstr ""
 
-#: admin/views/page-access-control.php:372
+#: admin/views/page-access-control.php:405
 msgid "Web server: Apache — the private directory is additionally shielded by .htaccess."
 msgstr ""
 
-#: admin/views/page-access-control.php:374
+#: admin/views/page-access-control.php:407
 msgid "Web server: nginx — .htaccess rules do not apply here. Protection relies on the private relocation path and the file gateway (active). Files placed manually in the protected directory are NOT shielded from direct URL access on this server."
 msgstr ""
 
-#: admin/views/page-access-control.php:376
+#: admin/views/page-access-control.php:409
 msgid "Web server: unknown — protection relies on the private relocation path and the file gateway (active)."
 msgstr ""
 
-#: admin/views/page-access-control.php:382
+#: admin/views/page-access-control.php:415
 msgid "Physically relocate protected files out of the public uploads path (recommended)"
 msgstr ""
 
-#: admin/views/page-access-control.php:385
+#: admin/views/page-access-control.php:418
 msgid "Warning: with relocation off, protection for non-relocated files is URL-rewriting only — anyone who knows a direct uploads URL can fetch the file bytes."
 msgstr ""
 
 #. translators: 1: relocated count, 2: pending count
-#: admin/views/page-access-control.php:391
+#: admin/views/page-access-control.php:424
 #, php-format
 msgid "Relocated: %1$d. Still at public URLs (pending): %2$d."
 msgstr ""
 
 #. translators: %d: pending count
-#: admin/views/page-access-control.php:406
+#: admin/views/page-access-control.php:439
 #, php-format
 msgid "Relocate existing protected media (%d)"
 msgstr ""
 
-#: admin/views/page-access-control.php:411
+#: admin/views/page-access-control.php:444
 msgid "Restore all relocated media"
 msgstr ""
 
 #. translators: 1: relocated-but-unprotected count, 2: source-residue count, 3: orphan directory count
-#: admin/views/page-access-control.php:420
+#: admin/views/page-access-control.php:453
 #, php-format
 msgid "Health: %1$d relocated file(s) are no longer protected, %2$d relocated file(s) still have a public copy, %3$d orphan dir(s) left from an interrupted operation. Use the buttons below to clean these up — they are excluded from the pending count and will not be touched by re-running the migration."
 msgstr ""
 
 #. translators: %d: relocated-but-unprotected count
-#: admin/views/page-access-control.php:429
+#: admin/views/page-access-control.php:462
 #, php-format
 msgid "Restore these unprotected files (%d)"
 msgstr ""
 
 #. translators: %d: source-residue count
-#: admin/views/page-access-control.php:434
+#: admin/views/page-access-control.php:467
 #, php-format
 msgid "Remove public copies (%d)"
 msgstr ""
 
 #. translators: %d: orphan directory count
-#: admin/views/page-access-control.php:439
+#: admin/views/page-access-control.php:472
 #, php-format
 msgid "Sweep orphan directories (%d)"
 msgstr ""
 
-#: admin/views/page-access-control.php:444
+#: admin/views/page-access-control.php:477
 msgid "Relocation follows the page's own restriction settings (the meta box on the page). Category/tag-based restriction gates page access but does not relocate attached files."
 msgstr ""
 
-#: admin/views/page-access-control.php:445
+#: admin/views/page-access-control.php:478
 msgid "After relocating or restoring, purge your page cache / CDN — cached HTML may still reference the old URLs."
 msgstr ""
 
-#: admin/views/page-access-control.php:450
+#: admin/views/page-access-control.php:483
 msgid "Protected Directory"
 msgstr ""
 
-#: admin/views/page-access-control.php:458
+#: admin/views/page-access-control.php:491
 msgid "Place files you want to restrict in this directory. They will be served through the Open Access SSO file proxy instead of being directly accessible."
 msgstr ""
 
-#: admin/views/page-access-control.php:465
+#: admin/views/page-access-control.php:498
 msgid "Save Media Settings"
 msgstr ""
 
@@ -2671,7 +2699,7 @@ msgid "SSO identity linked."
 msgstr ""
 
 #: includes/class-block-visibility.php:177
-#: includes/class-page-restrictor.php:791
+#: includes/class-page-restrictor.php:1007
 msgid "This content is restricted."
 msgstr ""
 
@@ -3040,7 +3068,7 @@ msgstr ""
 
 #: includes/class-media-restriction.php:424
 #: includes/class-media-restriction.php:438
-#: includes/class-page-restrictor.php:1027
+#: includes/class-page-restrictor.php:1243
 msgid "Access Restricted"
 msgstr ""
 
@@ -3367,62 +3395,66 @@ msgstr ""
 msgid "The ID token %s is not valid JSON."
 msgstr ""
 
-#: includes/class-page-restrictor.php:215
-#: includes/class-page-restrictor.php:222
-#: includes/class-page-restrictor.php:1185
+#: includes/class-page-restrictor.php:230
+#: includes/class-page-restrictor.php:237
+#: includes/class-page-restrictor.php:1401
 msgid "Access"
 msgstr ""
 
-#: includes/class-page-restrictor.php:256
-#: includes/class-page-restrictor.php:273
-#: includes/class-page-restrictor.php:349
-#: includes/class-page-restrictor.php:1118
-#: includes/class-page-restrictor.php:1217
+#: includes/class-page-restrictor.php:271
+#: includes/class-page-restrictor.php:288
+#: includes/class-page-restrictor.php:364
+#: includes/class-page-restrictor.php:1334
+#: includes/class-page-restrictor.php:1433
 msgid "SSO Only"
 msgstr ""
 
-#: includes/class-page-restrictor.php:308
+#: includes/class-page-restrictor.php:323
 msgid "inherited"
 msgstr ""
 
-#: includes/class-page-restrictor.php:334
+#: includes/class-page-restrictor.php:349
 msgid "Access Restriction"
 msgstr ""
 
-#: includes/class-page-restrictor.php:605
-#: includes/class-page-restrictor.php:648
+#: includes/class-page-restrictor.php:706
+msgid "You must be signed in to use the REST API on this site."
+msgstr ""
+
+#: includes/class-page-restrictor.php:821
+#: includes/class-page-restrictor.php:864
 msgid "You do not have permission to access this resource."
 msgstr ""
 
-#: includes/class-page-restrictor.php:816
+#: includes/class-page-restrictor.php:1032
 msgid "Restricted content"
 msgstr ""
 
-#: includes/class-page-restrictor.php:833
+#: includes/class-page-restrictor.php:1049
 msgid "Open Access SSO — Restrict"
 msgstr ""
 
-#: includes/class-page-restrictor.php:868
+#: includes/class-page-restrictor.php:1084
 msgid "Select which roles can view this content. Leave all unchecked for no role restriction."
 msgstr ""
 
-#: includes/class-page-restrictor.php:894
+#: includes/class-page-restrictor.php:1110
 msgid "Logged in via SSO only"
 msgstr ""
 
-#: includes/class-page-restrictor.php:898
+#: includes/class-page-restrictor.php:1114
 msgid "When checked, only users who authenticated via SAML SSO can view this content."
 msgstr ""
 
-#: includes/class-page-restrictor.php:1097
+#: includes/class-page-restrictor.php:1313
 msgid "Access Restriction (Roles)"
 msgstr ""
 
-#: includes/class-page-restrictor.php:1113
+#: includes/class-page-restrictor.php:1329
 msgid "Restrict all posts in this term to selected roles. Leave unchecked for no role restriction."
 msgstr ""
 
-#: includes/class-page-restrictor.php:1127
+#: includes/class-page-restrictor.php:1343
 msgid "Require SSO login for all posts in this term"
 msgstr ""
 

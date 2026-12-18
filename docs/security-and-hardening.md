@@ -126,6 +126,26 @@ Either setting accepts `0` to disable. Both can be overridden per IdP with the `
 
 ---
 
+### 2.11 What the site-wide options cover, and what they leave open
+
+"Require Login for All Pages" and Force SSO each close specific entry points. Neither closes everything WordPress answers without sign-in, so check this list against what your site must keep private.
+
+| Entry point | Force SSO | Require Login for All Pages |
+|---|---|---|
+| `wp-login.php` | replaced by the IdP redirect | not affected |
+| Password sign-in, application passwords, XML-RPC sign-in | refused (application passwords and XML-RPC can each be re-enabled on the Dashboard) | not affected |
+| Front-end pages, posts, archives and feeds | not affected | redirected to sign-in |
+| Lookups by id (`/?author=N`, `/?p=N`, `/?page_id=N`) | not affected | redirected to sign-in, before WordPress's own redirect reveals the login name or the page's address (3.2.0+) |
+| REST API (`/wp-json/`, `?rest_route=`) | not affected | **open**, unless "Require login for the REST API" is ticked (3.2.0+) |
+| `admin-ajax.php`, `admin-post.php`, `wp-cron.php` | not affected | not affected |
+| Files under `wp-content/uploads/` | not affected | not affected: the web server delivers them without running WordPress |
+
+Three things follow from that table:
+
+- **REST.** A page whose front-end view redirects to sign-in is still readable at `/wp-json/wp/v2/pages`, and `/wp-json/wp/v2/media` lists every upload, unless you either restrict the content individually (the editor meta box, or a category/tag rule) or tick **Require login for the REST API** on the Access Control tab (`require_login_rest`, default off). With it ticked, a request from a visitor who is not signed in gets HTTP 401. List anything that must stay reachable under **REST routes that stay open** (`rest_allowlist`): a namespace such as `contact-form-7`, or a route such as `wp/v2/posts`; an entry opens that route and everything beneath it. The setting only takes effect while "Require Login for All Pages" is on. It is off by default because forms, shop and newsletter plugins commonly call the REST API for visitors who are not signed in; look at your access log for `/wp-json/` requests before you tick it.
+- **AJAX and form handlers.** `admin-ajax.php` and `admin-post.php` run whatever actions your plugins registered for visitors who are not signed in. The plugin does not gate them, because closing them breaks most sites; what they expose is decided by the plugins that register those actions.
+- **Uploaded files.** A file's URL works for anyone who has it. To keep files behind sign-in, restrict the page they are attached to and enable the Media / File Restriction module, which moves them out of the public folder (see "Protected media relocation" below).
+
 ## 3. Recommended hardened configuration
 
 Use this checklist for a high-assurance deployment:
@@ -143,6 +163,7 @@ Use this checklist for a high-assurance deployment:
 - [ ] **Account linking:** leave `link_existing_by_email` **off** unless you trust the IdP's email assertions; leave `allow_email_overwrite` **off** unless the IdP must own email.
 - [ ] **Clock skew:** keep tolerance tight (the default 120 seconds is reasonable; lower it only if your clocks are well synchronized).
 - [ ] **Bypass key:** set a strong `bypass_secret_key` of at least 24 characters (the plugin enforces this minimum) before enabling Force SSO or "Require Login for All Pages".
+- [ ] **REST API (sites using "Require Login for All Pages"):** tick **Require login for the REST API** and list only the routes that must stay open (section 2.11).
 - [ ] **Transport:** serve the whole site over HTTPS so the bypass cookie is set with the secure flag and SAML messages are not exposed in transit.
 - [ ] **Audit log:** enable the **Audit Log** module and set a retention period that meets your needs; review the log periodically and export it (CSV export is formula-injection-safe).
 - [ ] **WordPress salts:** remember that rotating `AUTH_KEY`/salts will make the encrypted SP keys undecryptable (fail-closed). If you rotate salts, re-enter the SP private key(s) afterward.

@@ -4,7 +4,7 @@ Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, oidc, single-sign-on, authentication
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 3.1.3
+Stable tag: 3.2.0
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -40,6 +40,7 @@ Everything below is included. Nothing is locked, metered, or "Pro."
 * **Account linking** — connect a first SSO login to an existing WordPress account by email (administrators are never auto-linked, for safety).
 * **Page and content access control** — restrict pages, posts, and custom post types to chosen roles or to "logged in via SSO" users, with a per-page editor control, the handy `[oasso_restrict]` shortcode, and category/tag-level rules. The same protection also covers the REST API, feeds, and oEmbed, so restricted content doesn't leak through a side door.
 * **Protected files and blocks** — keep uploaded files behind a role check, and show or hide individual Gutenberg blocks by login status or role.
+* **REST API sign-in requirement** — optionally refuse REST requests from visitors who are not signed in, with a list of routes that stay open for the plugins that need them.
 * **Email-domain and redirect rules** — limit SSO sign-in to approved email domains and send users to the right place after login, per IdP.
 * **WooCommerce integration** (optional) — map attributes to billing and shipping details and auto-link customers by email; loads only when WooCommerce is active.
 
@@ -195,6 +196,14 @@ Have a feature request? Open an issue on the project repository.
 
 == Changelog ==
 
+= 3.2.0 =
+* New: "Require login for the REST API" on the Access Control tab, off by default. "Require Login for All Pages" has always covered page views only, so on a site relying on that option alone the REST API stayed readable without sign-in: pages and posts under `/wp-json/wp/v2/`, and the list of uploads. With the new option ticked, REST requests from visitors who are not signed in are refused (HTTP 401) while "Require Login for All Pages" is on. "REST routes that stay open" lists the namespaces or routes that must remain reachable, for plugins that need them. Signed-in users, including the block editor, are not affected. Content restricted individually in the editor was already protected in REST and still is.
+* New: the Access Control tab shows a warning while "Require Login for All Pages" is on and the REST API is open.
+* Fix: with "Require Login for All Pages" on, WordPress still sent its "canonical" redirect before the redirect to sign-in. A visitor who was not signed in could ask for `/?author=1` and be shown `/author/<login>/`, or ask for `/?p=12` and be shown that post's address, which reveals an account's login name or a page's slug and date. These requests now go straight to sign-in, and the visitor lands on the address they asked for after signing in. The same applies to a single restricted page on an otherwise public site: `/?page_id=12` no longer redirects a visitor who may not see the page to its address.
+* Fix: the Access Control tab said bypass URLs were "configured in Dashboard". There is no such field; the text now refers to the emergency bypass.
+* Docs: the security and hardening guide lists what Force SSO and "Require Login for All Pages" each cover and what they leave open.
+* Nothing changes on upgrade until you tick the new option.
+
 = 3.1.3 =
 * Hardening: the plugin's own endpoints now tell browsers and proxies not to store their responses. The sign-in start, the SAML and OpenID Connect sign-in return, the Single Logout endpoint and the admin "Test Connection" round trip previously sent no `Cache-Control` header. Their responses carry one-time values (a SAML request, a state value, a return address, an error reference), so they now go out with WordPress's standard no-cache headers. Ordinary pages of your site are not affected and stay cacheable.
 * Fix: the Access Control, Role Mapping and WooCommerce tabs now show a warning while their module is switched off on the Dashboard. These tabs stay visible and their settings can still be saved when the module is off, but nothing is enforced or applied, and until now only a sentence in the Access Control description said so. The warning links to the module switches. Email Domain Restriction, which sits on the Access Control tab, does not depend on the module and is still enforced, and the warning says so.
@@ -252,6 +261,9 @@ Have a feature request? Open an issue on the project repository.
 The changes in versions 2.0.0 to 2.7.1 are listed in `changelog.txt`, in the plugin's folder.
 
 == Upgrade Notice ==
+
+= 3.2.0 =
+New opt-in setting: require sign-in for the REST API, with a list of routes that stay open. If you use "Require Login for All Pages", your REST API is open until you tick it. Also stops /?author=N and /?p=N revealing a login name or page address before sign-in.
 
 = 3.1.3 =
 Hardening release. The plugin's sign-in, sign-out and test-connection endpoints now send no-cache headers. The settings tabs of a switched-off module (Access Control, Role Mapping, WooCommerce) now warn that their settings are not in effect. No new settings.

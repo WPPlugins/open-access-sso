@@ -31,6 +31,9 @@ if ( in_array( $restrict_action, array( 'login', 'sso' ), true ) ) {
 $restrict_url             = oasso_get_setting( 'restrict_url', '' );
 $restrict_message         = oasso_get_setting( 'restrict_message', '' );
 $require_login_all_pages  = oasso_get_setting( 'require_login_all_pages', false );
+$require_login_rest       = oasso_get_setting( 'require_login_rest', false );
+// Re-sanitised on the way out, as the gate does: the stored value may have been imported.
+$rest_allowlist           = \OpenAccessSSO\Page_Restrictor::sanitize_rest_allowlist( oasso_get_setting( 'rest_allowlist', array() ) );
 $domain_restriction_mode  = oasso_get_setting( 'domain_restriction_mode', 'none' );
 $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 ?>
@@ -50,6 +53,16 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 	);
 	?>
 
+	<?php if ( oasso_is_module_enabled( 'page_restriction' ) && $require_login_all_pages && ! $require_login_rest ) : ?>
+		<?php // "inline" keeps the notice here, next to the setting it is about. ?>
+		<div class="notice notice-warning inline oasso-rest-open-notice">
+			<p>
+				<strong><?php esc_html_e( 'The REST API is still open to visitors who are not signed in.', 'open-access-sso' ); ?></strong>
+				<?php esc_html_e( '"Require Login for All Pages" covers page views only. Pages, posts and the media list remain readable under /wp-json/ unless they are restricted individually. To close it, tick "Require login for the REST API" below.', 'open-access-sso' ); ?>
+			</p>
+		</div>
+	<?php endif; ?>
+
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
 		<?php wp_nonce_field( 'oasso-save-access-settings' ); ?>
 		<input type="hidden" name="oasso_action" value="save_access_settings" />
@@ -64,7 +77,27 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 						<?php esc_html_e( 'Redirect all unauthenticated frontend visitors to SSO login', 'open-access-sso' ); ?>
 					</label>
 					<p class="description">
-						<?php esc_html_e( 'When enabled, every page on the site requires authentication. This is separate from Force SSO (which replaces the WordPress login page). Bypass URLs configured in Dashboard still apply.', 'open-access-sso' ); ?>
+						<?php esc_html_e( 'When enabled, every page on the site requires authentication. This is separate from Force SSO (which replaces the WordPress login page). The emergency bypass still applies.', 'open-access-sso' ); ?>
+					</p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><?php esc_html_e( 'REST API', 'open-access-sso' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="require_login_rest" value="1" <?php checked( $require_login_rest ); ?> />
+						<?php esc_html_e( 'Require login for the REST API', 'open-access-sso' ); ?>
+					</label>
+					<p class="description">
+						<?php esc_html_e( 'Takes effect only while "Require Login for All Pages" is on. Requests to /wp-json/ from visitors who are not signed in are refused (HTTP 401), except the routes listed below. Signed-in users, including the block editor, are not affected. Check first that nothing on your site needs the REST API without sign-in: some forms, shop and newsletter plugins do.', 'open-access-sso' ); ?>
+					</p>
+					<p style="margin-top: 12px;">
+						<label for="oasso-rest-allowlist"><strong><?php esc_html_e( 'REST routes that stay open', 'open-access-sso' ); ?></strong></label>
+					</p>
+					<textarea id="oasso-rest-allowlist" name="rest_allowlist" rows="4" class="large-text code"><?php echo esc_textarea( implode( "\n", $rest_allowlist ) ); ?></textarea>
+					<p class="description">
+						<?php esc_html_e( 'One per line: a namespace such as contact-form-7, or a route such as wp/v2/posts. An entry opens that route and everything beneath it.', 'open-access-sso' ); ?>
 					</p>
 				</td>
 			</tr>

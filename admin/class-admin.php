@@ -1392,6 +1392,14 @@ class Admin implements Module_Interface {
 		}
 
 		oasso_update_setting( 'require_login_all_pages', isset( $_POST['require_login_all_pages'] ) );
+
+		// Site-wide REST gate (3.2.0): the checkbox, and the routes that stay
+		// open. The allow-list arrives as one entry per line; the sanitiser
+		// drops anything that is not a plain route prefix.
+		oasso_update_setting( 'require_login_rest', isset( $_POST['require_login_rest'] ) );
+		$rest_allowlist = isset( $_POST['rest_allowlist'] ) ? sanitize_textarea_field( wp_unslash( $_POST['rest_allowlist'] ) ) : '';
+		oasso_update_setting( 'rest_allowlist', Page_Restrictor::sanitize_rest_allowlist( $rest_allowlist ) );
+
 		oasso_update_setting( 'restrict_action', $restrict_action );
 		oasso_update_setting( 'restrict_url', $restrict_url );
 		oasso_update_setting( 'restrict_message', $restrict_message );
@@ -2151,6 +2159,14 @@ class Admin implements Module_Interface {
 		// Page Restriction "require login on every page" toggle.
 		if ( array_key_exists( 'require_login_all_pages', $settings ) ) {
 			$sanitized['require_login_all_pages'] = ! empty( $settings['require_login_all_pages'] );
+		}
+
+		// Site-wide REST gate and its allow-list (3.2.0).
+		if ( array_key_exists( 'require_login_rest', $settings ) ) {
+			$sanitized['require_login_rest'] = ! empty( $settings['require_login_rest'] );
+		}
+		if ( array_key_exists( 'rest_allowlist', $settings ) ) {
+			$sanitized['rest_allowlist'] = Page_Restrictor::sanitize_rest_allowlist( $settings['rest_allowlist'] );
 		}
 
 		// Media Restriction allowed-roles list (array of WP role slugs).
