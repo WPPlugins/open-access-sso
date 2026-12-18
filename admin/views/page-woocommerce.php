@@ -129,6 +129,13 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=woocommerce' );
 		?>
 	</p>
 
+	<?php
+	oasso_render_module_disabled_notice(
+		'woocommerce',
+		__( 'The field mappings below are saved but not applied when users sign in.', 'open-access-sso' )
+	);
+	?>
+
 	<?php if ( empty( $idp_list ) ) : ?>
 		<div class="notice notice-warning inline">
 			<p>

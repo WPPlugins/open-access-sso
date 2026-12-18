@@ -106,6 +106,13 @@ $page_url = admin_url( 'admin.php?page=open-access-sso&tab=role-map' );
 		?>
 	</p>
 
+	<?php
+	oasso_render_module_disabled_notice(
+		'role_mapping',
+		__( 'The rules, default role and other settings below are saved but not applied when users sign in.', 'open-access-sso' )
+	);
+	?>
+
 	<?php if ( empty( $idp_list ) ) : ?>
 		<div class="notice notice-warning inline">
 			<p>

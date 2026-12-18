@@ -43,6 +43,13 @@ $allowed_domains          = oasso_get_setting( 'allowed_domains', '' );
 		<?php esc_html_e( 'These settings control what happens when a visitor is blocked from a restricted page or post. Choose which pages are restricted using the "Open Access SSO — Restrict" meta box in the post/page editor; this screen only sets the site-wide blocked-access behaviour. Enforcement requires the Access Control module to be enabled on the Dashboard.', 'open-access-sso' ); ?>
 	</p>
 
+	<?php
+	oasso_render_module_disabled_notice(
+		'page_restriction',
+		__( 'Per-page restrictions, "Require Login for All Pages" and the blocked-access settings below are saved but not enforced. Email Domain Restriction is separate and still applies.', 'open-access-sso' )
+	);
+	?>
+
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
 		<?php wp_nonce_field( 'oasso-save-access-settings' ); ?>
 		<input type="hidden" name="oasso_action" value="save_access_settings" />

@@ -155,6 +155,43 @@ function oasso_is_module_enabled( $module_slug ) {
 	return in_array( $module_slug, $enabled, true );
 }
 
+/**
+ * Print a warning on a module's settings tab while that module is disabled.
+ *
+ * A module's tab stays reachable when the module is switched off, and its
+ * form still saves, but nothing reads the saved values. Without this an
+ * administrator can configure restrictions or role rules and believe they
+ * are in force. Prints nothing when the module is enabled.
+ *
+ * @since 3.1.3
+ *
+ * @param string $module_slug The module slug (e.g. 'page_restriction').
+ * @param string $message     Already-translated sentence saying what is not
+ *                            in effect on this tab. Escaped here.
+ *
+ * @return void
+ */
+function oasso_render_module_disabled_notice( $module_slug, $message ) {
+	if ( oasso_is_module_enabled( $module_slug ) ) {
+		return;
+	}
+
+	// The fragment jumps straight to the "Enabled Modules" card.
+	$dashboard_url = admin_url( 'admin.php?page=open-access-sso#oasso-modules' );
+
+	// The "inline" class keeps the notice where it is printed; WordPress
+	// otherwise moves notices to the top of the screen, away from the form.
+	?>
+	<div class="notice notice-warning inline oasso-module-disabled-notice">
+		<p>
+			<strong><?php esc_html_e( 'This module is disabled.', 'open-access-sso' ); ?></strong>
+			<?php echo esc_html( $message ); ?>
+			<a href="<?php echo esc_url( $dashboard_url ); ?>"><?php esc_html_e( 'Enable it on the Dashboard', 'open-access-sso' ); ?></a>
+		</p>
+	</div>
+	<?php
+}
+
 /*
 |--------------------------------------------------------------------------
 | IdP Helpers

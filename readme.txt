@@ -3,8 +3,8 @@ Contributors: idgold
 Donate link: https://ko-fi.com/idgold
 Tags: sso, saml, oidc, single-sign-on, authentication
 Requires at least: 6.0
-Tested up to: 7.1
-Stable tag: 3.1.2
+Tested up to: 7.2
+Stable tag: 3.1.3
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -15,7 +15,7 @@ Free, privacy-first SAML 2.0 and OpenID Connect single sign-on for WordPress. Ro
 
 **Let your team sign in to WordPress with the company login they already use — one click, no extra password to manage, reset, or chase down.**
 
-Open Access SSO connects your WordPress site to the identity provider your organisation already runs, so people log in through your trusted corporate sign-in instead of juggling yet another WordPress password. It works with any standard SAML 2.0 identity provider — the plugin's mature, fully-featured protocol — and, new in this release, with OpenID Connect providers too. That covers Microsoft Entra ID (Azure AD), Okta, OneLogin, Auth0, Keycloak, ADFS, Shibboleth, and NetIQ Access Manager (now OpenText), and it's completely free and open-source, with no premium tier, no license key, and no upsell.
+Open Access SSO connects your WordPress site to the identity provider your organisation already runs, so people log in through your trusted corporate sign-in instead of juggling yet another WordPress password. It works with any standard SAML 2.0 or OpenID Connect identity provider. That covers Microsoft Entra ID (Azure AD), Okta, OneLogin, Auth0, Keycloak, ADFS, Shibboleth, and NetIQ Access Manager (now OpenText), and it's completely free and open-source, with no premium tier, no license key, and no upsell.
 
 Everything below is included. Nothing is locked, metered, or "Pro."
 
@@ -52,11 +52,11 @@ Everything below is included. Nothing is locked, metered, or "Pro."
 
 = Easy setup, no coding =
 
-Add your identity provider three ways — upload its metadata XML, paste a metadata URL, or type the details in by hand — then register your site with the IdP using the SP metadata it generates for you. It's all in the WordPress admin. (Developers also get a documented, stable hook API when they want it.)
+Add a SAML identity provider three ways — upload its metadata XML, paste a metadata URL, or type the details in by hand — then register your site with the IdP using the SP metadata it generates for you. For an OpenID Connect provider, enter its issuer URL, fetch the rest from discovery, and add the client ID and secret. It's all in the WordPress admin. (Developers also get a documented, stable hook API when they want it.)
 
 = Privacy you can verify =
 
-The plugin keeps to itself. The only time it reaches out to the network is when **you** ask it to fetch your IdP's metadata from a URL, plus an optional, off-by-default certificate-rotation check that re-fetches that same address you entered. It never contacts the author or any third party, and every setting stays in your own site's database. The two bundled libraries it relies on (both MIT-licensed) make no network calls at all.
+The plugin keeps to itself. It reaches out to the network only to talk to the identity provider **you** configured. For SAML that is when you ask it to fetch your IdP's metadata from a URL, plus an optional, off-by-default certificate-rotation check that re-fetches that same address. For OpenID Connect it is the provider's discovery document when you ask for it, and the provider's token, signing-key and (if you enable it) UserInfo endpoints while a user signs in. It never contacts the author or any third party, and every setting stays in your own site's database. The External Services section below lists every request. The two bundled libraries it relies on (both MIT-licensed) make no network calls at all.
 
 = Security without the homework =
 
@@ -70,7 +70,7 @@ Open Access SSO is licensed GPLv2 or later, with the full source available on Co
 
 * WordPress 6.0 or newer
 * PHP 8.1 or newer
-* A SAML 2.0 identity provider you control or have access to
+* A SAML 2.0 or OpenID Connect identity provider you control or have access to
 
 == Documentation ==
 
@@ -83,17 +83,33 @@ Full guides, setup walkthroughs, and hardening advice live on Codeberg:
 
 == External Services ==
 
-This plugin is a SAML 2.0 Service Provider (SP). It sends no telemetry or analytics and never connects to any service operated by the plugin author. Its only external interactions are with the SAML Identity Provider (IdP) that you, the site administrator, configure — for example Microsoft Entra ID, Okta, OneLogin, Keycloak, ADFS, Shibboleth, or NetIQ Access Manager. There is no built-in or default IdP; the IdP is chosen and operated by you or your organisation.
+This plugin is a SAML 2.0 Service Provider (SP) and an OpenID Connect Relying Party. It sends no telemetry or analytics and never connects to any service operated by the plugin author. Its only external interactions are with the Identity Provider (IdP) that you, the site administrator, configure — for example Microsoft Entra ID, Okta, OneLogin, Keycloak, ADFS, Shibboleth, or NetIQ Access Manager. There is no built-in or default IdP; the IdP is chosen and operated by you or your organisation.
 
 = Identity Provider metadata fetch =
 
 When an administrator clicks "Fetch IdP Metadata from URL" in the plugin's admin screens, the plugin makes a single server-side HTTP GET request to the metadata URL the administrator entered. No site or user data is sent beyond a standard HTTP request; the response (SAML metadata XML) is parsed and stored in your site's database. This never happens on the front end.
 
-Optionally, you can enable a certificate-rotation check for an IdP (off by default). When enabled, WP-Cron re-fetches that same administrator-entered metadata URL on a schedule (for example daily) so the plugin can warn you before the IdP's signing certificate expires or changes. This is the only automatic outbound request the plugin makes, it is opt-in per IdP, and it contacts only the metadata URL you configured.
+Optionally, you can enable a certificate-rotation check for an IdP (off by default). When enabled, WP-Cron re-fetches that same administrator-entered metadata URL on a schedule (for example daily) so the plugin can warn you before the IdP's signing certificate expires or changes. This is the only scheduled outbound request the plugin makes, it is opt-in per IdP, and it contacts only the metadata URL you configured.
 
 = SAML single sign-on flow =
 
 When a visitor signs in through SSO, their browser is redirected to your configured IdP (carrying a standard SAML AuthnRequest). After the visitor authenticates, the IdP returns a signed SAML assertion to your site, which the plugin validates and uses to create or update the corresponding WordPress user. The data exchanged is the SAML authentication request and response — which includes the user identifier and whatever attributes your IdP is configured to release. This exchange happens only when a visitor initiates an SSO login.
+
+= OpenID Connect sign-in flow =
+
+This applies only if you add an OpenID Connect provider. A site that uses SAML alone makes none of these requests.
+
+When an administrator clicks "Fetch from discovery" on the provider's settings screen, the plugin makes a single server-side HTTP GET request to that provider's discovery document (`/.well-known/openid-configuration` under the issuer URL the administrator entered). No site or user data is sent beyond a standard HTTP request; the endpoints it lists are stored in your site's database.
+
+When a visitor signs in, their browser is redirected to the provider's authorization endpoint, carrying your client ID, your site's redirect address, the requested scopes and one-time values (state, nonce and a PKCE challenge). After the visitor authenticates, your site's server contacts the provider directly:
+
+* the **token endpoint**, sending the one-time authorization code, your client ID, your client secret (if the provider is configured to use one), the PKCE verifier and the redirect address, and receiving the ID token and access token;
+* the **JWKS URI**, a plain GET for the provider's public signing keys, used to verify the ID token. The keys are cached and fetched again only when they are stale or a token names a key the site has not seen;
+* the **UserInfo endpoint**, only if you enabled it for that provider, sending the access token just received and getting back the user's claims.
+
+When a visitor signs out and the provider offers an end-session endpoint, their browser is redirected there with a standard OpenID Connect logout request.
+
+All of these go only to the endpoints of the provider you configured, and all must use `https://`. The data exchanged is the user identifier and whatever claims your provider is configured to release.
 
 Because the IdP is a service you select and operate (or that your organisation operates), its terms of service and privacy policy are defined by that provider. Consult your chosen identity provider's own documentation for those terms (for example, the privacy and terms pages of Microsoft Entra ID, Okta, OneLogin, etc.).
 
@@ -101,7 +117,7 @@ Because the IdP is a service you select and operate (or that your organisation o
 
 1. Download the .zip and upload via Plugins → Add New → Upload Plugin, or extract into `/wp-content/plugins/open-access-sso/`.
 2. Activate through the Plugins menu.
-3. Navigate to **Tools → Open Access SSO** to configure.
+3. Open **Open Access SSO** in the admin menu to configure.
 4. Add an identity provider: upload the IdP metadata XML, paste a metadata URL, or enter the IdP fields manually.
 5. Copy the SP metadata URL shown on the dashboard and register your WordPress site as a Service Provider in your IdP.
 6. Test sign-on using the SSO button on the login page.
@@ -114,15 +130,15 @@ Yes — completely. There is no premium tier, no license key, and nothing to unl
 
 = Will it work with my identity provider? =
 
-Almost certainly. Open Access SSO speaks standard SAML 2.0, so it works with any standards-compliant identity provider — Microsoft Entra ID (Azure AD), Okta, OneLogin, Keycloak, ADFS, Shibboleth, and NetIQ Access Manager (now OpenText), among others. There's no built-in or default IdP; you bring your own, and you point the plugin at it. The identity-provider setup guide (see Documentation) walks through the common providers step by step.
+Almost certainly. Open Access SSO speaks standard SAML 2.0 and OpenID Connect, so it works with any standards-compliant identity provider — Microsoft Entra ID (Azure AD), Okta, OneLogin, Auth0, Keycloak, ADFS, Shibboleth, and NetIQ Access Manager (now OpenText), among others. There's no built-in or default IdP; you bring your own, and you point the plugin at it. The identity-provider setup guide (see Documentation) walks through the common providers step by step.
 
 = Do I need to be a developer to set it up? =
 
-No. Setup is point-and-click in the WordPress admin. You add your identity provider one of three easy ways — upload its metadata XML file, paste a metadata URL, or type the details in by hand — then copy the SP metadata the plugin generates and register your site with your IdP. No code required for normal use. (If you *are* a developer, there's a documented, stable hook API waiting for you.)
+No. Setup is point-and-click in the WordPress admin. For SAML, you add your identity provider one of three easy ways — upload its metadata XML file, paste a metadata URL, or type the details in by hand — then copy the SP metadata the plugin generates and register your site with your IdP. For OpenID Connect, you enter the provider's issuer URL, fetch its endpoints with one click, and add the client ID and secret. No code required for normal use. (If you *are* a developer, there's a documented, stable hook API waiting for you.)
 
 = Is my users' data safe, and does it track anyone? =
 
-Yes, and no tracking whatsoever. The plugin has no telemetry, no analytics, no "phone home," and no external CDN. The only time it ever reaches out to the network is when you ask it to fetch your IdP's metadata from a URL — plus an optional, off-by-default certificate-rotation check that re-fetches that same address you entered. It never contacts the plugin author or any third party, and every setting stays in your own site's database. Sign-ins are validated end to end before anyone is let in, and your SP private keys are encrypted at rest. For the full details, see the security & hardening guide in Documentation.
+Yes, and no tracking whatsoever. The plugin has no telemetry, no analytics, no "phone home," and no external CDN. It reaches out to the network only to talk to the identity provider you configured: to fetch a SAML IdP's metadata when you ask (plus an optional, off-by-default certificate-rotation check that re-fetches that same address), and, for an OpenID Connect provider, its discovery, token, signing-key and optional UserInfo endpoints. It never contacts the plugin author or any third party, and every setting stays in your own site's database. Sign-ins are validated end to end before anyone is let in, and your SP private keys and OpenID Connect client secrets are encrypted at rest. For the full details, see the security & hardening guide in Documentation.
 
 = What if SSO locks me out? =
 
@@ -130,7 +146,7 @@ You have a built-in emergency way back in. You can either add `define( 'OASSO_BY
 
 = Can I use more than one identity provider? =
 
-Yes. Configure as many IdPs as you need under Tools → Open Access SSO → Identity Providers. Your users pick the right one with a button on the login page or via a simple `?idp=slug` link.
+Yes. Configure as many IdPs as you need under Open Access SSO → Identity Providers. Your users pick the right one with a button on the login page or via a simple `?idp=slug` link.
 
 = Can I assign WordPress roles automatically from my IdP? =
 
@@ -142,7 +158,7 @@ Yes, out of the box — including the modern encryption that some providers (suc
 
 = Does it work with NetIQ Access Manager? =
 
-Yes. NetIQ Access Manager (now part of OpenText) is a standard SAML 2.0 identity provider and is fully supported, including its default encrypted assertions. One clarification: NetIQ *Identity Manager* (sometimes called "IDM") is a separate user-provisioning product, not a SAML IdP — it's Access Manager that acts as the identity provider here.
+Yes. NetIQ Access Manager (now part of OpenText) is a standard SAML 2.0 identity provider and is fully supported, including its default encrypted assertions.
 
 = Can I keep an eye on certificates and sign-in activity? =
 
@@ -178,6 +194,12 @@ Have a feature request? Open an issue on the project repository.
 4. Per-page access control in the editor - restrict by role or require SSO login.
 
 == Changelog ==
+
+= 3.1.3 =
+* Hardening: the plugin's own endpoints now tell browsers and proxies not to store their responses. The sign-in start, the SAML and OpenID Connect sign-in return, the Single Logout endpoint and the admin "Test Connection" round trip previously sent no `Cache-Control` header. Their responses carry one-time values (a SAML request, a state value, a return address, an error reference), so they now go out with WordPress's standard no-cache headers. Ordinary pages of your site are not affected and stay cacheable.
+* Fix: the Access Control, Role Mapping and WooCommerce tabs now show a warning while their module is switched off on the Dashboard. These tabs stay visible and their settings can still be saved when the module is off, but nothing is enforced or applied, and until now only a sentence in the Access Control description said so. The warning links to the module switches. Email Domain Restriction, which sits on the Access Control tab, does not depend on the module and is still enforced, and the warning says so.
+* Internal tidy-up in the Single Logout response handling, with no change in behaviour.
+* Sign-in and sign-out behaviour is otherwise unchanged. No new settings.
 
 = 3.1.2 =
 * Security: a Single Logout request arriving over the HTTP-Redirect binding could be forged. The signature was checked against the first `SAMLRequest` in the URL while the last one was acted on, so someone holding any one HTTP-Redirect logout request your Identity Provider had signed could have a second, unsigned request in the same URL acted on, ending another user's sessions. No sign-in was possible this way and no data was exposed. The signature is now checked against the very message that is processed, and a URL repeating `SAMLRequest`, `SAMLResponse`, `RelayState`, `SigAlg` or `Signature` is refused. Present since 1.4.0. Sites whose Identity Provider is configured for POST logout were affected too, because the endpoint accepts either binding.
@@ -226,113 +248,13 @@ Have a feature request? Open an issue on the project repository.
 * Security: the OIDC login transaction is bound to the browser that started it (a single-use, time-limited server-side transaction plus a same-site cookie), on top of PKCE and a nonce.
 * Behavior: SAML sign-in is unchanged. The OIDC engine only registers once at least one Identity Provider is configured with protocol OpenID Connect — a SAML-only site runs no new code path.
 
-= 2.7.1 =
-* Fix: signing out via SSO is now recorded in the audit log. No sign-out has ever appeared there. WordPress clears the current user before it announces the sign-out, so the audit entry was looking up a user that was already gone; and once Single Logout was switched on, the redirect to the identity provider ended the request before the audit step ran at all.
-* New: the debug log now records a completed Single Logout. Only the outgoing request and outright failures were logged before, so a sign-out that worked looked identical to one that never reached the identity provider.
-
-= 2.7.0 =
-* Security: an encrypted assertion's wrapped session key is now single-use. A conforming identity provider generates a new session key for every response, so a repeat is either a replayed response or an attempt to use the site as a decryption oracle. Enforced before the private key is used at all.
-* Security: new optional setting "Require a Signed Response Before Decrypting" (off by default) — for identity providers that sign the whole SAML response, the assertion is no longer decrypted before it can be verified.
-* Security: new optional setting "Minimum Duration of a Failed Login" (0 by default) — makes every failed SSO login take the same minimum time, so the speed of a failure cannot leak information about an encrypted assertion.
-* Diagnostics: the debug log now records the encryption algorithms the identity provider actually used, and reports a burst of decryption failures even with debug mode off. Nothing is ever blocked by the burst report.
-
-= 2.6.0 =
-* Security (assertion freshness): sign-in assertions are now rejected if they are already stale when they arrive. Previously an assertion was accepted at any age so long as its own expiry had not passed, so an assertion captured in transit and never delivered stayed usable for the identity provider's entire declared window (CWE-294). The new "Maximum assertion age" setting bounds that at 600 seconds by default, with your clock skew tolerance added on top. A conforming identity provider delivers within seconds, so this does not affect normal sign-ins.
-* Security (assertion lifetime): assertions declaring an implausibly long validity window are now rejected. The timing checks previously accepted any future expiry, so a misconfigured or hostile identity provider could mint an assertion valid for years and every check would pass it. The new "Maximum assertion lifetime" setting caps this at 86400 seconds (24 hours) by default, measured from the identity provider's IssueInstant rather than from NotBefore, which providers may backdate.
-* Both settings accept 0 to disable, and can be overridden per identity provider with the `oasso_assertion_max_age` and `oasso_assertion_max_lifetime` filters, so a multi-IdP site can hold a strict provider to a tighter bound.
-* New: the debug log records each assertion's observed age and declared lifetime, so an unfamiliar identity provider's timing can be diagnosed without extra tooling.
-
-= 2.5.0 =
-* New: SSO Identity section on the WordPress user profile — link an existing user (including an administrator) to an SSO identity, or unlink them, without recreating the account.
-* New: sign-in attempts that match no WordPress account are captured for 7 days so an administrator can pick the identity to link instead of typing an opaque NameID by hand.
-* New: linking an identity another user holds moves it in one step; both sides are recorded in the audit log.
-* New: `oasso_identity_linked` and `oasso_identity_unlinked` action hooks.
-* Improved: failed sign-ins now record why in the debug log — which lookup missed and which creation error followed, naming the conflicting account — instead of only "Failed to create or retrieve user account". Recorded even when debug mode is off.
-
-= 2.4.0 =
-* Security (media relocation): protected media files are no longer left in the public uploads directory. The moment a page or post carrying attached media becomes restricted, its files are physically moved into a private, unguessable directory outside the public web path and served only through the access-checked media gateway, closing direct-URL access to a protected file's original public path even if the URL is bookmarked or cached elsewhere (CWE-284). Unprotecting the content, or uninstalling the plugin, moves the files back to their original locations.
-* New: files that were already protected before upgrading to 2.4.0 are left in place until you act. A "Relocate existing protected media (N)" button under Access Control migrates them in batches, without interrupting the site.
-* New: the media gateway now serves resized image variants (not just the original file), streams video with HTTP Range support for seeking, and honours conditional requests (`If-None-Match` / `If-Modified-Since`) so browsers and caches skip re-downloading unchanged files.
-* New: two health checks under Access Control — a relocated file's leftover public copy ("source residue") and orphaned working directories left by an interrupted relocation — each with a one-click cleanup action. Health items are excluded from the pending-migration count and are left untouched when the migration is re-run.
-* New: a "Relocate protected media files" setting (Access Control, on by default) turns off automatic relocation for newly-protected content if needed; a server-type readout flags nginx, where `.htaccess`-based protection of the legacy public path does not apply.
-* Fail-secure by design: deactivating the plugin makes relocated files unreachable through the gateway, but it never moves them back to a public path or otherwise exposes their new location.
-* New `oasso_media_relocated` and `oasso_media_restored` hooks fire when a file moves into or out of the private directory; both are recorded in the audit log.
-* Hardened for restrictive managed hosts: on PHP 8 a function listed in the host's `disable_functions` is undefined and calling it is fatal — on one such host this crashed the page save ("There has been a critical error on this website") the moment a restriction change triggered media relocation. All relocation, restore, health-check, and uninstall paths now run inside fail-safe boundaries: a server error can no longer break the page save (or the uninstall), it is recorded in the plugin debug log with the exact cause even when Debug Mode is off, and a persistent, dismissible admin notice names the affected file with retry instructions. The disk-space preflight and the regex rule matchers (role mapping, login redirects) also detect disabled `disk_free_space`/`ini_set` and degrade gracefully instead of crashing the save or the SSO login.
-* Editors keep showing protected images: URLs baked into existing content (the classic editor, the block editor, and page builders render these directly) stop resolving once a file moves to the private area. Requests to such a stale URL from anyone who passes the file's access rules are now redirected to the media gateway, so editor previews and old bookmarks keep working for authorized users — while unauthorized visitors still get the same plain "not found" response as before, revealing nothing.
-
-= 2.3.0 =
-* Security (certificate pinning): pinning is now anchored to an independent fingerprint recorded when you pin, instead of being recomputed from the stored certificate. Previously the "Auto Trust" and grace-period rotation strategies silently moved the pin together with the certificate, so pinning could not catch an unauthorized certificate swap, for example after a metadata-host takeover (CWE-295). While an IdP is pinned, automatic rotation never replaces its certificate: a new certificate found at the metadata URL is queued for your approval, an email is sent, and a persistent admin notice is shown until you act. Signature verification — for sign-in and logout alike — fails closed if the stored certificate stops matching the pinned fingerprint.
-* Only explicit administrator actions move the pin anchor: saving the IdP form, approving a pending certificate, or re-importing metadata. Pin changes and blocked rotations are recorded in the audit log (new `oasso_cert_rotation_blocked` and `oasso_cert_pin_changed` hooks).
-* On upgrade, each already-pinned IdP is automatically anchored to the fingerprint of its currently configured certificate, so existing installs keep working with no action needed. Unpinned IdPs rotate exactly as before; nothing changes for them.
-* UI: the Identity Provider screen now shows the pinned anchor fingerprint, warns when the stored certificate no longer matches it, and warns when "Auto Trust" or "Grace Period" is selected for a pinned IdP (while pinned, those strategies queue new certificates for approval instead of rotating).
-* Security (sign-in redirect): the HTTP Referer fallback used for the post-sign-in return URL is now validated with `wp_validate_redirect()`, so a crafted Referer header can no longer place an external redirect target into the SAML RelayState (CWE-601).
-
-= 2.2.0 =
-* Security (Force SSO): when Force SSO is enabled it is now enforced at the authentication layer, not just on the login page. Native username/password sign-in (including over XML-RPC) is rejected, and Application Passwords and XML-RPC are disabled, so a leftover local password, an XML-RPC client, or an Application Password can no longer bypass single sign-on and the central deprovisioning and MFA it provides (CWE-287). The emergency bypass still restores local access (the `OASSO_BYPASS` wp-config constant or the bypass secret key), and sign-in is never enforced while no Identity Provider is enabled, so a misconfiguration cannot lock you out.
-* New: two opt-in settings under General Settings, both off by default — "Allow Application Passwords" and "Allow XML-RPC" — re-enable those API surfaces while Force SSO is on, for a site that relies on a trusted integration. Re-enabling XML-RPC also restores its username/password (basic) authentication, the classic brute-force surface, so leave it off unless a legacy integration needs it.
-* Hardening: the SSO error message shown on the login screen after a failed sign-in is now carried by a short-lived signed token, so an arbitrary `?oasso_error=` value can no longer suppress the Force-SSO redirect or render chosen text on the login page.
-* Note: this does not change a site that does not use Force SSO. Real SSO sign-in, the bypass paths, and existing logged-in sessions are unaffected.
-
-= 2.1.5 =
-* Security (access control): restricted media and posts no longer leak through secondary read paths. The REST media endpoint now hides a restricted attachment's metadata and real file URL, including when the restriction is inherited from the attachment's parent post (CWE-639); and restricted posts are excluded from REST search results and the XML sitemap (`wp-sitemap.xml`) for visitors who are not allowed to see them (CWE-200).
-* Security (media): new optional "Require SSO for the protected directory" setting under Access Control (off by default). When enabled, files in the protected uploads directory may be downloaded only by users who signed in through SSO — enforced on both the `oasso-protected/` and `oasso-file/` delivery routes (CWE-276).
-* Security (SAML replay): the replay-protection record for a consumed assertion now lives at least as long as the assertion's own validity window, closing a small window in which a captured response could otherwise be replayed after the record expired (CWE-294). The record lifetime is capped to a safe maximum.
-* Hardening: SSO attribute mapping can no longer write to WordPress privilege or session storage keys (`wp_capabilities`, `wp_user_level`, `session_tokens`, and their multisite variants), even if such a mapping is configured — refused at both the settings save and the login write.
-* Fix (multi-IdP): when more than one Identity Provider is configured, an SSO response is now matched to the correct IdP by its Issuer before signature verification, instead of assuming the first enabled IdP. This restores sign-in for a non-first IdP whose response would otherwise be verified against the wrong certificate.
-* Change: SSO now auto-creates a WordPress account only when an email address can be resolved from the Identity Provider's attribute mapping. It no longer guesses the email from the NameID or from loose attribute keys, because what a new account's email should be is the administrator's mapping decision. The default SAML email-claim mapping still applies, so conventional IdPs are unaffected; if accounts stop being created after upgrading, map an email attribute to the email field in that IdP's Attribute Mapping.
-* Fix (diagnostics): when a user cannot be created because no email address could be resolved from the assertion (for example, the IdP's email attribute is not mapped to a WordPress field), the debug log now records an actionable reason that names the attributes the IdP sent and points to the Attribute Mapping, instead of a generic "could not create user" message.
-* The new access-control setting is off by default; the bundle also refreshes the plugin documentation and listing.
-
-= 2.1.4 =
-* New: support for IdPs that encrypt the assertion session key with RSA-OAEP using a SHA-256 (or SHA-384/512) digest, via the bundled phpseclib library. PHP's OpenSSL only unwraps RSA-OAEP with SHA-1; the plugin now honours the exact OAEP digest declared in the encrypted assertion, so encrypted-assertion SSO works with NetIQ Access Manager and other IdPs that default to OAEP-SHA-256. AES-CBC/GCM data decryption is unchanged.
-* Security (DoS): all SAML XML parsers now reject documents carrying a DOCTYPE / inline DTD, closing an unauthenticated XML internal-entity-expansion denial-of-service reachable at the ACS/SLO endpoints before signature verification (CWE-776). Inbound SAML messages are size-capped before decoding and DEFLATE-compressed redirect-binding messages are inflated with a bounded buffer, closing a decompression-bomb DoS (CWE-409). The cap is filterable via `oasso_max_saml_message_bytes`.
-* Security (encryption): encrypted-assertion and EncryptedID decryption now checks the key-transport and data-encryption algorithms against an allowlist before any decryption runs — RSA-OAEP for key transport (RSA-1.5 refused) and AES-CBC/GCM for data (TripleDES refused), mirroring the signature-algorithm allowlist (CWE-780/327). Legacy RSA-1.5 / TripleDES can be re-enabled only via the import-only `allow_legacy_decryption_algorithms` setting (off by default), and any such acceptance is audit-logged.
-* Security (assertions): an assertion must now carry an enforceable expiry boundary (a `Conditions` or bearer `SubjectConfirmationData` `NotOnOrAfter`); one with none is rejected (CWE-613). The new "Require assertion expiry" Service Provider setting (on by default) lets you relax this for a non-conforming IdP.
-* Security (admin): IdP-supplied SAML attribute names shown in the redirect-rule editor are now HTML-escaped at the rendering sink and hex-encoded in the inline configuration, closing a stored DOM cross-site-scripting issue a malicious or compromised IdP could trigger in an administrator's browser (CWE-79).
-* Security (audit export): audit-log CSV export now neutralises spreadsheet formula triggers (a leading `=`, `+`, `-`, `@`, tab or carriage return, plus their full-width Unicode variants) in IdP-controlled fields, preventing CSV / formula injection when an exported log is opened in a spreadsheet (CWE-1236).
-* Maintenance: non-Success SAML responses now surface the nested `StatusCode` and `StatusMessage` for clearer diagnostics, and the SP metadata advertises the supported assertion-encryption algorithms (RSA-OAEP key transport, AES-GCM/CBC data) for IdPs that consume them.
-
-= 2.1.2 =
-* Security: SSO no longer assigns administrator-level roles (any role carrying capabilities such as `manage_options` or `edit_users`) unless you explicitly enable the new "Allow Administrator-Level Roles via SSO" setting in General Settings (off by default). This prevents a role-mapping rule from silently elevating an auto-provisioned SSO user to a role that can take over the site. Users who would have received such a role get the default role instead. If you deliberately map an IdP identity or group to an administrator-level role, enable this setting; the configuration importer enables it automatically when an imported config already maps to such a role.
-* Fix: term (category/tag/custom taxonomy) restriction fields now authorise against each taxonomy's own editing capability via the `edit_term` meta capability, instead of a hardcoded `manage_categories`. Custom taxonomies that use their own capabilities now save restriction settings correctly.
-
-= 2.1.1 =
-* Security hardening (SAML signature handling): the IdP's signature algorithm is now read before XML-DSig reference processing and checked against an explicit allowlist of RSA algorithms (RSA-SHA256/384/512; RSA-SHA1 only when the SHA-1 fallback is enabled). This makes the protection against signature-algorithm confusion explicit and robust, and lets IdPs that sign with RSA-SHA384/512 verify (previously only RSA-SHA256 was accepted). The same SHA-1 opt-in now also gates Redirect-binding signatures.
-* Security hardening: the assertion-level `Issuer` is now required and must match the configured IdP, and assertions must carry an `AudienceRestriction` naming this Service Provider. A new "Require audience restriction" Service Provider setting (on by default) lets you relax the audience check for an IdP that legitimately omits it.
-* Fix: the Service Provider screen showed outdated `?ossa=acs` / `?ossa=slo` URLs; it now shows the correct `?oasso_acs=1` / `?oasso_slo=1` endpoints. Removed a non-functional metadata "Download" button (copy the metadata from the field shown instead).
-* Maintenance: uninstall now also removes term-level restriction settings; the optional certificate-rotation cron is documented in the External Services section; assorted internal identifier and PHP-requirement cleanups.
-
-= 2.1.0 =
-* WordPress.org review compliance: the plugin's internal prefix was renamed from the 3-character `oas_` / `OAS_` to `oasso_` / `OASSO_` across all options, hooks, transients, cron events, user/post meta, AJAX actions, nonces, asset handles, and custom tables. The PHP namespace (`OpenAccessSSO`) and plugin slug (`open-access-sso`) are unchanged.
-* The content-restriction shortcodes are renamed `[oas_restrict]` → `[oasso_restrict]` and `[oas_login_button]` → `[oasso_login_button]`.
-* Security: the `[oasso_restrict]` shortcode now passes its returned content through `wp_kses_post()`.
-* Security: the admin "Test Connection" link now carries and verifies a nonce.
-* **Because the internal prefix changed, this is NOT a drop-in upgrade. Export your configuration first, then reinstall and re-import — see the Upgrade Notice below for the exact steps.**
-
-= 2.0.4 =
-* Maintenance release addressing WordPress.org plugin review feedback. All inline scripts and styles are now delivered through the WordPress enqueue APIs (`wp_add_inline_script`, `wp_add_inline_style`, `wp_get_inline_script_tag`) or a linked stylesheet, instead of raw `<script>`/`<style>` tags.
-* Removed obsolete pre-PHP-8.0 `libxml_disable_entity_loader()` calls. The plugin requires PHP 8.1+, where libxml ≥ 2.9 already disables external-entity loading by default and `LIBXML_NONET` blocks network access; the calls were dead code and deprecated in PHP 8.0.
-* Documented the SAML Identity Provider external-service interaction in a dedicated readme section.
-* No functional or behavioural change.
-
-= 2.0.3 =
-* Added an optional "support development" link (Ko-fi) in the admin footer of the plugin's own pages, plus a Donate link in the readme. No functional change; the link opens externally and the plugin makes no network calls of its own.
-* Compatibility: declared tested up to WordPress 7.0.
-
-= 2.0.2 =
-* PCP polish: WordPress Plugin Check now reports zero findings for the distributable zip. Two real sanitiser additions in the admin settings form; the rest are inline `phpcs:ignore` annotations with reason comments at intentional sites (cross-origin POST at the SAML ACS endpoint, PCRE limit hardening before user-supplied regex evaluation, table DROP on uninstall, internal-only DB query composition). No behaviour change.
-* Build: `README.md` (GitHub-only readme) is no longer shipped in the distributable zip; `composer.json` is now included so the bundled `vendor/` directory is transparent to plugin reviewers.
-
-= 2.0.1 =
-* Fix: Test Connection now populates results and attribute dropdowns reliably regardless of how long the admin has been logged in. The admin's identity is now recorded at initiate-time in a server-side transient keyed by the AuthnRequest ID, and looked up at the ACS callback via the response's InResponseTo. The previous flow depended on the WP auth cookie surviving the cross-origin POST from the IdP, which modern browsers block under SameSite=Lax outside a brief carveout window.
-
-= 2.0.0 =
-* Initial release on WordPress.org. (Project formerly known internally as OpenSSO Access; renamed to Open Access SSO ahead of public release.)
-* Full SAML 2.0 SP with multi-IdP support.
-* Attribute mapping, role mapping, page access control, WooCommerce integration.
-* Audit log, force-SSO mode, emergency bypass via `OAS_BYPASS`.
+= Earlier versions =
+The changes in versions 2.0.0 to 2.7.1 are listed in `changelog.txt`, in the plugin's folder.
 
 == Upgrade Notice ==
+
+= 3.1.3 =
+Hardening release. The plugin's sign-in, sign-out and test-connection endpoints now send no-cache headers. The settings tabs of a switched-off module (Access Control, Role Mapping, WooCommerce) now warn that their settings are not in effect. No new settings.
 
 = 3.1.2 =
 Security release for Single Logout: a forged logout request could end another user's sessions (no sign-in or data exposure). Logout requests must now be addressed to this site and recent; logout responses must be signed. Clock skew is capped at 600 s. No new settings.

@@ -1022,9 +1022,9 @@ class SAML_SP implements Protocol_Engine {
 		// same key, they too carry a Status and an InResponseTo, and login and
 		// logout request IDs live in one store — so without this a replayed
 		// login Response passed as "the IdP confirmed the logout".
-		$root_element = $doc->documentElement;
+		$root = $doc->documentElement;
 
-		if ( ! $root_element instanceof \DOMElement || 'LogoutResponse' !== $root_element->localName || self::NS_SAMLP !== $root_element->namespaceURI ) {
+		if ( ! $root instanceof \DOMElement || 'LogoutResponse' !== $root->localName || self::NS_SAMLP !== $root->namespaceURI ) {
 			throw new \RuntimeException(
 				__( 'The SAML message is not a valid LogoutResponse.', 'open-access-sso' )
 			);
@@ -1034,7 +1034,6 @@ class SAML_SP implements Protocol_Engine {
 		// the root element, or the redirect-binding query signature verified
 		// above. Checked before anything in the message is acted on. Until
 		// 3.1.2 an unsigned LogoutResponse passed, and was logged as validated.
-		$root = $doc->documentElement;
 		$sig_xpath = new \DOMXPath( $doc );
 		$sig_xpath->registerNamespace( 'ds', self::NS_DS );
 		$has_signature = $sig_xpath->query( './ds:Signature', $root )->length > 0;
@@ -1059,40 +1058,36 @@ class SAML_SP implements Protocol_Engine {
 			);
 		}
 
-		$in_response_to = '';
+		$in_response_to = $root->getAttribute( 'InResponseTo' );
 
-		if ( $root->hasAttribute( 'InResponseTo' ) ) {
-			$in_response_to = $root->getAttribute( 'InResponseTo' );
+		// Check replay store first, fall back to transient.
+		$found = Replay_Store::exists( 'request:' . $in_response_to );
 
-			// Check replay store first, fall back to transient.
-			$found = Replay_Store::exists( 'request:' . $in_response_to );
+		if ( ! $found ) {
+			$stored = get_transient( 'oasso_req_' . $in_response_to );
 
-			if ( ! $found ) {
-				$stored = get_transient( 'oasso_req_' . $in_response_to );
-
-				if ( false === $stored ) {
-					// DIAG (diag/inresponseto-tracking): record the rejected
-					// InResponseTo so it can be compared byte-for-byte against
-					// the request_id captured at slo_request_issued time.
-					Debug_Logger::log(
-						'slo_in_response_to_unmatched',
-						'LogoutResponse InResponseTo not found in replay store or transient backstop',
-						array(
-							'in_response_to'  => $in_response_to,
-							'store_checked'   => false === $found,
-							'transient_check' => false === $stored,
-						)
-					);
-					throw new \RuntimeException(
-						__( 'LogoutResponse InResponseTo does not match any pending logout request (possible replay or expired request).', 'open-access-sso' )
-					);
-				}
-
-				delete_transient( 'oasso_req_' . $in_response_to );
-			} else {
-				// Consume the request entry so it cannot be reused.
-				Replay_Store::delete( 'request:' . $in_response_to );
+			if ( false === $stored ) {
+				// DIAG (diag/inresponseto-tracking): record the rejected
+				// InResponseTo so it can be compared byte-for-byte against
+				// the request_id captured at slo_request_issued time.
+				Debug_Logger::log(
+					'slo_in_response_to_unmatched',
+					'LogoutResponse InResponseTo not found in replay store or transient backstop',
+					array(
+						'in_response_to'  => $in_response_to,
+						'store_checked'   => false === $found,
+						'transient_check' => false === $stored,
+					)
+				);
+				throw new \RuntimeException(
+					__( 'LogoutResponse InResponseTo does not match any pending logout request (possible replay or expired request).', 'open-access-sso' )
+				);
 			}
+
+			delete_transient( 'oasso_req_' . $in_response_to );
+		} else {
+			// Consume the request entry so it cannot be reused.
+			Replay_Store::delete( 'request:' . $in_response_to );
 		}
 
 		// A completed SLO round trip previously left no trace: only the outgoing

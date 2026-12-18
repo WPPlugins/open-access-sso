@@ -103,7 +103,7 @@ $force_sso       = oasso_get_setting( 'force_sso', false );
 	</div>
 
 	<!-- Module Toggles -->
-	<div class="oasso-card" style="margin-top: 20px; flex: none;">
+	<div class="oasso-card" id="oasso-modules" style="margin-top: 20px; flex: none;">
 		<h3><?php esc_html_e( 'Enabled Modules', 'open-access-sso' ); ?></h3>
 		<p class="description">
 			<?php esc_html_e( 'Turn features on or off. Each enabled module adds its own tab and settings. Core SSO is always active and cannot be disabled. WooCommerce Integration only takes effect when WooCommerce is installed and active.', 'open-access-sso' ); ?>

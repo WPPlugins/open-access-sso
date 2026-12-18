@@ -161,17 +161,22 @@ class Login_Handler implements Module_Interface {
 	 *              pre-2.8.0: test, then sso, then (now via the registry)
 	 *              acs, then slo — so a request carrying both oasso_acs=1
 	 *              and oasso_slo=1 still resolves as ACS, as it always has.
+	 * @since 3.1.3 Every routed request is sent WordPress's no-cache headers
+	 *              before its handler runs; see send_no_cache_headers().
+	 *              A request that matches no route is left untouched.
 	 *
 	 * @return void
 	 */
 	public function handle_endpoints(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- These are public protocol endpoints; IdPs cannot generate WP nonces.
 		if ( isset( $_GET['oasso_test'] ) && '1' === $_GET['oasso_test'] ) {
+			$this->send_no_cache_headers();
 			$this->handle_test_initiate();
 			return;
 		}
 
 		if ( isset( $_GET['oasso_sso'] ) && '1' === $_GET['oasso_sso'] ) {
+			$this->send_no_cache_headers();
 			$this->handle_sso_initiate();
 			return;
 		}
@@ -184,6 +189,8 @@ class Login_Handler implements Module_Interface {
 		$engine = Protocol_Registry::resolve_callback( wp_unslash( $_GET ) );
 
 		if ( $engine instanceof Protocol_Engine ) {
+			$this->send_no_cache_headers();
+
 			if ( 'saml' === $engine->get_protocol() ) {
 				// The SAML ACS carries orchestration this release deliberately
 				// does not disturb: the A5 uniform failure-timing floor, the
@@ -200,10 +207,34 @@ class Login_Handler implements Module_Interface {
 		// counterpart in this release (back-channel logout is deferred),
 		// so it stays an explicit route rather than an interface method.
 		if ( isset( $_GET['oasso_slo'] ) && '1' === $_GET['oasso_slo'] ) {
+			$this->send_no_cache_headers();
 			$this->handle_idp_slo();
 			return;
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	}
+
+	/**
+	 * Tell browsers and intermediaries not to store this response.
+	 *
+	 * Called by the router for each request it hands to a handler. Those
+	 * responses are redirects and pages carrying one-time values — a
+	 * SAMLRequest, an OIDC state, a relay state, an error token — and a
+	 * stored copy served again later could only replay something that is no
+	 * longer valid. Done in the router rather than in each handler so every
+	 * exit a handler has, including its error redirects, is covered.
+	 *
+	 * Skipped once output has started: the headers can no longer be sent,
+	 * and trying would only raise a PHP warning.
+	 *
+	 * @since 3.1.3
+	 *
+	 * @return void
+	 */
+	private function send_no_cache_headers(): void {
+		if ( ! headers_sent() ) {
+			nocache_headers();
+		}
 	}
 
 	/**

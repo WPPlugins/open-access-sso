@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Open Access SSO 3.1.2\n"
+"Project-Id-Version: Open Access SSO 3.1.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/open-access-sso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-16T15:35:15+00:00\n"
+"POT-Creation-Date: 2026-12-18T09:55:41+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: open-access-sso\n"
@@ -352,239 +352,243 @@ msgstr ""
 msgid "These settings control what happens when a visitor is blocked from a restricted page or post. Choose which pages are restricted using the \"Open Access SSO — Restrict\" meta box in the post/page editor; this screen only sets the site-wide blocked-access behaviour. Enforcement requires the Access Control module to be enabled on the Dashboard."
 msgstr ""
 
-#: admin/views/page-access-control.php:53
-msgid "Require Login for All Pages"
-msgstr ""
-
-#: admin/views/page-access-control.php:57
-msgid "Redirect all unauthenticated frontend visitors to SSO login"
+#: admin/views/page-access-control.php:49
+msgid "Per-page restrictions, \"Require Login for All Pages\" and the blocked-access settings below are saved but not enforced. Email Domain Restriction is separate and still applies."
 msgstr ""
 
 #: admin/views/page-access-control.php:60
-msgid "When enabled, every page on the site requires authentication. This is separate from Force SSO (which replaces the WordPress login page). Bypass URLs configured in Dashboard still apply."
+msgid "Require Login for All Pages"
+msgstr ""
+
+#: admin/views/page-access-control.php:64
+msgid "Redirect all unauthenticated frontend visitors to SSO login"
 msgstr ""
 
 #: admin/views/page-access-control.php:67
-#: admin/views/page-access-control.php:72
+msgid "When enabled, every page on the site requires authentication. This is separate from Force SSO (which replaces the WordPress login page). Bypass URLs configured in Dashboard still apply."
+msgstr ""
+
+#: admin/views/page-access-control.php:74
+#: admin/views/page-access-control.php:79
 msgid "Restriction Action"
 msgstr ""
 
-#: admin/views/page-access-control.php:82
+#: admin/views/page-access-control.php:89
 msgid "Show a restriction message"
 msgstr ""
 
-#: admin/views/page-access-control.php:92
+#: admin/views/page-access-control.php:99
 msgid "Redirect to a custom URL"
 msgstr ""
 
-#: admin/views/page-access-control.php:96
+#: admin/views/page-access-control.php:103
 msgid "What happens when a logged-in user tries to access a page they do not have the required role for. Users who are not logged in are always redirected to SSO login."
 msgstr ""
 
-#: admin/views/page-access-control.php:104
+#: admin/views/page-access-control.php:111
 msgid "Custom Redirect URL"
 msgstr ""
 
-#: admin/views/page-access-control.php:117
+#: admin/views/page-access-control.php:124
 msgid "Logged-in users who lack the required role are sent to this URL (for example, an \"access denied\" page). Used only when the action above is set to \"Redirect to a custom URL\"."
 msgstr ""
 
-#: admin/views/page-access-control.php:125
+#: admin/views/page-access-control.php:132
 msgid "Restriction Message"
 msgstr ""
 
-#: admin/views/page-access-control.php:134
+#: admin/views/page-access-control.php:141
 #: includes/class-page-restrictor.php:1023
 msgid "You do not have permission to access this content."
 msgstr ""
 
-#: admin/views/page-access-control.php:137
+#: admin/views/page-access-control.php:144
 msgid "Shown in place of the restricted content to logged-in users who lack the required role. The same HTML you can use in a post is allowed (links, bold, italic, paragraphs, and so on). Leave blank to use the default message."
 msgstr ""
 
-#: admin/views/page-access-control.php:144
+#: admin/views/page-access-control.php:151
 msgid "Email Domain Restriction"
 msgstr ""
 
-#: admin/views/page-access-control.php:147
+#: admin/views/page-access-control.php:154
 msgid "Allow or deny SSO login based on the domain of the email address received from the IdP. The check runs during login, before the WordPress account is created or updated, so users whose email domain is not permitted are turned away."
 msgstr ""
 
-#: admin/views/page-access-control.php:154
-#: admin/views/page-access-control.php:159
+#: admin/views/page-access-control.php:161
+#: admin/views/page-access-control.php:166
 msgid "Domain Restriction Mode"
 msgstr ""
 
-#: admin/views/page-access-control.php:169
+#: admin/views/page-access-control.php:176
 msgid "No restriction (all domains allowed)"
 msgstr ""
 
-#: admin/views/page-access-control.php:179
+#: admin/views/page-access-control.php:186
 msgid "Allow listed domains only"
 msgstr ""
 
-#: admin/views/page-access-control.php:189
+#: admin/views/page-access-control.php:196
 msgid "Deny listed domains"
 msgstr ""
 
-#: admin/views/page-access-control.php:198
+#: admin/views/page-access-control.php:205
 msgid "Email Domains"
 msgstr ""
 
-#: admin/views/page-access-control.php:210
+#: admin/views/page-access-control.php:217
 msgid "Comma-separated list of email domains, without the \"@\" (for example: company.com, partner.org). In allow mode only these domains may sign in; in deny mode these domains are blocked."
 msgstr ""
 
-#: admin/views/page-access-control.php:217
+#: admin/views/page-access-control.php:224
 #: admin/views/page-audit-log.php:258
 #: admin/views/page-dashboard.php:355
 #: admin/views/page-service-provider.php:272
 msgid "Save Settings"
 msgstr ""
 
-#: admin/views/page-access-control.php:222
+#: admin/views/page-access-control.php:229
 msgid "How Per-Page Restrictions Work"
 msgstr ""
 
-#: admin/views/page-access-control.php:224
+#: admin/views/page-access-control.php:231
 msgid "To restrict a specific page, post, or custom post type:"
 msgstr ""
 
-#: admin/views/page-access-control.php:227
+#: admin/views/page-access-control.php:234
 msgid "Edit the page or post in the WordPress editor."
 msgstr ""
 
-#: admin/views/page-access-control.php:228
+#: admin/views/page-access-control.php:235
 msgid "Find the \"Open Access SSO — Restrict\" meta box in the sidebar."
 msgstr ""
 
-#: admin/views/page-access-control.php:229
+#: admin/views/page-access-control.php:236
 msgid "Check the roles that should be allowed to view the content."
 msgstr ""
 
-#: admin/views/page-access-control.php:230
+#: admin/views/page-access-control.php:237
 msgid "Optionally check \"Logged in via SSO only\" to require SAML authentication."
 msgstr ""
 
-#: admin/views/page-access-control.php:231
+#: admin/views/page-access-control.php:238
 msgid "Save or update the page."
 msgstr ""
 
-#: admin/views/page-access-control.php:234
+#: admin/views/page-access-control.php:241
 msgid "Visitors who do not meet the restriction criteria will be handled according to the \"Restriction Action\" setting configured above. Administrators always have access to all content."
 msgstr ""
 
-#: admin/views/page-access-control.php:279
+#: admin/views/page-access-control.php:286
 #: admin/views/page-dashboard.php:82
 #: admin/views/page-dashboard.php:128
 msgid "Media / File Restriction"
 msgstr ""
 
-#: admin/views/page-access-control.php:282
+#: admin/views/page-access-control.php:289
 msgid "Files placed in the protected uploads directory are served through an authenticated proxy instead of being downloadable by direct URL. Use the roles below to decide who may retrieve them."
 msgstr ""
 
-#: admin/views/page-access-control.php:292
+#: admin/views/page-access-control.php:299
 msgid "Allowed Roles (Protected Directory)"
 msgstr ""
 
-#: admin/views/page-access-control.php:313
+#: admin/views/page-access-control.php:320
 msgid "Only users with one of the selected roles may access files from the protected directory. Leave all unchecked to allow any logged-in user."
 msgstr ""
 
-#: admin/views/page-access-control.php:319
+#: admin/views/page-access-control.php:326
 msgid "Require SSO"
 msgstr ""
 
-#: admin/views/page-access-control.php:329
+#: admin/views/page-access-control.php:336
 msgid "Require SSO authentication to access protected files"
 msgstr ""
 
-#: admin/views/page-access-control.php:332
+#: admin/views/page-access-control.php:339
 msgid "When enabled, only users who logged in through the SAML identity provider may download protected files. Other logged-in WordPress users are denied. Off by default."
 msgstr ""
 
-#: admin/views/page-access-control.php:361
+#: admin/views/page-access-control.php:368
 msgid "Protected file relocation"
 msgstr ""
 
-#: admin/views/page-access-control.php:365
+#: admin/views/page-access-control.php:372
 msgid "Web server: Apache — the private directory is additionally shielded by .htaccess."
 msgstr ""
 
-#: admin/views/page-access-control.php:367
+#: admin/views/page-access-control.php:374
 msgid "Web server: nginx — .htaccess rules do not apply here. Protection relies on the private relocation path and the file gateway (active). Files placed manually in the protected directory are NOT shielded from direct URL access on this server."
 msgstr ""
 
-#: admin/views/page-access-control.php:369
+#: admin/views/page-access-control.php:376
 msgid "Web server: unknown — protection relies on the private relocation path and the file gateway (active)."
 msgstr ""
 
-#: admin/views/page-access-control.php:375
+#: admin/views/page-access-control.php:382
 msgid "Physically relocate protected files out of the public uploads path (recommended)"
 msgstr ""
 
-#: admin/views/page-access-control.php:378
+#: admin/views/page-access-control.php:385
 msgid "Warning: with relocation off, protection for non-relocated files is URL-rewriting only — anyone who knows a direct uploads URL can fetch the file bytes."
 msgstr ""
 
 #. translators: 1: relocated count, 2: pending count
-#: admin/views/page-access-control.php:384
+#: admin/views/page-access-control.php:391
 #, php-format
 msgid "Relocated: %1$d. Still at public URLs (pending): %2$d."
 msgstr ""
 
 #. translators: %d: pending count
-#: admin/views/page-access-control.php:399
+#: admin/views/page-access-control.php:406
 #, php-format
 msgid "Relocate existing protected media (%d)"
 msgstr ""
 
-#: admin/views/page-access-control.php:404
+#: admin/views/page-access-control.php:411
 msgid "Restore all relocated media"
 msgstr ""
 
 #. translators: 1: relocated-but-unprotected count, 2: source-residue count, 3: orphan directory count
-#: admin/views/page-access-control.php:413
+#: admin/views/page-access-control.php:420
 #, php-format
 msgid "Health: %1$d relocated file(s) are no longer protected, %2$d relocated file(s) still have a public copy, %3$d orphan dir(s) left from an interrupted operation. Use the buttons below to clean these up — they are excluded from the pending count and will not be touched by re-running the migration."
 msgstr ""
 
 #. translators: %d: relocated-but-unprotected count
-#: admin/views/page-access-control.php:422
+#: admin/views/page-access-control.php:429
 #, php-format
 msgid "Restore these unprotected files (%d)"
 msgstr ""
 
 #. translators: %d: source-residue count
-#: admin/views/page-access-control.php:427
+#: admin/views/page-access-control.php:434
 #, php-format
 msgid "Remove public copies (%d)"
 msgstr ""
 
 #. translators: %d: orphan directory count
-#: admin/views/page-access-control.php:432
+#: admin/views/page-access-control.php:439
 #, php-format
 msgid "Sweep orphan directories (%d)"
 msgstr ""
 
-#: admin/views/page-access-control.php:437
+#: admin/views/page-access-control.php:444
 msgid "Relocation follows the page's own restriction settings (the meta box on the page). Category/tag-based restriction gates page access but does not relocate attached files."
 msgstr ""
 
-#: admin/views/page-access-control.php:438
+#: admin/views/page-access-control.php:445
 msgid "After relocating or restoring, purge your page cache / CDN — cached HTML may still reference the old URLs."
 msgstr ""
 
-#: admin/views/page-access-control.php:443
+#: admin/views/page-access-control.php:450
 msgid "Protected Directory"
 msgstr ""
 
-#: admin/views/page-access-control.php:451
+#: admin/views/page-access-control.php:458
 msgid "Place files you want to restrict in this directory. They will be served through the Open Access SSO file proxy instead of being directly accessible."
 msgstr ""
 
-#: admin/views/page-access-control.php:458
+#: admin/views/page-access-control.php:465
 msgid "Save Media Settings"
 msgstr ""
 
@@ -1157,8 +1161,8 @@ msgstr ""
 #. translators: %s: IdP display name
 #. translators: %s: IdP display name shown on the chooser button
 #: admin/views/page-idp-edit.php:285
-#: includes/class-login-handler.php:1340
-#: includes/class-login-handler.php:1671
+#: includes/class-login-handler.php:1371
+#: includes/class-login-handler.php:1702
 #, php-format
 msgid "Sign in with %s"
 msgstr ""
@@ -1200,7 +1204,7 @@ msgid "Cancel"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:345
-#: admin/views/page-woocommerce.php:186
+#: admin/views/page-woocommerce.php:193
 msgid "Attribute Mapping"
 msgstr ""
 
@@ -1265,20 +1269,20 @@ msgid "Save Attribute Mapping"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:436
-#: admin/views/page-role-mapping.php:274
-#: admin/views/page-role-mapping.php:419
-#: admin/views/page-woocommerce.php:232
-#: admin/views/page-woocommerce.php:428
+#: admin/views/page-role-mapping.php:281
+#: admin/views/page-role-mapping.php:426
+#: admin/views/page-woocommerce.php:239
+#: admin/views/page-woocommerce.php:435
 #: admin/views/partials/attribute-mapping-table.php:73
 msgid "-- Select Attribute --"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:440
 #: admin/views/page-idp-edit.php:522
-#: admin/views/page-role-mapping.php:280
-#: admin/views/page-role-mapping.php:423
-#: admin/views/page-woocommerce.php:236
-#: admin/views/page-woocommerce.php:432
+#: admin/views/page-role-mapping.php:287
+#: admin/views/page-role-mapping.php:430
+#: admin/views/page-woocommerce.php:243
+#: admin/views/page-woocommerce.php:439
 #: admin/views/partials/attribute-mapping-table.php:79
 msgid "Custom..."
 msgstr ""
@@ -1291,10 +1295,10 @@ msgstr ""
 
 #: admin/views/page-idp-edit.php:454
 #: admin/views/page-idp-edit.php:524
-#: admin/views/page-role-mapping.php:285
-#: admin/views/page-role-mapping.php:432
-#: admin/views/page-woocommerce.php:238
-#: admin/views/page-woocommerce.php:467
+#: admin/views/page-role-mapping.php:292
+#: admin/views/page-role-mapping.php:439
+#: admin/views/page-woocommerce.php:245
+#: admin/views/page-woocommerce.php:474
 #: admin/views/partials/attribute-mapping-table.php:84
 msgid "Enter attribute name"
 msgstr ""
@@ -1341,14 +1345,14 @@ msgid "Role"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:505
-#: includes/helpers.php:1019
+#: includes/helpers.php:1056
 msgid "SAML Attribute"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:526
-#: admin/views/page-role-mapping.php:292
-#: admin/views/page-role-mapping.php:433
-#: includes/helpers.php:1038
+#: admin/views/page-role-mapping.php:299
+#: admin/views/page-role-mapping.php:440
+#: includes/helpers.php:1075
 msgid "e.g. groups"
 msgstr ""
 
@@ -1357,22 +1361,22 @@ msgid "Equals"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:533
-#: admin/views/page-role-mapping.php:300
-#: admin/views/page-role-mapping.php:365
-#: admin/views/page-role-mapping.php:437
+#: admin/views/page-role-mapping.php:307
+#: admin/views/page-role-mapping.php:372
+#: admin/views/page-role-mapping.php:444
 msgid "Contains"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:534
-#: admin/views/page-role-mapping.php:301
-#: admin/views/page-role-mapping.php:381
-#: admin/views/page-role-mapping.php:438
+#: admin/views/page-role-mapping.php:308
+#: admin/views/page-role-mapping.php:388
+#: admin/views/page-role-mapping.php:445
 msgid "Regex"
 msgstr ""
 
 #: admin/views/page-idp-edit.php:541
-#: admin/views/page-role-mapping.php:309
-#: admin/views/page-role-mapping.php:414
+#: admin/views/page-role-mapping.php:316
+#: admin/views/page-role-mapping.php:421
 msgid "-- Select Role --"
 msgstr ""
 
@@ -1435,8 +1439,8 @@ msgid "Status"
 msgstr ""
 
 #: admin/views/page-idp-list.php:64
-#: admin/views/page-role-mapping.php:251
-#: admin/views/page-woocommerce.php:204
+#: admin/views/page-role-mapping.php:258
+#: admin/views/page-woocommerce.php:211
 #: admin/views/partials/attribute-mapping-table.php:53
 #: admin/views/partials/idp-fields-saml.php:247
 msgid "Actions"
@@ -1582,231 +1586,235 @@ msgstr ""
 msgid "Configure rules to automatically assign WordPress roles based on SAML attribute values received from your Identity Provider."
 msgstr ""
 
+#: admin/views/page-role-mapping.php:112
+msgid "The rules, default role and other settings below are saved but not applied when users sign in."
+msgstr ""
+
 #. translators: %s: URL to the IdP configuration page.
 #. translators: %s: link to the IdP configuration page.
-#: admin/views/page-role-mapping.php:115
-#: admin/views/page-woocommerce.php:138
+#: admin/views/page-role-mapping.php:122
+#: admin/views/page-woocommerce.php:145
 #, php-format
 msgid "No Identity Providers configured. Please %s first."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:116
-#: admin/views/page-woocommerce.php:139
+#: admin/views/page-role-mapping.php:123
+#: admin/views/page-woocommerce.php:146
 msgid "add an IdP"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:132
-#: admin/views/page-woocommerce.php:155
+#: admin/views/page-role-mapping.php:139
+#: admin/views/page-woocommerce.php:162
 #: admin/views/partials/user-sso-identity.php:93
 msgid "Identity Provider"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:150
+#: admin/views/page-role-mapping.php:157
 msgid "No test results found for this IdP. Run a Test Connection to populate claim dropdowns, or enter claim names manually."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:152
+#: admin/views/page-role-mapping.php:159
 msgid "No test results found for this IdP. Run a test connection to populate attribute dropdowns, or enter attribute names manually."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:175
+#: admin/views/page-role-mapping.php:182
 msgid "Settings"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:180
+#: admin/views/page-role-mapping.php:187
 msgid "Default Role"
 msgstr ""
 
 #. translators: %s: WordPress default role name.
-#: admin/views/page-role-mapping.php:187
+#: admin/views/page-role-mapping.php:194
 #, php-format
 msgid "WordPress default (%s)"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:197
+#: admin/views/page-role-mapping.php:204
 msgid "Role assigned when no mapping rule matches. Leave unset to use the site-wide WordPress default role. This fallback does not apply when \"Deny login\" below is enabled."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:202
+#: admin/views/page-role-mapping.php:209
 msgid "Unmapped Users"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:206
+#: admin/views/page-role-mapping.php:213
 msgid "Deny login if no role mapping rule matches"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:211
+#: admin/views/page-role-mapping.php:218
 msgid "When enabled, users whose claims do not match any rule will be logged out and shown an error. The default role fallback is bypassed."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:213
+#: admin/views/page-role-mapping.php:220
 msgid "When enabled, users whose SAML attributes do not match any rule will be logged out and shown an error. The default role fallback is bypassed."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:220
+#: admin/views/page-role-mapping.php:227
 msgid "Existing Roles"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:224
+#: admin/views/page-role-mapping.php:231
 msgid "Preserve existing user roles (merge instead of overwrite)"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:227
+#: admin/views/page-role-mapping.php:234
 msgid "When enabled, resolved roles are added to the user without removing any existing roles. When disabled, all current roles are replaced on each login."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:234
+#: admin/views/page-role-mapping.php:241
 msgid "Mapping Rules"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:237
+#: admin/views/page-role-mapping.php:244
 msgid "Rules are evaluated in priority order (lowest number first). Every matching rule contributes its WordPress role, so a user can receive several roles at once. If no rule matches, the default role above is applied (unless \"Deny login\" is enabled)."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:240
+#: admin/views/page-role-mapping.php:247
 msgid "For safety, SSO cannot grant administrator-level roles unless \"Allow privileged roles\" is enabled on the General Settings tab. While that option is off, any rule (or default role) that resolves to such a role is downgraded to a non-privileged role at login."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:246
+#: admin/views/page-role-mapping.php:253
 msgid "#"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:248
-#: admin/views/page-role-mapping.php:298
-#: admin/views/page-role-mapping.php:342
+#: admin/views/page-role-mapping.php:255
+#: admin/views/page-role-mapping.php:305
+#: admin/views/page-role-mapping.php:349
 msgid "Match Type"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:249
-#: admin/views/page-role-mapping.php:305
+#: admin/views/page-role-mapping.php:256
+#: admin/views/page-role-mapping.php:312
 msgid "Match Value"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:250
-#: admin/views/page-role-mapping.php:308
+#: admin/views/page-role-mapping.php:257
+#: admin/views/page-role-mapping.php:315
 msgid "WordPress Role"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:268
+#: admin/views/page-role-mapping.php:275
 msgid "Priority"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:285
-#: admin/views/page-woocommerce.php:238
-#: admin/views/page-woocommerce.php:467
+#: admin/views/page-role-mapping.php:292
+#: admin/views/page-woocommerce.php:245
+#: admin/views/page-woocommerce.php:474
 msgid "Enter claim name"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:287
+#: admin/views/page-role-mapping.php:294
 msgid "Custom claim name"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:287
+#: admin/views/page-role-mapping.php:294
 msgid "Custom attribute name"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:299
-#: admin/views/page-role-mapping.php:349
-#: admin/views/page-role-mapping.php:436
+#: admin/views/page-role-mapping.php:306
+#: admin/views/page-role-mapping.php:356
+#: admin/views/page-role-mapping.php:443
 msgid "Exact"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:305
-#: admin/views/page-role-mapping.php:434
+#: admin/views/page-role-mapping.php:312
+#: admin/views/page-role-mapping.php:441
 msgid "e.g. admin"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:318
-#: admin/views/page-role-mapping.php:435
+#: admin/views/page-role-mapping.php:325
+#: admin/views/page-role-mapping.php:442
 msgid "Remove rule"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:328
+#: admin/views/page-role-mapping.php:335
 msgid "Add Rule"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:332
+#: admin/views/page-role-mapping.php:339
 msgid "Save Role Mapping"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:337
+#: admin/views/page-role-mapping.php:344
 msgid "Match Type Reference"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:343
-#: admin/views/page-woocommerce.php:299
+#: admin/views/page-role-mapping.php:350
+#: admin/views/page-woocommerce.php:306
 msgid "Description"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:344
+#: admin/views/page-role-mapping.php:351
 msgid "Example"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:353
+#: admin/views/page-role-mapping.php:360
 msgid "The claim value must exactly match the specified value (case-insensitive)."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:355
+#: admin/views/page-role-mapping.php:362
 msgid "The SAML attribute value must exactly match the specified value (case-insensitive)."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:360
+#: admin/views/page-role-mapping.php:367
 msgid "Claim: groups | Value: Staff"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:360
+#: admin/views/page-role-mapping.php:367
 msgid "Attribute: groups | Value: Staff"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:361
+#: admin/views/page-role-mapping.php:368
 msgid "Matches \"staff\", \"Staff\", \"STAFF\" but not \"Staff-IT\"."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:369
+#: admin/views/page-role-mapping.php:376
 msgid "The claim value must contain the specified string anywhere within it (case-insensitive)."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:371
+#: admin/views/page-role-mapping.php:378
 msgid "The SAML attribute value must contain the specified string anywhere within it (case-insensitive)."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:376
+#: admin/views/page-role-mapping.php:383
 msgid "Claim: groups | Value: admin"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:376
+#: admin/views/page-role-mapping.php:383
 msgid "Attribute: groups | Value: admin"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:377
+#: admin/views/page-role-mapping.php:384
 msgid "Matches \"admin\", \"SiteAdmin\", \"admin-team\"."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:385
+#: admin/views/page-role-mapping.php:392
 msgid "The claim value is tested against a PCRE regular expression. Provide the full pattern including delimiters and any flags. Patterns that fail to compile are dropped when you save."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:387
+#: admin/views/page-role-mapping.php:394
 msgid "The SAML attribute value is tested against a PCRE regular expression. Provide the full pattern including delimiters and any flags. Patterns that fail to compile are dropped when you save."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:392
+#: admin/views/page-role-mapping.php:399
 msgid "Claim: department | Value: /^(IT|Engineering)$/i"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:392
+#: admin/views/page-role-mapping.php:399
 msgid "Attribute: department | Value: /^(IT|Engineering)$/i"
 msgstr ""
 
-#: admin/views/page-role-mapping.php:393
+#: admin/views/page-role-mapping.php:400
 msgid "Matches \"IT\" or \"Engineering\" (case-insensitive, exact)."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:402
+#: admin/views/page-role-mapping.php:409
 msgid "If a claim is multi-valued (e.g. a user belongs to multiple groups), each value is tested individually. A rule matches if any single value passes."
 msgstr ""
 
-#: admin/views/page-role-mapping.php:404
+#: admin/views/page-role-mapping.php:411
 msgid "If a SAML attribute is multi-valued (e.g. a user belongs to multiple groups), each value is tested individually. A rule matches if any single value passes."
 msgstr ""
 
@@ -2024,164 +2032,168 @@ msgstr ""
 msgid "Map SAML attributes from your Identity Provider to WooCommerce customer billing and shipping fields. Mapped values are updated automatically on each SSO login."
 msgstr ""
 
-#: admin/views/page-woocommerce.php:191
+#: admin/views/page-woocommerce.php:135
+msgid "The field mappings below are saved but not applied when users sign in."
+msgstr ""
+
+#: admin/views/page-woocommerce.php:198
 msgid "For each row, enter the claim name returned by your provider and choose the billing field, shipping field, or both that it should populate. Rows with no field selected are ignored."
 msgstr ""
 
-#: admin/views/page-woocommerce.php:193
+#: admin/views/page-woocommerce.php:200
 msgid "For each row, enter the SAML attribute name returned by your IdP and choose the billing field, shipping field, or both that it should populate. Rows with no field selected are ignored."
 msgstr ""
 
-#: admin/views/page-woocommerce.php:202
-#: admin/views/page-woocommerce.php:244
-#: admin/views/page-woocommerce.php:470
+#: admin/views/page-woocommerce.php:209
+#: admin/views/page-woocommerce.php:251
+#: admin/views/page-woocommerce.php:477
 msgid "Billing Field"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:203
-#: admin/views/page-woocommerce.php:254
-#: admin/views/page-woocommerce.php:471
+#: admin/views/page-woocommerce.php:210
+#: admin/views/page-woocommerce.php:261
+#: admin/views/page-woocommerce.php:478
 msgid "Shipping Field"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:240
-#: admin/views/page-woocommerce.php:468
+#: admin/views/page-woocommerce.php:247
+#: admin/views/page-woocommerce.php:475
 msgid "e.g. BillingCity"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:245
-#: admin/views/page-woocommerce.php:255
-#: admin/views/page-woocommerce.php:410
-#: admin/views/page-woocommerce.php:418
+#: admin/views/page-woocommerce.php:252
+#: admin/views/page-woocommerce.php:262
+#: admin/views/page-woocommerce.php:417
+#: admin/views/page-woocommerce.php:425
 msgid "-- None --"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:264
-#: admin/views/page-woocommerce.php:472
+#: admin/views/page-woocommerce.php:271
+#: admin/views/page-woocommerce.php:479
 msgid "Remove mapping"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:273
+#: admin/views/page-woocommerce.php:280
 msgid "Add Mapping"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:277
+#: admin/views/page-woocommerce.php:284
 msgid "Save WooCommerce Mapping"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:282
+#: admin/views/page-woocommerce.php:289
 msgid "Available WooCommerce Fields"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:287
+#: admin/views/page-woocommerce.php:294
 msgid "Each mapping row lets a single claim populate both a billing and a shipping field. The following fields are available:"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:289
+#: admin/views/page-woocommerce.php:296
 msgid "Each mapping row lets a single SAML attribute populate both a billing and a shipping field. The following fields are available:"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:297
+#: admin/views/page-woocommerce.php:304
 msgid "Category"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:298
+#: admin/views/page-woocommerce.php:305
 msgid "Field Key"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:304
+#: admin/views/page-woocommerce.php:311
 msgid "Billing"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:306
+#: admin/views/page-woocommerce.php:313
 msgid "Customer billing first name"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:310
+#: admin/views/page-woocommerce.php:317
 msgid "Customer billing last name"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:314
+#: admin/views/page-woocommerce.php:321
 msgid "Customer billing email address"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:318
+#: admin/views/page-woocommerce.php:325
 msgid "Customer billing phone number"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:322
+#: admin/views/page-woocommerce.php:329
 msgid "Customer billing company name"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:326
+#: admin/views/page-woocommerce.php:333
 msgid "Billing street address line 1"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:330
+#: admin/views/page-woocommerce.php:337
 msgid "Billing street address line 2"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:334
+#: admin/views/page-woocommerce.php:341
 msgid "Billing city"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:338
+#: admin/views/page-woocommerce.php:345
 msgid "Billing state or province"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:342
+#: admin/views/page-woocommerce.php:349
 msgid "Billing postal / ZIP code"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:346
+#: admin/views/page-woocommerce.php:353
 msgid "Billing country (ISO 3166-1 alpha-2 code)"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:349
+#: admin/views/page-woocommerce.php:356
 msgid "Shipping"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:351
+#: admin/views/page-woocommerce.php:358
 msgid "Customer shipping first name"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:355
+#: admin/views/page-woocommerce.php:362
 msgid "Customer shipping last name"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:359
+#: admin/views/page-woocommerce.php:366
 msgid "Customer shipping company name"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:363
+#: admin/views/page-woocommerce.php:370
 msgid "Shipping street address line 1"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:367
+#: admin/views/page-woocommerce.php:374
 msgid "Shipping street address line 2"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:371
+#: admin/views/page-woocommerce.php:378
 msgid "Shipping city"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:375
+#: admin/views/page-woocommerce.php:382
 msgid "Shipping state or province"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:379
+#: admin/views/page-woocommerce.php:386
 msgid "Shipping postal / ZIP code"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:383
+#: admin/views/page-woocommerce.php:390
 msgid "Shipping country (ISO 3166-1 alpha-2 code)"
 msgstr ""
 
-#: admin/views/page-woocommerce.php:391
+#: admin/views/page-woocommerce.php:398
 msgid "If a claim is multi-valued, only its first value is used. After login, the SSO user is also linked to any existing WooCommerce guest customer record with a matching email address; records already owned by another WordPress account are never re-linked."
 msgstr ""
 
-#: admin/views/page-woocommerce.php:393
+#: admin/views/page-woocommerce.php:400
 msgid "If a SAML attribute is multi-valued, only its first value is used. After login, the SSO user is also linked to any existing WooCommerce guest customer record with a matching email address; records already owned by another WordPress account are never re-linked."
 msgstr ""
 
@@ -2799,212 +2811,212 @@ msgstr ""
 msgid "Metadata URL returned an empty response."
 msgstr ""
 
-#: includes/class-login-handler.php:226
+#: includes/class-login-handler.php:257
 msgid "This sign-in attempt has expired. Please try again."
 msgstr ""
 
-#: includes/class-login-handler.php:325
-#: includes/class-login-handler.php:969
-#: includes/class-login-handler.php:977
+#: includes/class-login-handler.php:356
+#: includes/class-login-handler.php:1000
+#: includes/class-login-handler.php:1008
 msgid "Test mode requires an active admin session."
 msgstr ""
 
-#: includes/class-login-handler.php:425
+#: includes/class-login-handler.php:456
 msgid "That sign-in method is not available."
 msgstr ""
 
-#: includes/class-login-handler.php:560
+#: includes/class-login-handler.php:591
 msgid "You do not have permission to perform this action."
 msgstr ""
 
-#: includes/class-login-handler.php:571
+#: includes/class-login-handler.php:602
 msgid "Security check failed. Please return to the admin and try the test link again."
 msgstr ""
 
-#: includes/class-login-handler.php:580
+#: includes/class-login-handler.php:611
 msgid "No enabled Identity Providers found."
 msgstr ""
 
-#: includes/class-login-handler.php:588
+#: includes/class-login-handler.php:619
 msgid "The selected Identity Provider is not enabled."
 msgstr ""
 
-#: includes/class-login-handler.php:768
+#: includes/class-login-handler.php:799
 msgid "No SAML Response received."
 msgstr ""
 
-#: includes/class-login-handler.php:815
+#: includes/class-login-handler.php:846
 msgid "SSO authentication failed. Please try again or contact your administrator."
 msgstr ""
 
-#: includes/class-login-handler.php:1084
+#: includes/class-login-handler.php:1115
 msgid "Your email domain is not authorized for SSO access."
 msgstr ""
 
-#: includes/class-login-handler.php:1114
+#: includes/class-login-handler.php:1145
 msgid "Account creation is disabled for this site."
 msgstr ""
 
-#: includes/class-login-handler.php:1121
+#: includes/class-login-handler.php:1152
 msgid "No matching WordPress account found. Account creation is disabled."
 msgstr ""
 
-#: includes/class-login-handler.php:1155
+#: includes/class-login-handler.php:1186
 msgid "Failed to create or retrieve user account."
 msgstr ""
 
-#: includes/class-login-handler.php:1171
+#: includes/class-login-handler.php:1202
 msgid "Login denied by site policy."
 msgstr ""
 
-#: includes/class-login-handler.php:1329
+#: includes/class-login-handler.php:1360
 msgid "— or —"
 msgstr ""
 
-#: includes/class-login-handler.php:1454
+#: includes/class-login-handler.php:1485
 msgid "Password sign-in is disabled. Please sign in through your organization's single sign-on."
 msgstr ""
 
-#: includes/class-login-handler.php:1511
+#: includes/class-login-handler.php:1542
 msgid "SSO Error:"
 msgstr ""
 
 #. translators: %s: WordPress site name (the blog/site title)
-#: includes/class-login-handler.php:1652
+#: includes/class-login-handler.php:1683
 #, php-format
 msgid "Sign In — %s"
 msgstr ""
 
-#: includes/class-login-handler.php:1663
+#: includes/class-login-handler.php:1694
 msgid "Select your identity provider to sign in:"
 msgstr ""
 
-#: includes/class-login-handler.php:1757
+#: includes/class-login-handler.php:1788
 msgid "Sign In"
 msgstr ""
 
-#: includes/class-login-handler.php:1767
+#: includes/class-login-handler.php:1798
 msgid "Click the button below to continue to single sign-on."
 msgstr ""
 
-#: includes/class-login-handler.php:1769
+#: includes/class-login-handler.php:1800
 msgid "Continue to Sign In"
 msgstr ""
 
-#: includes/class-login-handler.php:2188
+#: includes/class-login-handler.php:2219
 msgid "An inbound logout request matched no local session for this Identity Provider."
 msgstr ""
 
-#: includes/class-login-handler.php:2332
+#: includes/class-login-handler.php:2363
 msgid "No WordPress user carries this NameID for this Identity Provider, and \"link existing users by email\" is off. Link the account from the SSO Identity section on its profile."
 msgstr ""
 
-#: includes/class-login-handler.php:2338
+#: includes/class-login-handler.php:2369
 msgid "No WordPress user carries this NameID for this Identity Provider, and no email address could be resolved from the assertion to match one by email."
 msgstr ""
 
 #. translators: %s: the email address asserted by the Identity Provider.
-#: includes/class-login-handler.php:2346
+#: includes/class-login-handler.php:2377
 #, php-format
 msgid "No WordPress user carries this NameID for this Identity Provider, and no account holds the asserted email address (%s)."
 msgstr ""
 
 #. translators: 1: email address, 2: user ID, 3: the IdP slug the account is already linked to.
-#: includes/class-login-handler.php:2358
+#: includes/class-login-handler.php:2389
 #, php-format
 msgid "The asserted email %1$s matched user #%2$d, but that account is already linked to a different SSO identity (Identity Provider \"%3$s\")."
 msgstr ""
 
 #. translators: 1: email address, 2: user ID.
-#: includes/class-login-handler.php:2380
+#: includes/class-login-handler.php:2411
 #, php-format
 msgid "The asserted email %1$s matched user #%2$d, but that account holds administrator capability — email-linking never adopts an administrator. Link it from the SSO Identity section on its profile."
 msgstr ""
 
 #. translators: %s: the email address asserted by the Identity Provider.
-#: includes/class-login-handler.php:2488
+#: includes/class-login-handler.php:2519
 #, php-format
 msgid "SSO user creation failed: the generated username was taken, but no account holds the asserted email address (%s) to recover with."
 msgstr ""
 
 #. translators: 1: user ID, 2: the IdP slug the account is already linked to.
-#: includes/class-login-handler.php:2504
+#: includes/class-login-handler.php:2535
 #, php-format
 msgid "SSO user creation failed: the generated username was taken by user #%1$d, which is already linked to a different SSO identity (Identity Provider \"%2$s\")."
 msgstr ""
 
 #. translators: %d: user ID.
-#: includes/class-login-handler.php:2514
+#: includes/class-login-handler.php:2545
 #, php-format
 msgid "SSO user creation failed: the generated username was taken by user #%d, which holds administrator capability and is linked to no SSO identity — an administrator is never adopted automatically. Link it from the SSO Identity section on its profile."
 msgstr ""
 
 #. translators: %s: comma-separated list of SAML attribute names received from the IdP
-#: includes/class-login-handler.php:2541
+#: includes/class-login-handler.php:2572
 #, php-format
 msgid "SSO user creation failed: no email address was found in the SAML assertion. Configure this Identity Provider's Attribute Mapping so an email attribute maps to user_email. Attributes received: %s"
 msgstr ""
 
-#: includes/class-login-handler.php:2542
+#: includes/class-login-handler.php:2573
 msgid "(none)"
 msgstr ""
 
 #. translators: 1: WP_Error code from wp_insert_user(), 2: the error message.
-#: includes/class-login-handler.php:2571
+#: includes/class-login-handler.php:2602
 #, php-format
 msgid "SSO user creation failed: wp_insert_user() returned \"%1$s\" — %2$s"
 msgstr ""
 
 #. translators: %s: the email address asserted by the Identity Provider.
-#: includes/class-login-handler.php:2582
+#: includes/class-login-handler.php:2613
 #, php-format
 msgid "SSO user creation failed: wp_insert_user() returned \"existing_user_email\" for %s, but no account could be loaded for that address."
 msgstr ""
 
-#: includes/class-login-handler.php:2598
+#: includes/class-login-handler.php:2629
 msgid "is linked to no SSO identity"
 msgstr ""
 
 #. translators: %s: IdP slug.
-#: includes/class-login-handler.php:2601
+#: includes/class-login-handler.php:2632
 #, php-format
 msgid "is already linked to the Identity Provider \"%s\""
 msgstr ""
 
-#: includes/class-login-handler.php:2606
+#: includes/class-login-handler.php:2637
 msgid "It holds administrator capability, so email-linking can never adopt it automatically."
 msgstr ""
 
 #. translators: 1: email address, 2: user ID, 3: username, 4: linkage description, 5: administrator note (may be empty).
-#: includes/class-login-handler.php:2611
+#: includes/class-login-handler.php:2642
 #, php-format
 msgid "SSO user creation failed: wp_insert_user() returned \"existing_user_email\" — %1$s already belongs to user #%2$d (%3$s), which %4$s.%5$s Link that account to this SSO identity from the SSO Identity section on its profile."
 msgstr ""
 
 #. translators: 1: SAML NameID, 2: Identity Provider slug.
-#: includes/class-login-handler.php:2638
+#: includes/class-login-handler.php:2669
 #, php-format
 msgid "SSO sign-in could not create or match an account for NameID %1$s (IdP %2$s)."
 msgstr ""
 
-#: includes/class-login-handler.php:2645
+#: includes/class-login-handler.php:2676
 msgid "Lookup:"
 msgstr ""
 
-#: includes/class-login-handler.php:2649
+#: includes/class-login-handler.php:2680
 msgid "Creation:"
 msgstr ""
 
-#: includes/class-login-handler.php:2777
+#: includes/class-login-handler.php:2808
 msgid "Redirecting to Identity Provider..."
 msgstr ""
 
-#: includes/class-login-handler.php:2781
+#: includes/class-login-handler.php:2812
 msgid "JavaScript is disabled. Click the button below to continue."
 msgstr ""
 
-#: includes/class-login-handler.php:2787
-#: includes/class-saml-sp.php:3871
+#: includes/class-login-handler.php:2818
+#: includes/class-saml-sp.php:3866
 msgid "Continue"
 msgstr ""
 
@@ -3485,353 +3497,353 @@ msgstr ""
 msgid "The SAML message is not a valid LogoutResponse."
 msgstr ""
 
-#: includes/class-saml-sp.php:1047
+#: includes/class-saml-sp.php:1046
 msgid "LogoutResponse is not signed. A signature on the message, or on the redirect URL, is required."
 msgstr ""
 
-#: includes/class-saml-sp.php:1058
+#: includes/class-saml-sp.php:1057
 msgid "LogoutResponse has no InResponseTo, so it cannot be matched to a logout request."
 msgstr ""
 
-#: includes/class-saml-sp.php:1087
+#: includes/class-saml-sp.php:1083
 msgid "LogoutResponse InResponseTo does not match any pending logout request (possible replay or expired request)."
 msgstr ""
 
-#: includes/class-saml-sp.php:1286
+#: includes/class-saml-sp.php:1281
 msgid "SAML LogoutRequest exceeds the maximum allowed size."
 msgstr ""
 
-#: includes/class-saml-sp.php:1303
+#: includes/class-saml-sp.php:1298
 msgid "Invalid base64 encoding in SAML LogoutRequest."
 msgstr ""
 
-#: includes/class-saml-sp.php:1320
+#: includes/class-saml-sp.php:1315
 msgid "The SAML message is not a valid LogoutRequest."
 msgstr ""
 
-#: includes/class-saml-sp.php:1337
+#: includes/class-saml-sp.php:1332
 msgid "LogoutRequest has expired (NotOnOrAfter exceeded)."
 msgstr ""
 
-#: includes/class-saml-sp.php:1355
+#: includes/class-saml-sp.php:1350
 msgid "LogoutRequest has no Destination, so it cannot be tied to this site. Destination is required by SAML 2.0 on a signed message."
 msgstr ""
 
-#: includes/class-saml-sp.php:1361
+#: includes/class-saml-sp.php:1356
 msgid "LogoutRequest Destination does not match the configured SP SLO URL."
 msgstr ""
 
-#: includes/class-saml-sp.php:1376
+#: includes/class-saml-sp.php:1371
 msgid "LogoutRequest issuer does not match the configured IdP entity ID."
 msgstr ""
 
-#: includes/class-saml-sp.php:1397
+#: includes/class-saml-sp.php:1392
 msgid "LogoutRequest has no ID, so it cannot be made single-use. ID is required by SAML 2.0."
 msgstr ""
 
-#: includes/class-saml-sp.php:1403
+#: includes/class-saml-sp.php:1398
 msgid "This SAML LogoutRequest has already been processed (replay detected)."
 msgstr ""
 
-#: includes/class-saml-sp.php:1452
+#: includes/class-saml-sp.php:1447
 msgid "The IdP sent an encrypted SAML assertion, but no SP private key is configured. Please add your private key in the plugin settings."
 msgstr ""
 
-#: includes/class-saml-sp.php:1475
+#: includes/class-saml-sp.php:1470
 msgid "EncryptedAssertion found but no EncryptedData element present."
 msgstr ""
 
-#: includes/class-saml-sp.php:1491
+#: includes/class-saml-sp.php:1486
 msgid "Unable to determine the encryption algorithm from the encrypted assertion."
 msgstr ""
 
-#: includes/class-saml-sp.php:1507
+#: includes/class-saml-sp.php:1502
 msgid "No EncryptedKey found within the encrypted assertion. Cannot determine the symmetric key."
 msgstr ""
 
-#: includes/class-saml-sp.php:1586
+#: includes/class-saml-sp.php:1581
 msgid "The IdP sent an encrypted NameID, but no SP private key is configured."
 msgstr ""
 
-#: includes/class-saml-sp.php:1597
+#: includes/class-saml-sp.php:1592
 msgid "EncryptedID found but no EncryptedData element present."
 msgstr ""
 
-#: includes/class-saml-sp.php:1611
+#: includes/class-saml-sp.php:1606
 msgid "Unable to determine the encryption algorithm from the encrypted NameID."
 msgstr ""
 
-#: includes/class-saml-sp.php:1625
+#: includes/class-saml-sp.php:1620
 msgid "No EncryptedKey found within the encrypted NameID."
 msgstr ""
 
-#: includes/class-saml-sp.php:1702
-#: includes/class-saml-sp.php:2151
+#: includes/class-saml-sp.php:1697
+#: includes/class-saml-sp.php:2146
 msgid "The IdP encrypted the SAML message with an unsupported or insecure key-transport algorithm. RSA-OAEP is required."
 msgstr ""
 
-#: includes/class-saml-sp.php:1708
+#: includes/class-saml-sp.php:1703
 msgid "The IdP encrypted the SAML message with an unsupported or insecure cipher. AES (CBC or GCM) is required."
 msgstr ""
 
-#: includes/class-saml-sp.php:1795
-#: includes/class-saml-sp.php:1810
+#: includes/class-saml-sp.php:1790
+#: includes/class-saml-sp.php:1805
 msgid "No EncryptedKey element present to unwrap the session key."
 msgstr ""
 
-#: includes/class-saml-sp.php:1804
+#: includes/class-saml-sp.php:1799
 msgid "The SAML message contains more than one EncryptedKey, which is not supported."
 msgstr ""
 
-#: includes/class-saml-sp.php:1868
-#: includes/class-saml-sp.php:2107
+#: includes/class-saml-sp.php:1863
+#: includes/class-saml-sp.php:2102
 msgid "EncryptedKey has no CipherValue."
 msgstr ""
 
-#: includes/class-saml-sp.php:1880
-#: includes/class-saml-sp.php:2113
+#: includes/class-saml-sp.php:1875
+#: includes/class-saml-sp.php:2108
 msgid "EncryptedKey CipherValue is not valid base64."
 msgstr ""
 
-#: includes/class-saml-sp.php:1886
-#: includes/class-saml-sp.php:2119
+#: includes/class-saml-sp.php:1881
+#: includes/class-saml-sp.php:2114
 msgid "EncryptedKey CipherValue is empty."
 msgstr ""
 
-#: includes/class-saml-sp.php:1919
+#: includes/class-saml-sp.php:1914
 msgid "This encrypted SAML message reuses a session key that was already processed — most often a browser resubmitting the same sign-in response (e.g. the user pressed Back, or double-submitted). It can also indicate an attempt to use this Service Provider as a decryption oracle. A conforming identity provider generates a new session key for every response."
 msgstr ""
 
-#: includes/class-saml-sp.php:2157
+#: includes/class-saml-sp.php:2152
 msgid "Unsupported key-transport algorithm for the encrypted SAML session key."
 msgstr ""
 
-#: includes/class-saml-sp.php:2184
+#: includes/class-saml-sp.php:2179
 msgid "Failed to decrypt the SAML session key (RSA key unwrap failed). Verify the IdP encrypts to the SP certificate and uses a supported algorithm."
 msgstr ""
 
-#: includes/class-saml-sp.php:2189
+#: includes/class-saml-sp.php:2184
 msgid "RSA key unwrap produced an empty session key."
 msgstr ""
 
 #. translators: %s: the unsupported digest/MGF algorithm URI
-#: includes/class-saml-sp.php:2223
+#: includes/class-saml-sp.php:2218
 #, php-format
 msgid "Unsupported OAEP digest algorithm: %s."
 msgstr ""
 
-#: includes/class-saml-sp.php:2268
+#: includes/class-saml-sp.php:2263
 msgid "Missing Status element in SAML Response."
 msgstr ""
 
 #. translators: 1: SAML status code chain (top-level, optionally "> nested"), 2: optional status message
-#: includes/class-saml-sp.php:2299
+#: includes/class-saml-sp.php:2294
 #, php-format
 msgid "SAML Response status is not Success. StatusCode: %1$s. %2$s"
 msgstr ""
 
-#: includes/class-saml-sp.php:2357
+#: includes/class-saml-sp.php:2352
 msgid "Certificate pinning validation failed. The IdP certificate does not match the pinned fingerprint. This may indicate an unauthorized certificate change."
 msgstr ""
 
-#: includes/class-saml-sp.php:2396
-#: includes/class-saml-sp.php:2462
-#: includes/class-saml-sp.php:3760
+#: includes/class-saml-sp.php:2391
+#: includes/class-saml-sp.php:2457
+#: includes/class-saml-sp.php:3755
 msgid "IdP certificate is not configured. Cannot verify SAML Response signature."
 msgstr ""
 
-#: includes/class-saml-sp.php:2455
+#: includes/class-saml-sp.php:2450
 msgid "The identity provider sent an encrypted assertion inside an unsigned SAML Response, and this Service Provider is configured to require a verified Response-level signature before decrypting. Either enable Response signing on the identity provider, or turn off \"Require a signed Response before decrypting\"."
 msgstr ""
 
-#: includes/class-saml-sp.php:2502
+#: includes/class-saml-sp.php:2497
 msgid "No signature found on either the SAML Response or Assertion."
 msgstr ""
 
-#: includes/class-saml-sp.php:2534
+#: includes/class-saml-sp.php:2529
 msgid "Signature element not found within the signed element."
 msgstr ""
 
-#: includes/class-saml-sp.php:2557
+#: includes/class-saml-sp.php:2552
 msgid "SAML signature digest validation failed."
 msgstr ""
 
-#: includes/class-saml-sp.php:2579
+#: includes/class-saml-sp.php:2574
 msgid "The signed element does not match the expected SAML element (possible signature wrapping attack)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2589
+#: includes/class-saml-sp.php:2584
 msgid "SAML signature verification failed."
 msgstr ""
 
 #. translators: %s: the rejected SignatureMethod algorithm URI
-#: includes/class-saml-sp.php:2657
+#: includes/class-saml-sp.php:2652
 #, php-format
 msgid "Unsupported or insecure SAML signature algorithm: %s."
 msgstr ""
 
 #. translators: 1: received Destination URL, 2: expected ACS URL
-#: includes/class-saml-sp.php:2695
+#: includes/class-saml-sp.php:2690
 #, php-format
 msgid "SAML Response Destination (%1$s) does not match the ACS URL (%2$s)."
 msgstr ""
 
 #. translators: 1: received Issuer, 2: expected entity ID
-#: includes/class-saml-sp.php:2737
+#: includes/class-saml-sp.php:2732
 #, php-format
 msgid "SAML Response Issuer (%1$s) does not match expected IdP entity ID (%2$s)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2750
+#: includes/class-saml-sp.php:2745
 msgid "SAML assertion is missing the required Issuer element."
 msgstr ""
 
 #. translators: 1: received assertion Issuer, 2: expected entity ID
-#: includes/class-saml-sp.php:2760
+#: includes/class-saml-sp.php:2755
 #, php-format
 msgid "SAML assertion Issuer (%1$s) does not match expected IdP entity ID (%2$s)."
 msgstr ""
 
 #. translators: 1: NotBefore timestamp, 2: current server time
-#: includes/class-saml-sp.php:2800
+#: includes/class-saml-sp.php:2795
 #, php-format
 msgid "SAML assertion is not yet valid. NotBefore: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: 1: NotOnOrAfter timestamp, 2: current server time
-#: includes/class-saml-sp.php:2816
+#: includes/class-saml-sp.php:2811
 #, php-format
 msgid "SAML assertion has expired. NotOnOrAfter: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: %s: the SubjectConfirmation Method URI
-#: includes/class-saml-sp.php:2851
+#: includes/class-saml-sp.php:2846
 #, php-format
 msgid "Unsupported SubjectConfirmation Method: %s. Only bearer is supported."
 msgstr ""
 
-#: includes/class-saml-sp.php:2876
+#: includes/class-saml-sp.php:2871
 msgid "SAML SubjectConfirmationData has expired (NotOnOrAfter exceeded)."
 msgstr ""
 
-#: includes/class-saml-sp.php:2891
+#: includes/class-saml-sp.php:2886
 msgid "SAML SubjectConfirmationData Recipient does not match the ACS URL."
 msgstr ""
 
-#: includes/class-saml-sp.php:2936
+#: includes/class-saml-sp.php:2931
 msgid "SAML assertion has no expiry boundary (neither a Conditions NotOnOrAfter nor a SubjectConfirmationData NotOnOrAfter), so it cannot be safely time-limited. If your IdP genuinely omits both, disable \"Require assertion expiry\" in the Service Provider settings."
 msgstr ""
 
-#: includes/class-saml-sp.php:2980
+#: includes/class-saml-sp.php:2975
 msgid "SAML assertion has no IssueInstant, so its age cannot be checked. IssueInstant is required by SAML 2.0. If your IdP genuinely omits it, set \"Maximum assertion age\" to 0 in the Service Provider settings."
 msgstr ""
 
 #. translators: 1: IssueInstant timestamp, 2: current server time
-#: includes/class-saml-sp.php:2991
+#: includes/class-saml-sp.php:2986
 #, php-format
 msgid "SAML assertion is dated in the future. IssueInstant: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: 1: assertion age in seconds, 2: configured maximum age in seconds
-#: includes/class-saml-sp.php:3004
+#: includes/class-saml-sp.php:2999
 #, php-format
 msgid "SAML assertion is too old: issued %1$d seconds ago, but the maximum accepted age is %2$d seconds. If your IdP is slow to deliver assertions, raise \"Maximum assertion age\" in the Service Provider settings."
 msgstr ""
 
 #. translators: 1: declared lifetime in seconds, 2: configured maximum in seconds, 3: the XML element the boundary came from
-#: includes/class-saml-sp.php:3090
+#: includes/class-saml-sp.php:3085
 #, php-format
 msgid "SAML assertion declares a validity window of %1$d seconds (from %3$s), but the maximum accepted is %2$d seconds. If your IdP legitimately issues long-lived assertions, raise \"Maximum assertion lifetime\" in the Service Provider settings."
 msgstr ""
 
-#: includes/class-saml-sp.php:3239
+#: includes/class-saml-sp.php:3234
 msgid "SAML assertion has no AudienceRestriction, so it cannot be confirmed as issued for this Service Provider. If your IdP does not send an audience, disable \"Require audience restriction\" in the Service Provider settings."
 msgstr ""
 
 #. translators: %s: SP entity ID
-#: includes/class-saml-sp.php:3262
+#: includes/class-saml-sp.php:3257
 #, php-format
 msgid "SP entity ID \"%s\" is not in the SAML assertion audience list."
 msgstr ""
 
-#: includes/class-saml-sp.php:3309
+#: includes/class-saml-sp.php:3304
 msgid "LogoutRequest has no IssueInstant, so its age cannot be checked. IssueInstant is required by SAML 2.0."
 msgstr ""
 
 #. translators: 1: IssueInstant timestamp, 2: current server time
-#: includes/class-saml-sp.php:3320
+#: includes/class-saml-sp.php:3315
 #, php-format
 msgid "LogoutRequest is dated in the future. IssueInstant: %1$s, server time: %2$s. Check clock synchronization."
 msgstr ""
 
 #. translators: 1: request age in seconds, 2: maximum accepted age in seconds, clock skew included
-#: includes/class-saml-sp.php:3333
+#: includes/class-saml-sp.php:3328
 #, php-format
 msgid "LogoutRequest is too old: issued %1$d seconds ago, but the maximum accepted age is %2$d seconds (clock skew included)."
 msgstr ""
 
-#: includes/class-saml-sp.php:3458
+#: includes/class-saml-sp.php:3453
 msgid "SAML Assertion has already been consumed (replay detected)."
 msgstr ""
 
-#: includes/class-saml-sp.php:3496
+#: includes/class-saml-sp.php:3491
 msgid "SAML Response InResponseTo does not match any pending authentication request (possible replay attack or expired request)."
 msgstr ""
 
-#: includes/class-saml-sp.php:3526
+#: includes/class-saml-sp.php:3521
 msgid "LogoutRequest must include a signed root SAML element."
 msgstr ""
 
-#: includes/class-saml-sp.php:3552
+#: includes/class-saml-sp.php:3547
 msgid "Redirect-binding SAML message is missing SigAlg or Signature."
 msgstr ""
 
-#: includes/class-saml-sp.php:3560
+#: includes/class-saml-sp.php:3555
 msgid "Redirect-binding SAML signature is not valid base64."
 msgstr ""
 
-#: includes/class-saml-sp.php:3592
+#: includes/class-saml-sp.php:3587
 msgid "Redirect-binding SAML signature verification failed."
 msgstr ""
 
-#: includes/class-saml-sp.php:3666
+#: includes/class-saml-sp.php:3661
 msgid "Redirect-binding SAML message carries a signature parameter more than once."
 msgstr ""
 
-#: includes/class-saml-sp.php:3685
+#: includes/class-saml-sp.php:3680
 msgid "The signed redirect-binding SAML message is not the message being processed."
 msgstr ""
 
-#: includes/class-saml-sp.php:3735
+#: includes/class-saml-sp.php:3730
 msgid "Unsupported or insecure Redirect-binding signature algorithm."
 msgstr ""
 
-#: includes/class-saml-sp.php:3820
+#: includes/class-saml-sp.php:3815
 msgid "Failed to DEFLATE-compress the SAML message for redirect binding."
 msgstr ""
 
-#: includes/class-saml-sp.php:3870
+#: includes/class-saml-sp.php:3865
 msgid "Redirecting to your Identity Provider. If you are not redirected, click the button below."
 msgstr ""
 
-#: includes/class-saml-sp.php:3985
+#: includes/class-saml-sp.php:3980
 msgid "Failed to DEFLATE-compress the SAML message for signed redirect binding."
 msgstr ""
 
 #. translators: %s: IdP slug
-#: includes/class-saml-sp.php:4045
+#: includes/class-saml-sp.php:4040
 #, php-format
 msgid "Identity Provider \"%s\" not found."
 msgstr ""
 
 #. translators: %s: IdP slug
-#: includes/class-saml-sp.php:4055
+#: includes/class-saml-sp.php:4050
 #, php-format
 msgid "Identity Provider \"%s\" is disabled."
 msgstr ""
 
 #. translators: %s: invalid timestamp string
-#: includes/class-saml-sp.php:4157
+#: includes/class-saml-sp.php:4152
 #, php-format
 msgid "Invalid SAML timestamp format: %s"
 msgstr ""
@@ -3916,23 +3928,31 @@ msgstr ""
 msgid "Shipping Company"
 msgstr ""
 
-#: includes/helpers.php:720
+#: includes/helpers.php:187
+msgid "This module is disabled."
+msgstr ""
+
+#: includes/helpers.php:189
+msgid "Enable it on the Dashboard"
+msgstr ""
+
+#: includes/helpers.php:757
 msgid "Empty XML document."
 msgstr ""
 
-#: includes/helpers.php:726
+#: includes/helpers.php:763
 msgid "XML DOCTYPE declarations are not allowed."
 msgstr ""
 
-#: includes/helpers.php:742
+#: includes/helpers.php:779
 msgid "Failed to parse XML document."
 msgstr ""
 
-#: includes/helpers.php:1018
+#: includes/helpers.php:1055
 msgid "Claim"
 msgstr ""
 
-#: includes/helpers.php:1039
+#: includes/helpers.php:1076
 msgid "e.g. http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"
 msgstr ""
 
